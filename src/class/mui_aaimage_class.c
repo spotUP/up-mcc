@@ -160,7 +160,7 @@ static void aaimage_raw(Object* obj, aaimage_data* d) {
     if (d->mask != NULL && d->transp >= 0) {
         for (y = 0; y < h; y++) {
             for (x = 0; x < w; x++) {
-                if (ReadPixel(&srp, x, y) != d->transp) {
+                if ((int)ReadPixel(&srp, x, y) != d->transp) {
                     d->mask[y * d->mbpr + (x >> 3)] |= (UBYTE)(0x80 >> (x & 7));
                 }
             }
