@@ -133,7 +133,7 @@ enum { UPV_Text_Align_Left, UPV_Text_Align_Centre, UPV_Text_Align_Right };
 
 /* UP-Cycle */
 #define UPA_Cycle_Active UP_TAG(UP_CLS_CYCLE, 0x01)  /* ISG LONG: index of the shown entry (notifies) */
-#define UPA_Cycle_Entries UP_TAG(UP_CLS_CYCLE, 0x02) /* I char**: NULL terminated, must outlive the object */
+#define UPA_Cycle_Entries UP_TAG(UP_CLS_CYCLE, 0x02) /* I char**: NULL terminated, must outlive the object; optional: without it the cycle is empty (draws no text, no popup, Up/Down do nothing) */
 #define UPM_Cycle_Closed UP_TAG(UP_CLS_CYCLE, 0x11)      /* method: the popup window closed. Internal */
 #define UPM_Cycle_Deactivated UP_TAG(UP_CLS_CYCLE, 0x12) /* method: the popup window lost activation. Internal */
 #define UPM_Cycle_PushClose UP_TAG(UP_CLS_CYCLE, 0x13)   /* method: queue the close of the popup window (a pick or Esc in it). Internal */
