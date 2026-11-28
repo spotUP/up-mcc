@@ -249,6 +249,16 @@ void mui_aa_list_col_widths(const up_list_t* m, int total, int n, const int* wei
 int mui_aa_list_title_h(const up_list_t* m, int has_title);
 /* Secondary column text (TEXT_MUTED, also the header text) and the header divider / column divider colour (DIVIDER). Any out pointer may be NULL. */
 void mui_aa_list_header_rgb(const uint32_t* token, uint32_t* muted, uint32_t* divider);
+/* I1542: the row action strip (Mac row_act_at twin). Private to up-mcc: the public up_list_t stays unchanged (no library version bump).
+ * px x h is the icon box (the button icon, cut to the row), gap the space between icons. */
+typedef struct mui_aa_list_act_t {
+    int px, h, gap;
+} mui_aa_list_act_t;
+void mui_aa_list_act_metrics(int font_px, int aspect_q8, mui_aa_list_act_t* out);
+/* n icons with gap between, the last one ending at list-relative x right. act_x is the left edge of icon k; act_at the icon under x (each icon
+ * owns half the gap on both sides), -1 outside the strip. */
+int mui_aa_list_act_x(const mui_aa_list_act_t* a, int right, int n, int k);
+int mui_aa_list_act_at(const mui_aa_list_act_t* a, int right, int n, int x);
 
 /* I667j (design 3.9, AATabs): a row of tab captions with a 2 px ACCENT underline under the active one. Tested on the host (mui-tabs). */
 #define MUI_AA_TABS_LINE_PX 2

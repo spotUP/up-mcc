@@ -322,6 +322,9 @@ typedef struct UP_Scrmode {
 #define UPM_List_Select UP_TAG(UP_CLS_LIST, 0x17)       /* method UP_ListSelect (MUIM_List_Select): pos row or UPV_List_Select_Active/All; seltype Off/On/Toggle/Ask; *state (may be NULL) = the row's state, for All the selected count. Multi-select lists only (else state 0) */
 #define UPM_List_NextSelected UP_TAG(UP_CLS_LIST, 0x18) /* method UP_ListNextSelected (MUIM_List_NextSelected): *pos from UPV_List_NextSelected_Start to the next selected row, -1 at the end; with none selected the active row once */
 #define UPA_List_Disabled UP_TAG(UP_CLS_LIST, 0x19)     /* ISG ULONG: bit i = row i (0..31) drawn in TEXT_DISABLED, no hover, a click or Return picks nothing (UP-Menu passes UPA_Menu_Disabled) */
+#define UPA_List_RowActs UP_TAG(UP_CLS_LIST, 0x1A)     /* IS const char* const*: NULL-terminated Lucide icon names (at most UP_LIST_ROW_ACTS), drawn as an action strip at the right end of the hover row (I1542); the array is NOT copied */
+#define UPA_List_RowAct UP_TAG(UP_CLS_LIST, 0x1B)      /* G LONG: index of the row action icon clicked; the row is made active first (notifies every time) */
+#define UP_LIST_ROW_ACTS 6
 #define UPV_List_MultiSelect_None 0
 #define UPV_List_MultiSelect_Default 1
 #define UPV_List_MultiSelect_Shifted 2 /* Shift+click toggles a row, a plain click selects that row alone */

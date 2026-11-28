@@ -17,6 +17,7 @@
 #include <proto/muimaster.h>
 #include <proto/utility.h>
 
+#include "map/mui_icons.h"
 #include "mui_aa_draw.h"
 #include "mui_aa_trace.h"
 #include "mui_aascroller_class.h"
@@ -39,6 +40,9 @@ typedef struct aalist_data {
     int max_rows;
     Object* scroller;
     up_list_t m;
+    mui_aa_list_act_t act;                 /* I1542: row action icon box, private (up_list_t is public and stays unchanged) */
+    int act_icon[UP_LIST_ROW_ACTS], nacts; /* I1542: UPA_List_RowActs resolved to icon indices (-1 = no baked body) */
+    long row_act;                          /* UPA_List_RowAct: the last icon clicked */
     aa_ctx aa;
     int shown; /* MUIM_Show seen, MUIM_Hide not yet (AA_SHOWN_CASES); outside aa_ctx, whose ABI 2 layout is frozen */
     struct MUI_EventHandlerNode ehn;
@@ -101,6 +105,24 @@ static int aalist_width(void* ctx, const char* s, int len) {
     return aa_text_width(&f->d->aa, f->self, buf);
 }
 
+/* I1542: take a NULL-terminated name array (UPA_List_RowActs); NULL clears the strip. */
+static void aalist_set_acts(aalist_data* d, const char* const* names) {
+    d->nacts = 0;
+    while (names != NULL && names[d->nacts] != NULL && d->nacts < UP_LIST_ROW_ACTS) {
+        d->act_icon[d->nacts] = mui_icon_index(names[d->nacts]);
+        d->nacts++;
+    }
+}
+
+/* List-relative x where the row action strip ends (right pad), or -1 when there is no strip or it does not fit beside the first column's pad. */
+static int aalist_act_right(Object* obj, const aalist_data* d) {
+    int right = _mwidth(obj) - d->m.pad_x;
+    if (d->nacts < 1 || mui_aa_list_act_x(&d->act, right, d->nacts, 0) - d->act.gap < 2 * d->m.pad_x) {
+        return -1;
+    }
+    return right;
+}
+
 static int aalist_title_h(const aalist_data* d) {
     return mui_aa_list_title_h(&d->m, d->title);
 }
@@ -139,6 +161,7 @@ static ULONG aalist_setup(struct IClass* cl, Object* obj, Msg msg) {
     }
     aa_setup(obj, &d->aa, NULL, 0);
     up_list_metrics(d->aa.font_px, d->aa.aspect_q8, &d->m);
+    mui_aa_list_act_metrics(d->aa.font_px, d->aa.aspect_q8, &d->act);
     for (st = MUI_AA_NORMAL; st <= MUI_AA_SELECTED; st++) {
         if (st == MUI_AA_PRESSED) {
             continue;
@@ -227,6 +250,14 @@ static void aalist_draw_row(Object* obj, aalist_data* d, struct RastPort* rp, lo
         fit.self = obj;
         mui_aa_text_fit(aalist_text(d, row, c), cw[c], aalist_width, &fit, buf, (int)sizeof buf);
         aa_text(&d->aa, obj, rp, l + mui_aa_list_col_x(&d->m, c, cw), y + (d->m.row_h - th) / 2, buf, col, face);
+    }
+    if (row == d->hover && aalist_act_right(obj, d) >= 0) { /* I1542: the action strip on the hover row only, as Mac row_acts_draw */
+        int right = aalist_act_right(obj, d), x0 = mui_aa_list_act_x(&d->act, right, d->nacts, 0) - d->act.gap, a;
+        aa_round_fill(&d->aa, rp, l + x0, y, right - x0, d->m.row_h, 0, face); /* covers the cell text under the strip */
+        for (a = 0; a < d->nacts; a++) {
+            aa_icon(&d->aa, rp, d->act_icon[a], NULL, l + mui_aa_list_act_x(&d->act, right, d->nacts, a), y + (d->m.row_h - d->act.h) / 2, d->act.px,
+                    d->act.h, face, muted);
+        }
     }
 }
 
@@ -339,8 +370,21 @@ static ULONG aalist_handle(struct IClass* cl, Object* obj, struct MUIP_HandleEve
         }
         if (im->Code == SELECTDOWN && in && !d->no_select) {
             long r = mui_aa_list_row_at(&d->m, im->MouseY - _mtop(obj) - aalist_title_h(d), d->first, d->count);
+            int right, ak;
             if (aalist_dis(d, r)) {
                 return MUI_EventHandlerRC_Eat; /* a disabled row takes no click */
+            }
+            right = r >= 0 && r == d->hover ? aalist_act_right(obj, d) : -1;
+            ak = right >= 0 ? mui_aa_list_act_at(&d->act, right, d->nacts, im->MouseX - _mleft(obj)) : -1;
+            if (ak >= 0) { /* I1542: an action icon selects its row and reports the icon; never a Play by double click */
+                aalist_set_active(obj, d, r);
+                if (aa_live(obj)) {
+                    set(_win(obj), MUIA_Window_ActiveObject, (ULONG)obj);
+                }
+                d->row_act = ak;
+                set(obj, UPA_List_RowAct, (ULONG)ak);
+                d->last_row = -1;
+                return MUI_EventHandlerRC_Eat;
             }
             if (r >= 0) {
                 int dbl = r == d->last_row && DoubleClick(d->last_s, d->last_m, im->Seconds, im->Micros);
@@ -428,8 +472,12 @@ static ULONG aalist_set(struct IClass* cl, Object* obj, struct opSet* msg) {
     struct TagItem *tc = FindTagItem(UPA_List_Count, msg->ops_AttrList), *ta = FindTagItem(UPA_List_Active, msg->ops_AttrList),
                    *tf = FindTagItem(UPA_List_First, msg->ops_AttrList), *tcol = FindTagItem(UPA_List_Columns, msg->ops_AttrList),
                    *tp = FindTagItem(UPA_List_Playing, msg->ops_AttrList), *ti = FindTagItem(UPA_List_Input, msg->ops_AttrList),
-                   *tdis = FindTagItem(UPA_List_Disabled, msg->ops_AttrList);
+                   *tdis = FindTagItem(UPA_List_Disabled, msg->ops_AttrList), *tacts = FindTagItem(UPA_List_RowActs, msg->ops_AttrList);
     int changed = 0;
+    if (tacts != NULL) {
+        aalist_set_acts(d, (const char* const*)(uintptr_t)tacts->ti_Data);
+        changed = 1;
+    }
     d->def_col = (long)GetTagData(UPA_List_DefClickColumn, (ULONG)d->def_col, msg->ops_AttrList);
     d->drag_type = (long)GetTagData(UPA_List_DragType, (ULONG)d->drag_type, msg->ops_AttrList);
     if (tdis != NULL) {
@@ -485,6 +533,7 @@ static ULONG aalist_get(struct IClass* cl, Object* obj, struct opGet* msg) {
     case UPA_List_First: *msg->opg_Storage = (ULONG)d->first; return TRUE;
     case UPA_List_Picked: *msg->opg_Storage = (ULONG)d->picked; return TRUE;
     case UPA_List_Playing: *msg->opg_Storage = (ULONG)d->playing; return TRUE;
+    case UPA_List_RowAct: *msg->opg_Storage = (ULONG)d->row_act; return TRUE;
     case UPA_List_MultiSelect: *msg->opg_Storage = (ULONG)d->multi; return TRUE;
     case UPA_List_DoubleClick: *msg->opg_Storage = (ULONG)d->dclick; return TRUE;
     case UPA_List_ClickColumn: *msg->opg_Storage = (ULONG)d->click_col; return TRUE;
@@ -609,6 +658,8 @@ static ULONG aalist_new(struct IClass* cl, Object* obj, struct opSet* msg) {
     d->drag_type = (long)GetTagData(UPA_List_DragType, 0, t);
     d->multi = (long)GetTagData(UPA_List_MultiSelect, UPV_List_MultiSelect_None, t);
     aalist_sel_size(d, count);
+    d->row_act = -1;
+    aalist_set_acts(d, (const char* const*)(uintptr_t)GetTagData(UPA_List_RowActs, 0, t));
     return (ULONG)obj;
 }
 

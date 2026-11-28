@@ -750,6 +750,44 @@
 *
 ******/
 
+/****** UP-List.mcc/UPA_List_RowActs ******
+*
+*   NAME
+*       UPA_List_RowActs -- attribute of UP-List.mcc
+*
+*   FUNCTION
+*       const char* const*: a NULL-terminated array of Lucide icon names (at most UP_LIST_ROW_ACTS). They are drawn as an action strip at the right end of the hovered row; NULL clears the strip. The array is not copied and must outlive the list.
+*
+*   INPUTS
+*       UPA_List_RowActs - access IS. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-List.mcc
+*
+******/
+
+/****** UP-List.mcc/UPA_List_RowAct ******
+*
+*   NAME
+*       UPA_List_RowAct -- attribute of UP-List.mcc
+*
+*   FUNCTION
+*       LONG: index of the row action icon last clicked, -1 before the first. A click on an icon makes its row active first and notifies every time; it never counts as a pick or a double click.
+*
+*   INPUTS
+*       UPA_List_RowAct - access G. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-List.mcc
+*
+******/
+
 /****** UP-List.mcc/UPM_List_Select ******
 *
 *   NAME
