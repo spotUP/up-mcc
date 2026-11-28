@@ -66,7 +66,7 @@ void aa_vlog(const char* fmt, void* args) {
     if (!debug_enabled()) return;
     vfprintf(stderr, fmt, (va_list)args);
 #else
-    (void)fmt; /* a host va_list is not a pointer; only the Amiga class libraries call this */
+    (void)fmt; (void)args; /* a host va_list is not a pointer; only the Amiga class libraries call this */
 #endif
 }
 
