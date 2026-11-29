@@ -209,16 +209,24 @@ static ULONG pa_new(struct IClass* cl, Object* obj, struct opSet* msg) {
     /* A group given a NULL child fails and disposes the others, so a failed page takes the whole page group with it. */
     grid = MUI_NewObject((char*)MUIC_Group, MUIA_Group_PageMode, TRUE,
                          MUIA_Group_Child,
-                         (ULONG)MUI_NewObject((char*)MUIC_Group, MUIA_Group_Columns, 2, MUIA_Group_Child, (ULONG)kids[1], MUIA_Group_Child, (ULONG)kids[2],
-                                              MUIA_Group_Child, (ULONG)kids[3], MUIA_Group_Child, (ULONG)kids[4], MUIA_Group_Child, (ULONG)kids[5],
-                                              MUIA_Group_Child, (ULONG)kids[6], TAG_DONE),
+                         /* each short page gets a Rectangle below it: the page group centres a page at its max height, the spacer top-aligns it */
+                         (ULONG)MUI_NewObject((char*)MUIC_Group, MUIA_Group_Spacing, 0, MUIA_Group_Child,
+                                              (ULONG)MUI_NewObject((char*)MUIC_Group, MUIA_Group_Columns, 2, MUIA_Group_Child, (ULONG)kids[1], MUIA_Group_Child, (ULONG)kids[2],
+                                                                   MUIA_Group_Child, (ULONG)kids[3], MUIA_Group_Child, (ULONG)kids[4], MUIA_Group_Child, (ULONG)kids[5],
+                                                                   MUIA_Group_Child, (ULONG)kids[6], TAG_DONE),
+                                              MUIA_Group_Child, (ULONG)MUI_NewObject((char*)MUIC_Rectangle, TAG_DONE), TAG_DONE),
                          MUIA_Group_Child,
-                         (ULONG)MUI_NewObject((char*)MUIC_Group, MUIA_Group_Columns, 3, MUIA_Group_Child, (ULONG)kids[7], MUIA_Group_Child, (ULONG)kids[8],
-                                              MUIA_Group_Child, (ULONG)kids[9], TAG_DONE),
+                         (ULONG)MUI_NewObject((char*)MUIC_Group, MUIA_Group_Spacing, 0, MUIA_Group_Child,
+                                              (ULONG)MUI_NewObject((char*)MUIC_Group, MUIA_Group_Columns, 3, MUIA_Group_Child, (ULONG)kids[7], MUIA_Group_Child, (ULONG)kids[8],
+                                                                   MUIA_Group_Child, (ULONG)kids[9], TAG_DONE),
+                                              MUIA_Group_Child, (ULONG)MUI_NewObject((char*)MUIC_Rectangle, TAG_DONE), TAG_DONE),
                          MUIA_Group_Child,
-                         (ULONG)MUI_NewObject((char*)MUIC_Group, MUIA_Group_Horiz, TRUE, MUIA_Group_Child, (ULONG)swatches, MUIA_Group_Child, (ULONG)radio,
-                                              MUIA_Group_Child, (ULONG)MUI_NewObject((char*)MUIC_Rectangle, TAG_DONE), /* takes the spare width so the list sits at the left */
-                                              TAG_DONE),
+                         (ULONG)MUI_NewObject((char*)MUIC_Group, MUIA_Group_Spacing, 0, MUIA_Group_Child,
+                                              (ULONG)MUI_NewObject((char*)MUIC_Group, MUIA_Group_Horiz, TRUE, MUIA_VertWeight, 0UL, MUIA_Group_Child, (ULONG)swatches,
+                                                                   MUIA_Group_Child, (ULONG)radio, MUIA_Group_Child,
+                                                                   (ULONG)MUI_NewObject((char*)MUIC_Rectangle, TAG_DONE), /* takes the spare width so the list sits at the left */
+                                                                   TAG_DONE),
+                                              MUIA_Group_Child, (ULONG)MUI_NewObject((char*)MUIC_Rectangle, TAG_DONE), TAG_DONE),
                          TAG_DONE);
     if (grid == NULL) {
         pa_dispose_all(kids, 1); /* the preview was in no group */

@@ -294,9 +294,16 @@ static uint32_t pp_now(void) {
 /* The popup root: a Popup card around a UP-Penadjust showing the current spec. */
 static Object* pp_build(aapendisplay_data* d) {
     Object* card;
-    struct TagItem ta[2];
+    struct TagItem ta[6];
+    int px = 0, py = 0;
+    /* the Popup card has no padding of its own: give the Penadjust the panel pad so labels and slider tracks clear the card edge */
+    mui_aa_panel_pad(d->aa.tok, d->aa.aspect_q8, &px, &py);
     ta[0].ti_Tag = MUIA_Pendisplay_Spec, ta[0].ti_Data = (ULONG)&d->spec;
-    ta[1].ti_Tag = TAG_DONE, ta[1].ti_Data = 0;
+    ta[1].ti_Tag = MUIA_InnerLeft, ta[1].ti_Data = (ULONG)px;
+    ta[2].ti_Tag = MUIA_InnerRight, ta[2].ti_Data = (ULONG)px;
+    ta[3].ti_Tag = MUIA_InnerTop, ta[3].ti_Data = (ULONG)py;
+    ta[4].ti_Tag = MUIA_InnerBottom, ta[4].ti_Data = (ULONG)py;
+    ta[5].ti_Tag = TAG_DONE, ta[5].ti_Data = 0;
     d->adjust = AA_SIBLING(UP_NewPenadjust, MUIC_UP_Penadjust, ta);
     if (d->adjust == NULL) {
         return NULL;
