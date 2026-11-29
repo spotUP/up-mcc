@@ -25,6 +25,9 @@
 
 extern struct Library* MUIMasterBase;
 
+#ifndef MUIA_Group_Forward
+#define MUIA_Group_Forward 0x80421422 /* V11, set only: FALSE keeps this OM_SET from the children */
+#endif
 #define PA_ROWS 4 /* red, green, blue, pen */
 
 typedef struct aapenadjust_data {
@@ -274,6 +277,15 @@ static ULONG pa_set(struct IClass* cl, Object* obj, struct opSet* msg) {
             d->modeid = ti->ti_Data; /* stored only: the sliders work on any screen mode */
             break;
         }
+    }
+    if (FindTagItem(MUIA_Pendisplay_Spec, msg->ops_AttrList) != NULL) {
+        /* MUIC_Group forwards OM_SET to its children: the MUI pen page's swatches are Pendisplays and would all take this spec */
+        struct TagItem nofwd[2];
+        struct opSet nm = *msg;
+        nofwd[0].ti_Tag = MUIA_Group_Forward, nofwd[0].ti_Data = FALSE;
+        nofwd[1].ti_Tag = TAG_MORE, nofwd[1].ti_Data = (ULONG)(uintptr_t)msg->ops_AttrList;
+        nm.ops_AttrList = nofwd;
+        return DoSuperMethodA(cl, obj, (Msg)&nm);
     }
     return DoSuperMethodA(cl, obj, (Msg)msg);
 }
