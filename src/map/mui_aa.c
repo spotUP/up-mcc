@@ -1257,6 +1257,11 @@ int mui_aa_body_unpack(const unsigned char* body, int compression, int w, int h,
     return 1;
 }
 
+uint32_t mui_aa_rgb32_entry(const unsigned long* colors, int i) {
+    const unsigned long* c = colors + 3 * i;
+    return (uint32_t)((((c[0] >> 24) & 0xFFu) << 16) | (((c[1] >> 24) & 0xFFu) << 8) | ((c[2] >> 24) & 0xFFu));
+}
+
 unsigned long mui_aa_menu_pick(unsigned long checked, int i, int checkit, int toggle, unsigned long exclude) {
     unsigned long bit;
     if (!checkit || i < 0 || i > 31) {
