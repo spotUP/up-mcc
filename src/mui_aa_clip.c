@@ -48,14 +48,38 @@ int aa_inside(int shown, Object* obj, const struct IntuiMessage* im) {
 void aa_pop_fit(Object* obj, Object* popup) {
     struct Window *win = _window(obj), *pw = NULL;
     struct Screen* scr = _screen(obj);
-    long x, y;
+    struct RasInfo* ri;
+    long x, y, vx = 0, vy = 0, vw, vh;
     GetAttr(MUIA_Window_Window, popup, (ULONG*)&pw);
     if (pw == NULL || win == NULL || scr == NULL) {
         return;
     }
-    /* the size is only known once the window is open, so it opens below obj and moves here */
-    x = mui_aa_pop_fit(pw->LeftEdge, scr->Width, pw->Width, scr->Width);
-    y = mui_aa_pop_fit(pw->TopEdge, win->TopEdge + _top(obj) - 2, pw->Height, scr->Height);
+    /* the visible part of the screen, not the whole screen: an oversized (autoscroll) screen shows only DWidth x DHeight
+     * from the scroll offset, and a popup clamped to scr->Height still ran off the display bottom (row 1093) */
+    vw = scr->Width;
+    vh = scr->Height;
+    ri = scr->ViewPort.RasInfo;
+    if (ri != NULL) {
+        vx = ri->RxOffset;
+        vy = ri->RyOffset;
+    }
+    if (scr->ViewPort.DWidth > 0 && scr->ViewPort.DWidth < vw) {
+        vw = scr->ViewPort.DWidth;
+    }
+    if (scr->ViewPort.DHeight > 0 && scr->ViewPort.DHeight < vh) {
+        vh = scr->ViewPort.DHeight;
+    }
+    if (vx < 0 || vx + vw > scr->Width) {
+        vx = 0;
+    }
+    if (vy < 0 || vy + vh > scr->Height) {
+        vy = 0;
+    }
+    /* the size is only known once the window is open, so it opens below obj and moves here; y is asked from the object, not
+     * from pw->TopEdge, since WA_AutoAdjust may already have shifted the window onto the button */
+    x = mui_aa_pop_fit(pw->LeftEdge, vx + vw, pw->Width, vx, vx + vw);
+    y = mui_aa_pop_fit(pw->TopEdge < win->TopEdge + _bottom(obj) ? win->TopEdge + _bottom(obj) + 2 : pw->TopEdge,
+                       win->TopEdge + _top(obj) - 2, pw->Height, vy, vy + vh);
     if (x != pw->LeftEdge || y != pw->TopEdge) {
         MoveWindow(pw, x - pw->LeftEdge, y - pw->TopEdge);
     }
