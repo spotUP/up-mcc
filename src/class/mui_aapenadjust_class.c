@@ -140,7 +140,7 @@ static void pa_dispose_all(Object** o, int n) {
 
 static ULONG pa_new(struct IClass* cl, Object* obj, struct opSet* msg) {
     aapenadjust_data* d;
-    struct TagItem tt[2], ts[4], tc[3], tr[2], tp[2], none[] = {{TAG_DONE, 0}}, def[6], *ti;
+    struct TagItem tt[2], ts[4], tc[3], tr[2], tp[4], none[] = {{TAG_DONE, 0}}, def[6], *ti;
     Object *kids[3 + 2 * PA_ROWS], *grid = NULL, *cycle = NULL, *radio, *swatch[MPEN_COUNT], *swatches = NULL;
     struct MUI_PenSpec ps;
     up_penspec_t pp;
@@ -172,7 +172,10 @@ static ULONG pa_new(struct IClass* cl, Object* obj, struct opSet* msg) {
     memset(&pp, 0, sizeof pp);
     pp.kind = UP_PEN_MUI;
     tp[0].ti_Tag = MUIA_Pendisplay_Spec, tp[0].ti_Data = (ULONG)&ps; /* the swatch copies the spec */
-    tp[1].ti_Tag = TAG_DONE, tp[1].ti_Data = 0;
+    /* each swatch stays one radio row tall; the inner space inside that row leaves a gap between swatches (owner 2026-11-29) */
+    tp[1].ti_Tag = MUIA_InnerTop, tp[1].ti_Data = 2;
+    tp[2].ti_Tag = MUIA_InnerBottom, tp[2].ti_Data = 2;
+    tp[3].ti_Tag = TAG_DONE, tp[3].ti_Data = 0;
     for (i = 0; i < MPEN_COUNT; i++) {
         pp.n = i;
         up_penspec_format(&pp, ps.buf);

@@ -135,7 +135,7 @@ static ULONG pd_draw(struct IClass* cl, Object* obj, struct MUIP_Draw* msg) {
     aapendisplay_data* d = INST_DATA(cl, obj);
     struct RastPort* rp;
     ULONG active = 0;
-    int l, t, w, h;
+    int l, t, w, h, r;
     DoSuperMethodA(cl, obj, (Msg)msg);
     if (!(msg->flags & (MADF_DRAWOBJECT | MADF_DRAWUPDATE))) {
         return 0;
@@ -146,12 +146,13 @@ static ULONG pd_draw(struct IClass* cl, Object* obj, struct MUIP_Draw* msg) {
     w = _mwidth(obj);
     h = _mheight(obj);
     aa_erase(&d->aa, obj, l, t, w, h);
-    aa_rect(&d->aa, rp, l, t, l + w - 1, t + h - 1, d->aa.tok[SEL_GUI_TOKEN_SURFACE_PRESSED]);
-    aa_rect(&d->aa, rp, l + 1, t + 1, l + w - 2, t + h - 2, d->rgb);
+    r = (int)d->aa.tok[SEL_GUI_TOKEN_RADIUS_SMALL]; /* rounded like UP-Colorfield and UP-Imagedisplay */
+    aa_round_fill(&d->aa, rp, l, t, w, h, r, d->rgb);
+    aa_round_frame(&d->aa, rp, l, t, w, h, r, d->aa.tok[SEL_GUI_TOKEN_SURFACE_PRESSED]);
     if (aa_live(obj)) {
         GetAttr(MUIA_Window_ActiveObject, _win(obj), &active);
         if ((Object*)active == obj) {
-            aa_round_frame(&d->aa, rp, l, t, w, h, 0, d->aa.tok[SEL_GUI_TOKEN_FOCUS_RING]);
+            aa_round_frame(&d->aa, rp, l, t, w, h, r, d->aa.tok[SEL_GUI_TOKEN_FOCUS_RING]);
         }
     }
     return 0;
