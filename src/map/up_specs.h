@@ -22,6 +22,10 @@ int up_imspec_parse(const char* spec, const char** tail, uint32_t* rgb, int* has
 int up_imspec_by_mui(int kind);
 /* "<d>:<value>" into out (UP_IMSPEC_LEN), cut to fit, NUL terminated. */
 void up_imspec_format(int kind, const char* value, char* out);
+/* The value of a pattern, vector or preset spec ("0:128", "1:3", "6:2") as a number 0..99999, or -1 when tail is not all digits. */
+int up_imspec_number(const char* tail);
+/* "<d>:<n>" into out (UP_IMSPEC_LEN); n below 0 writes 0. */
+void up_imspec_format_number(int kind, int n, char* out);
 /* Frame spec digits into v[6] (type, state, left, right, top, bottom); missing or bad digits read 0. */
 void up_frspec_parse(const char* spec, int v[6]);
 /* v[6] (each clamped to 0..15, state to 0..1) into out (UP_FRSPEC_LEN). */

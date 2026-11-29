@@ -21,6 +21,14 @@ int main(void) {
     CHECK(up_imspec_parse("5", &t, &rgb, &has) == -1 && up_imspec_parse(NULL, &t, &rgb, &has) == -1);
     up_imspec_format(1, "11", o);
     CHECK(!strcmp(o, "1:11"));
+    up_imspec_format_number(0, 145, o);
+    CHECK(!strcmp(o, "0:145"));
+    up_imspec_format_number(6, 0, o);
+    CHECK(!strcmp(o, "6:0"));
+    up_imspec_format_number(1, -3, o);
+    CHECK(!strcmp(o, "1:0"));
+    CHECK(up_imspec_number("128") == 128 && up_imspec_number("0") == 0);
+    CHECK(up_imspec_number("") == -1 && up_imspec_number("12x") == -1 && up_imspec_number(NULL) == -1 && up_imspec_number("123456") == -1);
     memset(big, 'a', 99), big[99] = 0;
     up_imspec_format(5, big, o);
     CHECK(strlen(o) == UP_IMSPEC_LEN - 1 && o[0] == '5' && o[1] == ':');
