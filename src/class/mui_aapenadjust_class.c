@@ -34,7 +34,7 @@ typedef struct aapenadjust_data {
     struct MUI_PenSpec spec;
     ULONG rgb[3]; /* 32-bit guns: MUIA_Coloradjust_RGB points here */
     ULONG modeid;
-    Object *cycle, *field, *pages, *slider[PA_ROWS], *muipen;
+    Object *cycle, *field, *pages, *slider[PA_ROWS], *muipen, *pennum; /* pennum: the Pen slider's number, UP-Slider draws none */
     int kind; /* UP_PEN_RGB / CMAP / MUI shown */
 } aapenadjust_data;
 
@@ -73,7 +73,11 @@ static void pa_show(Object* obj, aapenadjust_data* d) {
         nnset(d->slider[i], MUIA_Numeric_Value, d->rgb[i] >> 24);
     }
     if (p.kind == UP_PEN_CMAP) {
+        char num[4];
         nnset(d->slider[3], MUIA_Numeric_Value, (ULONG)p.n);
+        GetAttr(MUIA_Numeric_Value, d->slider[3], &c[0]); /* the slider clamps to its Max */
+        num[0] = (char)('0' + c[0] / 100 % 10), num[1] = (char)('0' + c[0] / 10 % 10), num[2] = (char)('0' + c[0] % 10), num[3] = 0;
+        SetAttrs(d->pennum, UPA_Text_Contents, (ULONG)(num + (c[0] < 10 ? 2 : c[0] < 100 ? 1 : 0)), TAG_DONE);
     } else if (p.kind == UP_PEN_MUI) {
         nnset(d->muipen, UPA_Radio_Active, (ULONG)(p.n < MPEN_COUNT ? p.n : 0));
     }
@@ -137,7 +141,7 @@ static void pa_dispose_all(Object** o, int n) {
 static ULONG pa_new(struct IClass* cl, Object* obj, struct opSet* msg) {
     aapenadjust_data* d;
     struct TagItem tt[2], ts[4], tc[3], tr[2], tp[2], none[] = {{TAG_DONE, 0}}, def[6], *ti;
-    Object *kids[2 + 2 * PA_ROWS], *grid = NULL, *cycle = NULL, *radio, *swatch[MPEN_COUNT], *swatches = NULL;
+    Object *kids[3 + 2 * PA_ROWS], *grid = NULL, *cycle = NULL, *radio, *swatch[MPEN_COUNT], *swatches = NULL;
     struct MUI_PenSpec ps;
     up_penspec_t pp;
     struct MUI_PenSpec* spec;
@@ -160,6 +164,8 @@ static ULONG pa_new(struct IClass* cl, Object* obj, struct opSet* msg) {
         kids[n++] = AA_SIBLING(UP_NewText, "UP-Text.mcc", tt);
         kids[n++] = AA_SIBLING(UP_NewSlider, "UP-Slider.mcc", ts);
     }
+    tt[0].ti_Data = (ULONG)(uintptr_t)"255"; /* the widest pen number sizes the column */
+    kids[n++] = AA_SIBLING(UP_NewText, "UP-Text.mcc", tt);
     tr[0].ti_Tag = UPA_Radio_Entries, tr[0].ti_Data = (ULONG)(uintptr_t)g_muipens;
     tr[1].ti_Tag = TAG_DONE, tr[1].ti_Data = 0;
     radio = AA_SIBLING(UP_NewRadio, "UP-Radio.mcc", tr);
@@ -204,10 +210,11 @@ static ULONG pa_new(struct IClass* cl, Object* obj, struct opSet* msg) {
                                               MUIA_Group_Child, (ULONG)kids[3], MUIA_Group_Child, (ULONG)kids[4], MUIA_Group_Child, (ULONG)kids[5],
                                               MUIA_Group_Child, (ULONG)kids[6], TAG_DONE),
                          MUIA_Group_Child,
-                         (ULONG)MUI_NewObject((char*)MUIC_Group, MUIA_Group_Columns, 2, MUIA_Group_Child, (ULONG)kids[7], MUIA_Group_Child, (ULONG)kids[8],
-                                              TAG_DONE),
+                         (ULONG)MUI_NewObject((char*)MUIC_Group, MUIA_Group_Columns, 3, MUIA_Group_Child, (ULONG)kids[7], MUIA_Group_Child, (ULONG)kids[8],
+                                              MUIA_Group_Child, (ULONG)kids[9], TAG_DONE),
                          MUIA_Group_Child,
                          (ULONG)MUI_NewObject((char*)MUIC_Group, MUIA_Group_Horiz, TRUE, MUIA_Group_Child, (ULONG)swatches, MUIA_Group_Child, (ULONG)radio,
+                                              MUIA_Group_Child, (ULONG)MUI_NewObject((char*)MUIC_Rectangle, TAG_DONE), /* takes the spare width so the list sits at the left */
                                               TAG_DONE),
                          TAG_DONE);
     if (grid == NULL) {
@@ -230,7 +237,7 @@ static ULONG pa_new(struct IClass* cl, Object* obj, struct opSet* msg) {
     }
     d = INST_DATA(cl, obj);
     memset(d, 0, sizeof *d);
-    d->cycle = cycle, d->field = kids[0], d->pages = grid, d->muipen = radio;
+    d->cycle = cycle, d->field = kids[0], d->pages = grid, d->muipen = radio, d->pennum = kids[9];
     DoMethod(radio, MUIM_Notify, UPA_Radio_Active, MUIV_EveryTime, (ULONG)obj, 1, UPM_Penadjust_Changed);
     for (i = 0; i < PA_ROWS; i++) {
         d->slider[i] = kids[2 + 2 * i];
@@ -326,6 +333,12 @@ static ULONG __attribute__((used)) aapenadjust_dispatch_c(struct IClass* cl, Obj
     case MUIM_Setup:
         if (!DoSuperMethodA(cl, obj, msg)) {
             return FALSE;
+        }
+        {
+            /* pens exist up to the screen's colormap; this runs before pa_show so a stored pen clamps to it */
+            struct ColorMap* cm = _screen(obj)->ViewPort.ColorMap;
+            ULONG count = cm != NULL && cm->Count < 256 ? cm->Count : 256;
+            nnset(((aapenadjust_data*)INST_DATA(cl, obj))->slider[3], MUIA_Numeric_Max, count - 1);
         }
         pa_show(obj, INST_DATA(cl, obj)); /* a pen spec's preview needs the screen */
         return TRUE;
