@@ -11,6 +11,9 @@ void aaedit_clip_put(const char* s, int n);
 /* Read the clip text into out (cap bytes, NUL terminated). Returns its length, 0 when empty, not text, or on failure. */
 int aaedit_clip_get(char* out, int cap);
 char* aaedit_clip_get_all(int* len); /* whole clip, AllocVec'd, FreeVec it; NULL when empty */
+void aaedit_clip_write(const unsigned char* b, int n); /* raw IFF onto the clipboard */
+unsigned char* aaedit_clip_read(int* len);            /* raw IFF, AllocVec'd, NULL when empty */
+char* aaedit_clip_text(const unsigned char* b, int n, int* len); /* plain FTXT text of raw IFF b, as aaedit_clip_get_all */
 /* Paint the field box (l, t, w, h) from a mui_aa_field_plan: parent colour in the corners, each ring once, the face once, then the
  * low-colour outline. Every pixel of the box is painted, nothing outside it. */
 void aaedit_frame(aa_ctx* aa, struct RastPort* rp, int l, int t, int w, int h, const mui_aa_check_op_t* ops, int n);

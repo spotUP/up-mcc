@@ -1,5 +1,6 @@
 /* Host test for src/map/te_core.c: splice/undo/redo, x/y <-> index, search, pattern match, import/export, keys, ARexx, wrap. */
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include "te_core.h"
 
@@ -16,7 +17,7 @@ static int is_text(const te_doc* d, const char* s) { return d->len == (int)strle
 
 /* import hook: one line per call from "a|b|c"; the first line bold from column 2, pen 3 from column 1 */
 static te_line_style h_sty[] = { { 2, TE_MCC_BOLD }, { 3, (unsigned short)~TE_MCC_BOLD }, { TE_EOS, 0 } };
-static te_line_style h_col[] = { { 1, 3 }, { TE_EOS, 0 } };
+static te_line_color h_col[] = { { 1, { 3, 0 } }, { TE_EOS, { 0, 0 } } };
 static char h_line[64];
 static void* imp_hook(void* ctx, void* msg)
 {
@@ -27,7 +28,7 @@ static void* imp_hook(void* ctx, void* msg)
     memcpy(h_line, m->Data, n);
     h_line[n] = '\n';
     m->linenode->Contents = h_line;
-    m->linenode->Length = (unsigned long)n + 1;
+    m->linenode->Length = n + 1;
     if (*(int*)ctx == 1) {
         m->linenode->Styles = h_sty;
         m->linenode->Colors = h_col;
@@ -175,7 +176,7 @@ int main(void)
     { /* custom ImportHook / ExportHook */
         char *t = 0, buf[128] = "";
         te_attr* a = 0;
-        int calls = 0, n = te_import_hook("xyz|q", imp_hook, &calls, 0, 4, 1, &t, &a);
+        int calls = 0, n = te_import_hook("xyz|q", imp_hook, &calls, 0, 4, 1, 0, &t, &a);
         CHECK(calls == 2 && n == 6 && memcmp(t, "xyz\nq\n", 6) == 0);
         CHECK((a[0] & TE_BOLD) == 0 && (a[1] & TE_BOLD) && (a[2] & TE_BOLD) == 0 && (a[0] & TE_PEN_MASK) == 3);
         CHECK(((a[0] & TE_FLOW_MASK) >> TE_FLOW_SHIFT) == TE_FLOW_CENTER && (a[4] & TE_FLOW_MASK) == 0);
@@ -200,5 +201,34 @@ int main(void)
     }
 
     printf(fails ? "FAIL te_core (%d)\n" : "PASS te_core\n", fails);
+    { /* clipboard FTXT with STYL/COLS: bold, a pen and an RGB colour survive encode then decode */
+        static const unsigned char plain[] = { 'F', 'O', 'R', 'M', 0, 0, 0, 14, 'F', 'T', 'X', 'T', 'C', 'H', 'R', 'S', 0, 0, 0, 2, 'h', 'i' };
+        te_doc e;
+        char* t = 0;
+        te_attr* a = 0;
+        unsigned char* b;
+        int n, m;
+        te_init(&d, 0);
+        te_type(&d, "ab\ncd", 5);
+        d.rgb[0] = 0x112233;
+        d.nrgb = 1;
+        d.attr[0] |= TE_BOLD;
+        d.attr[1] |= 2;
+        d.attr[3] |= TE_RGB;
+        n = te_clip_encode(&d, 0, d.len, 0);
+        b = (unsigned char*)malloc(n);
+        CHECK(n > 0 && te_clip_encode(&d, 0, d.len, b) == n && memcmp(b, "FORM", 4) == 0);
+        te_init(&e, 0);
+        m = te_clip_decode(b, n, &e, &t, &a);
+        CHECK(m == 5 && t && memcmp(t, "ab\ncd", 5) == 0);
+        CHECK(a && (a[0] & TE_BOLD) && !(a[1] & TE_BOLD) && (a[1] & TE_PEN_MASK) == 2 && (a[0] & TE_PEN_MASK) == 0);
+        CHECK(a && (a[3] & TE_RGB) && e.rgb[a[3] & TE_PEN_MASK] == 0x112233 && !(a[4] & (TE_RGB | TE_PEN_MASK)));
+        CHECK(te_clip_decode(plain, sizeof plain, &e, &t, &a) == -1);
+        te_mem_free(t);
+        te_mem_free(a);
+        free(b);
+        te_free(&e);
+        te_free(&d);
+    }
     return fails != 0;
 }

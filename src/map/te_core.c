@@ -1178,7 +1178,31 @@ static int ob_room(out_buf* o, int* cap, int need)
     return 1;
 }
 
-int te_import_hook(const char* src, te_hook_fn fn, void* ctx, int wrap, int tabsize, int convert_tabs, char** text, te_attr** attr)
+/* a LineStyle entry applied to attribute cur: on (bit) or off (~bit) */
+static te_attr mcc_style(te_attr cur, unsigned short st)
+{
+    te_attr b = 0;
+    unsigned short bits = st > 0x7FFF ? (unsigned short)~st : st;
+    if (bits & TE_MCC_BOLD)
+        b |= TE_BOLD;
+    if (bits & TE_MCC_ITALIC)
+        b |= TE_ITALIC;
+    if (bits & TE_MCC_UNDERLINE)
+        b |= TE_UNDERLINE;
+    return st > 0x7FFF ? cur & ~b : cur | b;
+}
+
+/* a LineColor applied to attribute cur: its pen, or its RGB as a pen of rgbsink */
+static te_attr mcc_color(te_attr cur, unsigned int color, int isrgb, te_doc* rgbsink)
+{
+    cur &= ~(TE_PEN_MASK | TE_RGB);
+    if (isrgb)
+        return rgbsink ? cur | TE_RGB | (te_attr)rgb_pen(rgbsink, color) : cur;
+    return cur | (color & TE_PEN_MASK);
+}
+
+int te_import_hook(const char* src, te_hook_fn fn, void* ctx, int wrap, int tabsize, int convert_tabs, te_doc* rgbsink, char** text,
+                   te_attr** attr)
 {
     out_buf o;
     te_import_msg m;
@@ -1194,15 +1218,14 @@ int te_import_hook(const char* src, te_hook_fn fn, void* ctx, int wrap, int tabs
     *attr = 0;
     while (ok && p && fn) {
         te_attr cur = 0, line;
-        unsigned long i;
-        int si = 0, ci = 0;
+        int i, si = 0, ci = 0;
         memset(&node, 0, sizeof node);
         memset(&m, 0, sizeof m);
         m.Data = p;
         m.linenode = &node;
-        m.ImportWrap = wrap > 0 ? (unsigned long)wrap : 0;
-        m.TabSize = (unsigned long)o.tabsize;
-        m.ConvertTabs = (short)convert_tabs;
+        m.ImportWrap = wrap > 0 ? wrap : 0;
+        m.TabSize = o.tabsize;
+        m.ConvertTabs = (unsigned int)convert_tabs;
         p = (const char*)fn(ctx, &m);
         if (!node.Contents)
             break;
@@ -1213,20 +1236,10 @@ int te_import_hook(const char* src, te_hook_fn fn, void* ctx, int wrap, int tabs
             emit(&o, '\n', cur, 0);
         }
         for (i = 0; ok && i < node.Length; i++) {
-            while (node.Styles && node.Styles[si].column != TE_EOS && node.Styles[si].column <= i + 1) {
-                unsigned short st = node.Styles[si++].style;
-                te_attr b = 0;
-                unsigned short bits = st > 0x7FFF ? (unsigned short)~st : st;
-                if (bits & TE_MCC_BOLD)
-                    b |= TE_BOLD;
-                if (bits & TE_MCC_ITALIC)
-                    b |= TE_ITALIC;
-                if (bits & TE_MCC_UNDERLINE)
-                    b |= TE_UNDERLINE;
-                cur = st > 0x7FFF ? cur & ~b : cur | b;
-            }
-            while (node.Colors && node.Colors[ci].column != TE_EOS && node.Colors[ci].column <= i + 1)
-                cur = (cur & ~(TE_PEN_MASK | TE_RGB)) | (node.Colors[ci++].style & TE_PEN_MASK);
+            while (node.Styles && node.Styles[si].column != TE_EOS && node.Styles[si].column <= i + 1)
+                cur = mcc_style(cur, node.Styles[si++].style);
+            for (; node.Colors && node.Colors[ci].column != TE_EOS && node.Colors[ci].column <= i + 1; ci++)
+                cur = mcc_color(cur, node.Colors[ci].color.color, node.Colors[ci].color.isRGB, rgbsink);
             if (!(ok = ob_room(&o, &cap, o.convert ? o.tabsize : 1)))
                 break;
             emit(&o, node.Contents[i] & 0xFF, cur, &line);
@@ -1260,10 +1273,18 @@ static int style_diff(te_line_style* st, int k, int col, te_attr a, te_attr b)
     int j;
     for (j = 0; j < 3; j++)
         if ((a ^ b) & bit[j]) {
-            st[k].column = (unsigned short)col;
+            st[k].column = col;
             st[k++].style = (b & bit[j]) ? mcc[j] : (unsigned short)~mcc[j];
         }
     return k;
+}
+
+/* the LineColor of attribute a at column col: its pen, or the RGB value of an RGB pen */
+static void mcc_set_color(const te_doc* d, te_line_color* c, int col, te_attr a)
+{
+    c->column = col;
+    c->color.isRGB = (a & TE_RGB) != 0;
+    c->color.color = (a & TE_RGB) ? (unsigned int)d->rgb[a & TE_PEN_MASK] : (unsigned int)(a & TE_PEN_MASK);
 }
 
 void* te_export_hook(const te_doc* d, int lo, int hi, te_hook_fn fn, void* ctx, int wrap)
@@ -1280,12 +1301,12 @@ void* te_export_hook(const te_doc* d, int lo, int hi, te_hook_fn fn, void* ctx, 
     if (hi > d->len)
         hi = d->len;
     memset(&m, 0, sizeof m);
-    m.ExportWrap = wrap > 0 ? (unsigned long)wrap : 0;
+    m.ExportWrap = wrap > 0 ? wrap : 0;
     for (ls = te_line_home(d, lo); fn && !m.failure;) {
         int le = te_line_end(d, ls), n = le - ls + (le < d->len), i, ks = 0, kc = 0;
         te_attr prev = 0, la = d->attr[ls] & TE_LINE_MASK;
         te_line_style* st = (te_line_style*)TE_ALLOC((unsigned long)(n * 3 + 1) * sizeof(te_line_style));
-        te_line_style* co = (te_line_style*)TE_ALLOC((unsigned long)(n + 1) * sizeof(te_line_style));
+        te_line_color* co = (te_line_color*)TE_ALLOC((unsigned long)(n + 1) * sizeof(te_line_color));
         if (!st || !co) {
             TE_FREE(st);
             TE_FREE(co);
@@ -1295,18 +1316,18 @@ void* te_export_hook(const te_doc* d, int lo, int hi, te_hook_fn fn, void* ctx, 
         for (i = 0; i < n; i++) {
             te_attr a = d->attr[ls + i] & TE_STYLE_MASK;
             ks = style_diff(st, ks, i + 1, prev, a);
-            if (i == 0 ? (a & TE_PEN_MASK) != 0 : (a & TE_PEN_MASK) != (prev & TE_PEN_MASK)) {
-                co[kc].column = (unsigned short)(i + 1);
-                co[kc++].style = (unsigned short)(a & TE_PEN_MASK);
-            }
+            if (i == 0 ? (a & (TE_PEN_MASK | TE_RGB)) != 0 : (a & (TE_PEN_MASK | TE_RGB)) != (prev & (TE_PEN_MASK | TE_RGB)))
+                mcc_set_color(d, &co[kc++], i + 1, a);
             prev = a;
         }
         st[ks].column = co[kc].column = TE_EOS;
-        st[ks].style = co[kc].style = 0;
+        st[ks].style = 0;
+        co[kc].color.color = 0;
+        co[kc].color.isRGB = 0;
         m.Contents = d->text + ls;
-        m.Length = (unsigned long)n;
-        m.SkipFront = (unsigned long)(lo > ls ? lo - ls : 0);
-        m.SkipBack = (unsigned long)(hi < ls + n ? ls + n - hi : 0);
+        m.Length = (unsigned int)n;
+        m.SkipFront = (unsigned int)(lo > ls ? lo - ls : 0);
+        m.SkipBack = (unsigned int)(hi < ls + n ? ls + n - hi : 0);
         m.Styles = st;
         m.Colors = co;
         m.Highlight = (la & TE_HIGHLIGHT) != 0;
@@ -1327,10 +1348,16 @@ int te_paste(te_doc* d, const char* s, int n, int styles, int colors)
 {
     char* t;
     te_attr* a;
-    te_attr keep = (styles ? (TE_BOLD | TE_ITALIC | TE_UNDERLINE) : 0) | (colors ? (TE_PEN_MASK | TE_RGB) : 0);
-    int m = te_import(s, n, TE_IMPORT_PLAIN, 0, d->tabsize, d->convert_tabs, colors ? d : 0, &t, &a), i, lo, hi, put;
+    int m = te_import(s, n, TE_IMPORT_PLAIN, 0, d->tabsize, d->convert_tabs, colors ? d : 0, &t, &a);
     if (!t)
         return -1;
+    return te_paste_attr(d, t, a, m, styles, colors);
+}
+
+int te_paste_attr(te_doc* d, const char* t, te_attr* a, int m, int styles, int colors)
+{
+    te_attr keep = (styles ? (TE_BOLD | TE_ITALIC | TE_UNDERLINE) : 0) | (colors ? (TE_PEN_MASK | TE_RGB) : 0);
+    int i, lo, hi, put;
     for (i = 0; i < m; i++)
         a[i] = (a[i] & keep) | (d->style & TE_STYLE_MASK & ~keep);
     if (te_selection(d, &lo, &hi))
@@ -1339,7 +1366,7 @@ int te_paste(te_doc* d, const char* s, int n, int styles, int colors)
     if (put > 0)
         d->caret += put;
     d->anchor = d->caret;
-    TE_FREE(t);
+    TE_FREE((char*)t);
     TE_FREE(a);
     return put;
 }
@@ -1751,4 +1778,187 @@ int te_rexx(te_doc* d, const char* cmd, int readonly, char** result, int* clip)
         return 1;
     }
     return 0;
+}
+
+/* Clipboard FTXT writer: counts when o is NULL; numbers big-endian as IFF wants */
+typedef struct clip_w {
+    unsigned char* o;
+    int n;
+} clip_w;
+
+static void cw_be(clip_w* w, unsigned long v, int k)
+{
+    while (k-- > 0) {
+        if (w->o)
+            w->o[w->n] = (unsigned char)(v >> (8 * k));
+        w->n++;
+    }
+}
+
+static int cw_open(clip_w* w, const char* id)
+{
+    int i;
+    for (i = 0; i < 4; i++)
+        cw_be(w, (unsigned char)id[i], 1);
+    cw_be(w, 0, 4);
+    return w->n;
+}
+
+/* patch the size of the chunk whose body starts at at, pad it to even */
+static void cw_close(clip_w* w, int at)
+{
+    int k = w->n - at, i;
+    if (w->o)
+        for (i = 0; i < 4; i++)
+            w->o[at - 4 + i] = (unsigned char)((unsigned long)k >> (24 - 8 * i));
+    if (k & 1)
+        cw_be(w, 0, 1);
+}
+
+static void cw_word(clip_w* w, const char* id, unsigned long v1, int two, unsigned long v2)
+{
+    int at = cw_open(w, id);
+    cw_be(w, v1, 2);
+    if (two)
+        cw_be(w, v2, 2);
+    cw_close(w, at);
+}
+
+int te_clip_encode(const te_doc* d, int lo, int hi, unsigned char* out)
+{
+    clip_w w;
+    int form, ls, le;
+    w.o = out;
+    w.n = 0;
+    if (lo > hi) {
+        ls = lo;
+        lo = hi;
+        hi = ls;
+    }
+    lo = lo < 0 ? 0 : lo;
+    hi = hi > d->len ? d->len : hi;
+    form = cw_open(&w, "FORM");
+    cw_be(&w, 0x46545854UL, 4); /* FTXT */
+    for (ls = te_line_home(d, lo); ls < hi; ls = le + 1) {
+        int a, b, i, at = 0, k;
+        te_attr la = d->attr[ls] & TE_LINE_MASK, prev = 0;
+        unsigned long flow = (la & TE_FLOW_MASK) >> TE_FLOW_SHIFT, sep = (la & TE_SEP_MASK) >> TE_SEP_SHIFT;
+        le = te_line_end(d, ls);
+        a = lo > ls ? lo : ls;
+        b = le + (le < d->len);
+        b = b > hi ? hi : b;
+        if (flow)
+            cw_word(&w, "FLOW", flow, 1, 0);
+        if (sep)
+            cw_word(&w, "SBAR", sep, 0, 0);
+        if (la & TE_HIGHLIGHT)
+            cw_word(&w, "HIGH", 1, 0, 0);
+        for (i = a; i < b; i++) { /* COLS: the colour from each change on; the default (pen 0) needs no entry at column 1 */
+            te_attr c = d->attr[i] & (TE_PEN_MASK | TE_RGB);
+            if (c != prev) {
+                te_line_color lc;
+                at = at ? at : cw_open(&w, "COLS");
+                mcc_set_color(d, &lc, i - a + 1, c);
+                cw_be(&w, (unsigned long)lc.column, 4);
+                cw_be(&w, lc.color.color, 4);
+                cw_be(&w, (unsigned long)lc.color.isRGB, 2);
+            }
+            prev = c;
+        }
+        if (at)
+            cw_close(&w, at);
+        at = 0;
+        prev = 0;
+        for (i = a; i <= b; i++) { /* STYL: each style turned on or off; all off past the end */
+            te_line_style st[3];
+            te_attr s = i < b ? d->attr[i] & (TE_BOLD | TE_ITALIC | TE_UNDERLINE) : 0;
+            int n = style_diff(st, 0, i - a + 1, prev, s);
+            for (k = 0; k < n; k++) {
+                at = at ? at : cw_open(&w, "STYL");
+                cw_be(&w, (unsigned long)st[k].column, 4);
+                cw_be(&w, st[k].style, 2);
+            }
+            prev = s;
+        }
+        if (at)
+            cw_close(&w, at);
+        at = cw_open(&w, "CHRS");
+        for (i = a; i < b; i++)
+            cw_be(&w, (unsigned char)d->text[i], 1);
+        cw_close(&w, at);
+    }
+    cw_close(&w, form);
+    return w.n;
+}
+
+static unsigned long clip_be(const unsigned char* p, int k)
+{
+    unsigned long v = 0;
+    while (k-- > 0)
+        v = v << 8 | *p++;
+    return v;
+}
+
+int te_clip_decode(const unsigned char* b, int n, te_doc* rgbsink, char** text, te_attr** attr)
+{
+    int p, k, pass, cap = 0, len = 0, styled = 0, ncols = 0, nstyl = 0;
+    const unsigned char *cols = 0, *styl = 0;
+    char* t = 0;
+    te_attr* a = 0;
+    *text = 0;
+    *attr = 0;
+    if (n < 12 || memcmp(b, "FORM", 4) != 0 || memcmp(b + 8, "FTXT", 4) != 0)
+        return -1;
+    if (clip_be(b + 4, 4) < (unsigned long)n - 8)
+        n = (int)clip_be(b + 4, 4) + 8;
+    for (pass = 0; pass < 2; pass++) { /* sizes and style chunks first, then the text */
+        for (p = 12; p + 8 <= n; p += 8 + ((k + 1) & ~1)) {
+            const unsigned char* c = b + p + 8;
+            unsigned long sz = clip_be(b + p + 4, 4);
+            k = sz > (unsigned long)(n - p - 8) ? n - p - 8 : (int)sz;
+            if (memcmp(b + p, "CHRS", 4) == 0) {
+                int i, si = 0, ci = 0;
+                te_attr cur = 0;
+                if (pass == 0) {
+                    cap += k;
+                    continue;
+                }
+                for (i = 0; i < k; i++) { /* the line's styles and colours from their 1-based columns on */
+                    for (; si < nstyl && (int)clip_be(styl + 6 * si, 4) <= i + 1; si++)
+                        cur = mcc_style(cur, (unsigned short)clip_be(styl + 6 * si + 4, 2));
+                    for (; ci < ncols && (int)clip_be(cols + 10 * ci, 4) <= i + 1; ci++)
+                        cur = mcc_color(cur, (unsigned int)clip_be(cols + 10 * ci + 4, 4), (int)clip_be(cols + 10 * ci + 8, 2), rgbsink);
+                    if (c[i] != '\r') {
+                        t[len] = (char)c[i];
+                        a[len++] = cur;
+                    }
+                }
+                ncols = nstyl = 0;
+            } else if (memcmp(b + p, "COLS", 4) == 0) {
+                styled = 1;
+                cols = c;
+                ncols = k / 10;
+            } else if (memcmp(b + p, "STYL", 4) == 0) {
+                styled = 1;
+                styl = c;
+                nstyl = k / 6;
+            }
+        }
+        if (!styled)
+            return -1;
+        if (pass == 0) {
+            t = (char*)TE_ALLOC((unsigned long)cap + 1);
+            a = (te_attr*)TE_ALLOC((unsigned long)(cap + 1) * sizeof(te_attr));
+            if (!t || !a) {
+                TE_FREE(t);
+                TE_FREE(a);
+                return 0;
+            }
+            ncols = nstyl = 0;
+        }
+    }
+    t[len] = 0;
+    *text = t;
+    *attr = a;
+    return len;
 }

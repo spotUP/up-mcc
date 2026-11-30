@@ -95,7 +95,8 @@ void UP_TipDrop(void* obj);
 /* UP_DrawBar(ctx, rp, bar): the flat thumb-only UP-Scroller bar for every class that has one (UP-Scroller, UP-TextArea), so the bar's
  * metrics, pens, paint and pointer maths are one copy in this library. The metrics come from ctx (font_px, aspect_q8) on every call.
  * bar->op: UP_BAR_SETUP holds the pens (MUIM_Setup) and returns width | min_h << 16; UP_BAR_PAINT draws the bar in the box x, y, w, h
- * for first/visible/entries in the colours of state (MUI_AA_NORMAL/HOVER/PRESSED), returns 0; UP_BAR_PRESS: a button press at row py
+ * for first/visible/entries in the colours of state (MUI_AA_NORMAL/HOVER/PRESSED), a box wider than tall runs the thumb along x,
+ * returns 0; UP_BAR_PRESS: a button press at row py
  * of a bar h high returns the new first (a page on the track) and sets grab to the pointer offset in the thumb, -1 off it;
  * UP_BAR_DRAG: the first that puts the thumb grabbed at grab under row py. SETUP and PAINT do nothing on a context UP_DrawSetup refused.
  * struct up_bar is ABI (append only). */
