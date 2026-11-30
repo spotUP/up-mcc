@@ -86,6 +86,12 @@ list(APPEND MCC_CLASS_LIBS "Menustrip|src/class/mui_aamenustrip_class.c|aamenust
 list(APPEND MCC_CLASS_LIBS "Bitmap|src/class/mui_aaimage_class.c|aabitmap_class_desc"
   "Bodychunk|src/class/mui_aaimage_class.c|aabodychunk_class_desc" "Dtpic|src/class/mui_aaimage_class.c|aadtpic_class_desc"
   "Pixmap|src/class/mui_aaimage_class.c|aapixmap_class_desc" "Rawimage|src/class/mui_aaimage_class.c|aarawimage_class_desc")
+# MUI gaps B2 + B4: Scrollbutton, Coloradjust (UP-Penadjust in Coloradjust mode), Lamp, Crawling (a scrolling UP-Virtgroup)
+list(APPEND MCC_AMIGA_SOURCES src/class/mui_aascrollbutton_class.c src/class/mui_aalamp_class.c)
+list(APPEND MCC_CLASS_LIBS "Scrollbutton|src/class/mui_aascrollbutton_class.c|aascrollbutton_class_desc"
+     "Coloradjust|src/class/mui_aapenadjust_class.c|aacoloradjust_class_desc"
+     "Lamp|src/class/mui_aalamp_class.c|aalamp_class_desc"
+     "Crawling|src/class/mui_aavirtgroup_class.c|aacrawling_class_desc")
 set(_mcc_lib_sources "")
 foreach(row ${MCC_CLASS_LIBS})
   string(REPLACE "|" ";" cols "${row}")
@@ -286,6 +292,7 @@ add_custom_target(up_mcc_classes DEPENDS up_mcc_Button up_mcc_Text up_mcc_Panel 
 
 add_dependencies(up_mcc_classes up_mcc_Pendisplay up_mcc_Poppen up_mcc_Penadjust) # MUI gap D
 add_dependencies(up_mcc_classes up_mcc_Imagedisplay up_mcc_Framedisplay up_mcc_Popimage up_mcc_Popframe up_mcc_Imageadjust up_mcc_Frameadjust) # MUI gap E
+add_dependencies(up_mcc_classes up_mcc_Scrollbutton up_mcc_Coloradjust up_mcc_Lamp up_mcc_Crawling) # MUI gaps B2 + B4
 add_dependencies(up_mcc_classes up_mcc_Menustrip)
 add_dependencies(up_mcc_classes up_mcc_Bitmap up_mcc_Bodychunk up_mcc_Dtpic up_mcc_Pixmap up_mcc_Rawimage) # MUI gap B1
 

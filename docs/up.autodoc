@@ -4235,3 +4235,96 @@
 *       <mcc/up.h>, UP-Menustrip.mcc, UP-Menu.mcc
 *
 ******/
+
+/****** UP-Scrollbutton.mcc/UPA_Scrollbutton_Direction ******
+*
+*   NAME
+*       UPA_Scrollbutton_Direction -- attribute of UP-Scrollbutton.mcc
+*
+*   FUNCTION
+*       ULONG: the arrow, UPV_Scrollbutton_Up (0), _Down (1), _Left (2) or _Right (3); default Up. The MUIC_Scrollbutton equivalent.
+*
+*   INPUTS
+*       UPA_Scrollbutton_Direction - access I.G. Tag value from <mcc/up.h>.
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Scrollbutton.mcc
+*
+******/
+
+/****** UP-Scrollbutton.mcc/UPA_Scrollbutton_Pressed ******
+*
+*   NAME
+*       UPA_Scrollbutton_Pressed -- attribute of UP-Scrollbutton.mcc
+*
+*   FUNCTION
+*       ULONG: counts up by one on a press and on every IntuiTick while the button stays held (after 0.6 s). Notify on it to step a list or group.
+*
+*   INPUTS
+*       UPA_Scrollbutton_Pressed - access ..G. Tag value from <mcc/up.h>.
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Scrollbutton.mcc
+*
+******/
+
+/****** UP-Coloradjust.mcc/MUIA_Coloradjust_Red ******
+*
+*   NAME
+*       MUIA_Coloradjust_Red -- attribute of UP-Coloradjust.mcc
+*
+*   FUNCTION
+*       ULONG: 32 bit gun; also MUIA_Coloradjust_Green, _Blue, _RGB and _ModeID. UP-Coloradjust is UP-Penadjust with UPA_Penadjust_Coloradjust TRUE (RGB sliders only), loadable by name as MUIC_Coloradjust.
+*
+*   INPUTS
+*       MUIA_Coloradjust_Red - access ISG. Tag value from <mcc/up.h>.
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Coloradjust.mcc
+*
+******/
+
+/****** UP-Lamp.mcc/MUIA_Lamp_Type ******
+*
+*   NAME
+*       MUIA_Lamp_Type -- attribute of UP-Lamp.mcc
+*
+*   FUNCTION
+*       ULONG: MUIV_Lamp_Type_Tiny (0) .. _Huge (4), 5..9 pixels at an 8 pixel font, scaled with the font. MUI5 Lamp.mcc ids.
+*
+*   INPUTS
+*       MUIA_Lamp_Type - access ISG. Tag value from <mcc/up.h>.
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Lamp.mcc
+*
+******/
+
+/****** UP-Lamp.mcc/MUIA_Lamp_Color ******
+*
+*   NAME
+*       MUIA_Lamp_Color -- attribute of UP-Lamp.mcc
+*
+*   FUNCTION
+*       A MUIV_Lamp_Color_* preset (Off 0 .. SavingData 11), or a ULONG* to three 32 bit guns. Get answers the preset, or a pointer to the guns when the colour is not a preset. MUIA_Lamp_Red/Green/Blue set one gun; MUIA_Lamp_PenSpec sets a pen spec text (only the RGB kind changes the colour); MUIA_Lamp_ColorType tells which was used; MUIM_Lamp_SetRGB sets all three guns.
+*
+*   INPUTS
+*       MUIA_Lamp_Color - access ISG. Tag value from <mcc/up.h>.
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Lamp.mcc
+*
+******/
+
+/****** UP-Crawling.mcc/--background-- ******
+*
+*   NAME
+*       --background-- -- class of UP-Crawling.mcc
+*
+*   FUNCTION
+*       A Virtgroup (UP-Virtgroup) that scrolls its children up one pixel per IntuiTick after a 5 second pause and wraps at the end, as MUIC_Crawling. Give it a fixed height (MUIA_FixHeightTxt); contents no taller than the group stay still.
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Crawling.mcc
+*
+******/
