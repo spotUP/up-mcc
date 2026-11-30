@@ -111,6 +111,7 @@ static ULONG probe_objstr(struct Hook* hook, Object* list, Object* str) {
 }
 static struct Hook g_probe_row_hook, g_probe_objstr_hook;
 static const LONG g_graph_values[] = {3, 7, 2, 9, 5, 6, 1, 8}; /* CASE 17 */
+static char g_qr_long[2954];                                      /* CASE 20: 2953 bytes, the most a version 40 symbol holds at level L */
 static const char* g_nlist_rows[] = {"Alpha", "Bravo", "Charlie", "Delta", NULL}; /* CASE 19 */
 static struct MUIS_TheBar_Button g_thebar_buttons[] = {{0, 1, "Open", "Open a file", 0, 0, NULL, NULL},
                                                        {1, 2, "Save", "Save the file", 0, 0, NULL, NULL},
@@ -329,7 +330,7 @@ static int demo_body(int argc, char** argv) {
     int auto_close = argc > 1 && argv[1] != NULL && strcmp(argv[1], "AUTO") == 0;
     int i, ok = 0, ticks = 0;
     int tier = demo_tier();
-    int mode = argc > 2 && argv[1] != NULL && strcmp(argv[1], "CASE") == 0 ? atoi(argv[2]) : 0; /* RIGCHECK: 1 menustrip, 2 imagedisplay, 3 textarea, 4 Popasl/Popscreen/Popobject, 5 Framedisplay/Popimage/Popframe/Imageadjust/Frameadjust, 6 Pendisplay/Poppen/Penadjust, 7 Dirlist, 8 Volumelist, 9 Scrmodelist, 10 Floattext, 11 Image ByteRun1 body + Amiga+K menu (557), 12 bare Cycle (716), 13 Popobject ObjStrHook (516), 14 Bitmap/Bodychunk/Dtpic/Pixmap/Rawimage (MUI gap B1), 15 Scrollbutton/Coloradjust/Lamp/Crawling (MUI gaps B2 + B4), 16 Register + Title (gap B3), 17 Flexgroup/Qrcode/Graph/Iconimage + Field BetterString options (gap B5), 18 UP-Window + UP-Application (gap B6), 19 Listtree/NList/Thebar (gap B5 rest) */
+    int mode = argc > 2 && argv[1] != NULL && strcmp(argv[1], "CASE") == 0 ? atoi(argv[2]) : 0; /* RIGCHECK: 1 menustrip, 2 imagedisplay, 3 textarea, 4 Popasl/Popscreen/Popobject, 5 Framedisplay/Popimage/Popframe/Imageadjust/Frameadjust, 6 Pendisplay/Poppen/Penadjust, 7 Dirlist, 8 Volumelist, 9 Scrmodelist, 10 Floattext, 11 Image ByteRun1 body + Amiga+K menu (557), 12 bare Cycle (716), 13 Popobject ObjStrHook (516), 14 Bitmap/Bodychunk/Dtpic/Pixmap/Rawimage (MUI gap B1), 15 Scrollbutton/Coloradjust/Lamp/Crawling (MUI gaps B2 + B4), 16 Register + Title (gap B3), 17 Flexgroup/Qrcode/Graph/Iconimage + Field BetterString options (gap B5), 18 UP-Window + UP-Application (gap B6), 19 Listtree/NList/Thebar (gap B5 rest), 20 Qrcode ECC L/M/Q/H + version 40, 21 Field NoNotify/StayActive/SelectOnActive/InactiveContents + DoAction keys, 22 Flexgroup height-for-width, 23 TextEditor (stub) */
 
     memset(obj, 0, sizeof obj);
     MUIMasterBase = OpenLibrary((CONST_STRPTR) "muimaster.library", 19);
@@ -481,6 +482,32 @@ static int demo_body(int argc, char** argv) {
                     if (b == NULL) b = label("UP-NList: NList.mcc missing", UPV_Text_Tone_Muted);
                     c = MUI_NewObject((char*)"UP-Thebar.mcc", MUIA_TheBar_Buttons, (ULONG)g_thebar_buttons, TAG_DONE);
                     if (c == NULL) c = label("UP-Thebar: Thebar.mcc missing", UPV_Text_Tone_Muted);
+                } else if (mode == 20) { /* the same URL at each error correction level (denser from L to H), then a version 40 symbol */
+                    for (i = 0; i < (int)sizeof g_qr_long - 1; i++) {
+                        g_qr_long[i] = (char)('A' + i % 26);
+                    }
+                    a = MUI_NewObject((char*)"UP-Qrcode.mcc", UPA_Qrcode_Text, (ULONG) "https://aminet.net/", UPA_Qrcode_ECC, 0UL, TAG_DONE);
+                    b = MUI_NewObject((char*)"UP-Qrcode.mcc", UPA_Qrcode_Text, (ULONG) "https://aminet.net/", UPA_Qrcode_ECC, 1UL, TAG_DONE);
+                    c = MUI_NewObject((char*)"UP-Qrcode.mcc", UPA_Qrcode_Text, (ULONG) "https://aminet.net/", UPA_Qrcode_ECC, 2UL, TAG_DONE);
+                    d = MUI_NewObject((char*)"UP-Qrcode.mcc", UPA_Qrcode_Text, (ULONG) "https://aminet.net/", UPA_Qrcode_ECC, 3UL, TAG_DONE);
+                    e = MUI_NewObject((char*)"UP-Qrcode.mcc", UPA_Qrcode_Text, (ULONG)g_qr_long, TAG_DONE);
+                } else if (mode == 21) { /* BetterString options: try Amiga+z/Z/q/g/G/i/d/#/$ and Amiga+Tab (file name completion) in the fields */
+                    a = MUI_NewObject((char*)"UP-Field.mcc", MUIA_BetterString_InactiveContents, (ULONG) "muted while empty", TAG_DONE);
+                    b = MUI_NewObject((char*)"UP-Field.mcc", MUIA_BetterString_StayActive, (ULONG)TRUE, MUIA_String_Contents, (ULONG) "stays active", TAG_DONE);
+                    c = MUI_NewObject((char*)"UP-Field.mcc", MUIA_BetterString_SelectOnActive, (ULONG)TRUE, MUIA_String_Contents, (ULONG) "selected on activation", TAG_DONE);
+                    d = MUI_NewObject((char*)"UP-Field.mcc", MUIA_BetterString_NoNotify, (ULONG)TRUE, MUIA_String_Contents, (ULONG) "no notify", TAG_DONE);
+                    e = MUI_NewObject((char*)"UP-Field.mcc", MUIA_String_Contents, (ULONG) "$1F 42 0x10 Mixed Case", TAG_DONE);
+                    f = MUI_NewObject((char*)"UP-Field.mcc", MUIA_String_Contents, (ULONG) "SYS:", TAG_DONE);
+                    if (e != NULL) DoMethod(e, MUIM_BetterString_DoAction, (ULONG)MUIV_BetterString_DoAction_SelectAll);
+                } else if (mode == 22) { /* height-for-width: resize the window narrower and the rows grow, wider and they shrink */
+                    a = MUI_NewObject((char*)"UP-Flexgroup.mcc", UPA_Flexgroup_Spacing, 6UL, MUIA_Group_Child, (ULONG)label("Resize", UPV_Text_Tone_Normal),
+                                      MUIA_Group_Child, (ULONG)label("the window", UPV_Text_Tone_Muted), MUIA_Group_Child, (ULONG)label("and these", UPV_Text_Tone_Normal),
+                                      MUIA_Group_Child, (ULONG)label("labels", UPV_Text_Tone_Muted), MUIA_Group_Child, (ULONG)label("flow onto", UPV_Text_Tone_Normal),
+                                      MUIA_Group_Child, (ULONG)label("as many rows", UPV_Text_Tone_Muted), MUIA_Group_Child, (ULONG)label("as the width", UPV_Text_Tone_Normal),
+                                      MUIA_Group_Child, (ULONG)label("needs", UPV_Text_Tone_Muted), TAG_DONE);
+                    b = label("the group below the flow moves with its height", UPV_Text_Tone_Muted);
+                } else if (mode == 23) { /* stub: the TextEditor agent fills this page with UP-TextEditor.mcc */
+                    a = label("UP-TextEditor: page reserved", UPV_Text_Tone_Muted);
                 } else if (mode == 18) { /* gap B6: this window and the application are UP-Window.mcc and UP-Application.mcc */
                     a = label("UP-Window + UP-Application: themed window background", UPV_Text_Tone_Normal);
                 } else {
