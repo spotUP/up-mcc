@@ -699,7 +699,7 @@
 *       UPA_List_DragType -- attribute of UP-List.mcc
 *
 *   FUNCTION
-*       LONG UPV_List_DragType_None/Immediate, as MUIA_Listview_DragType. Accepted and stored only: the list starts no drag and its rows are not drag sources.
+*       LONG UPV_List_DragType_None/Immediate, as MUIA_Listview_DragType. Immediate sets MUIA_Draggable on the list; a press on a row that then travels 3 pixels with the left button held starts MUIM_DoDrag from the list. The pressed row is UPA_List_Active, so a drop target reads it from the source object in MUIM_DragDrop. The list refuses drops on itself (no drag sorting).
 *
 *   INPUTS
 *       UPA_List_DragType - access ISG. Tag value from <mcc/up.h>.
@@ -1062,7 +1062,16 @@
 *
 *   FUNCTION
 *       Object*: the field itself (it answers MUIA_String_Contents, _Acknowledge,
-*       _Accept, _MaxLen); kept for older callers
+*       _Accept, _MaxLen); kept for older callers. The field also answers
+*       MUIA_String_Reject (ISG, checked before Accept), _Integer (ISG: set
+*       writes the decimal text and notifies Contents, an unchanged value is
+*       not notified; get reads a leading number, 0 when none; Return on a
+*       number notifies it), _Format (IG: Left, Center, Right; aligns the
+*       inactive text only), _AdvanceOnCR (ISG: Return activates the next
+*       cycle chain object), _AttachedList (ISG: Up and Down set the list's
+*       MUIA_List_Active to MUIV_List_Active_Up/Down, Shift for PageUp/
+*       PageDown, Alt for Top/Bottom), _Secret (I, G) and _BufferPos (SG).
+*       MUIA_String_EditHook is not supported
 *
 *   INPUTS
 *       UPA_Field_String - access G. Tag value from <mcc/up.h>.
@@ -3613,8 +3622,10 @@
 *       scrollable range. Setting MUIA_Floattext_Text resets it to 0. The
 *       paired scroller and the mouse wheel set it; it notifies on change.
 *       The MUI 3.8 attributes MUIA_Floattext_Text, _Justify, _SkipChars and
-*       _TabSize are accepted as well. SkipChars and TabSize apply at the
-*       next Text set. MUI text escape codes are not interpreted.
+*       _TabSize are accepted as well. A SkipChars or TabSize set prepares
+*       the current text again at once. MUI text escape codes (ESC and one
+*       byte, ESC P[n], ESC I[...], ESC O[...]) are removed from the text;
+*       their alignment, style and pen are not applied.
 *
 *   INPUTS
 *       UPA_Floattext_First - access ISG. Tag value from <mcc/up.h>.
