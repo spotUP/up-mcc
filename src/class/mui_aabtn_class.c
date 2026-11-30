@@ -130,7 +130,15 @@ static ULONG aabtn_askminmax(struct IClass* cl, Object* obj, struct MUIP_AskMinM
     mui_btn_box_t bx;
     DoSuperMethodA(cl, obj, (Msg)msg);
     aabtn_measure(obj, d);
-    mui_aabtn_minmax((uint32_t)d->minw, (uint32_t)d->minh, (uint32_t)d->fixed_w, (uint32_t)d->fixed_h, d->role == MUI_AA_ROLE_TOGGLE, &bx); /* I973b */
+    {
+        /* A flat icon-only button with no fixed width is a square of its height, so the draw (w == h) makes it a circle on every
+         * metrics tier; a literal pixel square was taller than the PAL tab strip it sits beside. */
+        int fw = d->fixed_w;
+        if (fw == 0 && d->flat && d->icon_only) {
+            fw = d->fixed_h != 0 ? d->fixed_h : d->minh; /* the height decides: a wider square grew the row past the strip */
+        }
+        mui_aabtn_minmax((uint32_t)d->minw, (uint32_t)d->minh, (uint32_t)fw, (uint32_t)d->fixed_h, d->role == MUI_AA_ROLE_TOGGLE, &bx); /* I973b */
+    }
     msg->MinMaxInfo->MinWidth += bx.min_w;
     msg->MinMaxInfo->DefWidth += bx.def_w;
     msg->MinMaxInfo->MaxWidth = bx.w_fixed ? msg->MinMaxInfo->MinWidth : MUI_MAXMAX;
