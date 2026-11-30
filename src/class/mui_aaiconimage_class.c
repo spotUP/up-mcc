@@ -5,6 +5,7 @@
  * shortcut: the size is do_Gadget Width/Height, not GetIconRectangleA; upgrade if a v44 icon draws outside that box. */
 #include <mcc/up.h>
 #include "mui_aa_class.h"
+#include "mui_aa_draw.h"
 
 #include <stdint.h>
 #include <string.h>
@@ -119,14 +120,14 @@ static ULONG aaiconimage_dispose(struct IClass* cl, Object* obj, Msg msg) {
 }
 
 static ULONG aaiconimage_set(struct IClass* cl, Object* obj, struct opSet* msg) {
-    if (aaiconimage_apply(INST_DATA(cl, obj), msg->ops_AttrList) && (_flags(obj) & MADF_SETUP)) {
+    if (aaiconimage_apply(INST_DATA(cl, obj), msg->ops_AttrList) && aa_live(obj)) {
         Object* parent = NULL; /* new size: relayout, as mui_aalamp_class.c does */
         GetAttr(MUIA_Parent, obj, (ULONG*)&parent);
         if (parent != NULL && DoMethod(parent, MUIM_Group_InitChange)) {
             DoMethod(parent, MUIM_Group_ExitChange);
         }
     }
-    if (FindTagItem(MUIA_Selected, msg->ops_AttrList) != NULL && (_flags(obj) & MADF_SETUP)) {
+    if (FindTagItem(MUIA_Selected, msg->ops_AttrList) != NULL && aa_live(obj)) {
         ULONG r = DoSuperMethodA(cl, obj, (Msg)msg);
         MUI_Redraw(obj, MADF_DRAWOBJECT);
         return r;
