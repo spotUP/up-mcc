@@ -761,6 +761,129 @@ Object* UP_NewTitle(const struct TagItem* tags);
 #define MUIC_UP_Iconimage "UP-Iconimage.mcc"
 #define MUIC_UP_Qrcode "UP-Qrcode.mcc"
 #define MUIC_UP_Graph "UP-Graph.mcc"
+
+/* ---- Gap B5 rest: UP-Listtree (0x46) and UP-NList (0x47) answer the third-party Listtree.mcc / NList.mcc ids; UP-Thebar (0x48) answers
+ * TheBar.mcc. Ids are copied from the public Listtree_mcc.h, NList_mcc.h and TheBar_mcc.h (github.com/amiga-mui) and are kept only
+ * when the system header has not defined them. Message layouts marked "layout unverified" follow the autodocs, not a read header. ---- */
+#define UP_CLS_LISTTREE 0x46
+#define UP_CLS_NLIST 0x47
+#define UP_CLS_THEBAR 0x48
+#define MUIC_UP_Listtree "UP-Listtree.mcc"
+#define MUIC_UP_NList "UP-NList.mcc"
+#define MUIC_UP_Thebar "UP-Thebar.mcc"
+#ifndef MUIA_Listtree_Active
+#define MUIA_Listtree_Active 0x80020020 /* ISG struct MUIS_Listtree_TreeNode*: active node, NULL none (notifies) */
+#define MUIA_Listtree_Quiet 0x8002000a  /* .S. BOOL: no redraw while TRUE */
+#define MUIM_Listtree_GetEntry 0x8002002b
+#define MUIM_Listtree_Remove 0x80020012
+#define MUIM_Listtree_Insert 0x80020011
+#define MUIM_Listtree_Open 0x8002001e
+#define MUIM_Listtree_Close 0x8002001f
+#define MUIM_Listtree_GetNr 0x8002000e
+#define TNF_OPEN (1 << 0)
+#define TNF_LIST (1 << 1)
+#define MUIV_Listtree_Insert_ListNode_Root 0
+#define MUIV_Listtree_Insert_ListNode_Active (-2)
+#define MUIV_Listtree_Insert_PrevNode_Head 0
+#define MUIV_Listtree_Insert_PrevNode_Tail (-1)
+#define MUIV_Listtree_Insert_Flags_Active (1 << 13)
+#define MUIV_Listtree_GetEntry_ListNode_Root 0
+#define MUIV_Listtree_GetEntry_ListNode_Active (-2)
+#define MUIV_Listtree_GetEntry_Position_Head 0
+#define MUIV_Listtree_GetEntry_Position_Tail (-1)
+#define MUIV_Listtree_GetEntry_Position_Active (-2)
+#define MUIV_Listtree_GetEntry_Position_Next (-3)
+#define MUIV_Listtree_GetEntry_Position_Previous (-4)
+#define MUIV_Listtree_GetEntry_Position_Parent (-5)
+#define MUIV_Listtree_Remove_TreeNode_Active (-2)
+#define MUIV_Listtree_Remove_TreeNode_All (-3)
+#define MUIV_Listtree_Open_TreeNode_Active (-2)
+#define MUIV_Listtree_Open_TreeNode_All (-3)
+#define MUIV_Listtree_Close_TreeNode_Active (-2)
+#define MUIV_Listtree_Close_TreeNode_All (-3)
+struct MUIS_Listtree_TreeNode {
+    LONG tn_Private1, tn_Private2;
+    STRPTR tn_Name;
+    UWORD tn_Flags;
+    APTR tn_User;
+};
+struct MUIP_Listtree_Insert {
+    ULONG MethodID;
+    STRPTR Name;
+    APTR User, ListNode, PrevNode;
+    ULONG Flags;
+};
+struct MUIP_Listtree_GetEntry {
+    ULONG MethodID;
+    APTR Node;
+    LONG Position;
+    ULONG Flags;
+};
+struct MUIP_Listtree_Remove { /* also the Open and Close message */
+    ULONG MethodID;
+    APTR ListNode, TreeNode;
+    ULONG Flags;
+};
+struct MUIP_Listtree_GetNr { /* layout unverified */
+    ULONG MethodID;
+    APTR TreeNode;
+    ULONG Flags;
+};
+#endif
+#ifndef MUIA_NList_Active
+#define MUIA_NList_DoubleClick 0x9d510047  /* ..GN LONG: row of the last double click or Return (notifies every time) */
+#define MUIA_NList_Input 0x9d510049        /* I.. BOOL: rows can be selected (default TRUE) */
+#define MUIA_NList_MultiSelect 0x9d51004a  /* I.. LONG: same values as MUIA_Listview_MultiSelect */
+#define MUIA_NList_Active 0x9d51004c       /* ISGN LONG: active row, MUIV_NList_Active_Off none */
+#define MUIA_NList_ConstructHook 0x9d510051 /* I.. only MUIV_NList_ConstructHook_String (copy the strings) is supported */
+#define MUIA_NList_DisplayHook 0x9d510053  /* I.. struct Hook*: object char** array (array[-1] = row), message the entry */
+#define MUIA_NList_Entries 0x9d510056      /* ..G LONG */
+#define MUIA_NList_First 0x9d510057        /* ..G LONG: first shown row */
+#define MUIA_NList_Format 0x9d510058       /* I.. STRPTR: only the column count (commas + 1, at most 5) is used */
+#define MUIA_NList_Quiet 0x9d51005f        /* .S. BOOL */
+#define MUIA_NList_SourceArray 0x9d510061  /* I.. APTR*: NULL-terminated entries */
+#define MUIA_NList_Title 0x9d510062        /* I.. TRUE = ask the display hook with entry NULL, else the STRPTR of column 0 */
+#define MUIM_NList_Clear 0x9d510070
+#define MUIM_NList_Exchange 0x9d510073 /* layout unverified: pos1, pos2 as MUIM_List_Exchange */
+#define MUIM_NList_GetEntry 0x9d510074
+#define MUIM_NList_Insert 0x9d510075
+#define MUIM_NList_InsertSingle 0x9d510076
+#define MUIM_NList_Jump 0x9d510077 /* layout unverified: pos */
+#define MUIM_NList_NextSelected 0x9d510079 /* layout unverified: as MUIM_List_NextSelected */
+#define MUIM_NList_Redraw 0x9d51007a
+#define MUIM_NList_Remove 0x9d51007b
+#define MUIM_NList_Select 0x9d51007c /* layout unverified: as MUIM_List_Select */
+#define MUIV_NList_Insert_Top 0
+#define MUIV_NList_Insert_Active (-1)
+#define MUIV_NList_Insert_Sorted (-2)
+#define MUIV_NList_Insert_Bottom (-3)
+#define MUIV_NList_Remove_First 0
+#define MUIV_NList_Remove_Active (-1)
+#define MUIV_NList_Remove_Last (-2)
+#define MUIV_NList_GetEntry_Active (-1)
+#define MUIV_NList_Active_Off (-1)
+#define MUIV_NList_ConstructHook_String (-1)
+struct MUIP_NList_Insert {
+    ULONG MethodID;
+    APTR* entries;
+    LONG count, pos;
+    ULONG flags;
+};
+struct MUIP_NList_InsertSingle {
+    ULONG MethodID;
+    APTR entry;
+    LONG pos;
+};
+struct MUIP_NList_Remove {
+    ULONG MethodID;
+    LONG pos;
+};
+struct MUIP_NList_GetEntry {
+    ULONG MethodID;
+    LONG pos;
+    APTR* entry;
+};
+#endif
 #if (defined(__amigaos__) || defined(AMIGA)) && (defined(UP_MCC_LIBRARY) || defined(UP_MCC_STATIC_CTORS))
 Object* UP_NewWindow(const struct TagItem* tags);
 Object* UP_NewApplication(const struct TagItem* tags);
@@ -768,6 +891,9 @@ Object* UP_NewFlexgroup(const struct TagItem* tags);
 Object* UP_NewIconimage(const struct TagItem* tags);
 Object* UP_NewQrcode(const struct TagItem* tags);
 Object* UP_NewGraph(const struct TagItem* tags);
+Object* UP_NewListtree(const struct TagItem* tags);
+Object* UP_NewNList(const struct TagItem* tags);
+Object* UP_NewThebar(const struct TagItem* tags);
 #endif
 
 /* MUI gap E: UP-Imagedisplay, UP-Popimage, UP-Imageadjust (0x22) and UP-Framedisplay, UP-Popframe, UP-Frameadjust (0x23), the MUI 3.8
