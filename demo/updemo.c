@@ -112,8 +112,9 @@ static ULONG probe_objstr(struct Hook* hook, Object* list, Object* str) {
 static struct Hook g_probe_row_hook, g_probe_objstr_hook;
 static const LONG g_graph_values[] = {3, 7, 2, 9, 5, 6, 1, 8}; /* CASE 17 */
 static const char* g_nlist_rows[] = {"Alpha", "Bravo", "Charlie", "Delta", NULL}; /* CASE 19 */
-static struct MUIS_TheBar_Button g_thebar_buttons[] = {{0, 1, "Open", "Open a file", 0, 0, NULL, NULL},
-                                                       {1, 2, "Save", "Save the file", 0, 0, NULL, NULL},
+/* Left and Right exclude each other (bit n = button ID n); the bar has a drag bar and labels to the right */
+static struct MUIS_TheBar_Button g_thebar_buttons[] = {{0, 1, "Left", "Align left", MUIV_TheBar_ButtonFlag_Toggle | MUIV_TheBar_ButtonFlag_Selected, 1UL << 2, NULL, NULL},
+                                                       {1, 2, "Right", "Align right", MUIV_TheBar_ButtonFlag_Toggle, 1UL << 1, NULL, NULL},
                                                        {MUIV_TheBar_BarSpacer, 0, NULL, NULL, 0, 0, NULL, NULL},
                                                        {2, 3, "Grid", "Show the grid", MUIV_TheBar_ButtonFlag_Toggle, 0, NULL, NULL},
                                                        {MUIV_TheBar_End, 0, NULL, NULL, 0, 0, NULL, NULL}};
@@ -465,21 +466,30 @@ static int demo_body(int argc, char** argv) {
                     d = MUI_NewObject((char*)"UP-Iconimage.mcc", UPA_Iconimage_File, (ULONG) "SYS:Disk", TAG_DONE);
                     e = MUI_NewObject((char*)"UP-Field.mcc", MUIA_BetterString_Columns, 12UL, MUIA_BetterString_NoInput, (ULONG)TRUE, TAG_DONE);
                     if (e != NULL) DoMethod(e, MUIM_BetterString_Insert, (ULONG) "read only", (ULONG)MUIV_BetterString_Insert_EndOfString);
-                } else if (mode == 19) { /* gap B5 rest: a tree with one open folder, a four-row NList, a three-button bar */
-                    a = MUI_NewObject((char*)"UP-Listtree.mcc", TAG_DONE);
+                } else if (mode == 19) { /* gap B5: sorted tree (folders first, Title row, renamed leaf), sorted NList insert, bar with drag bar */
+                    a = MUI_NewObject((char*)"UP-Listtree.mcc", MUIA_Listtree_Title, (ULONG) "Files", MUIA_Listtree_SortHook,
+                                      (ULONG)MUIV_Listtree_SortHook_LeavesBottom, TAG_DONE);
                     if (a != NULL) {
                         APTR folder = (APTR)DoMethod(a, MUIM_Listtree_Insert, (ULONG) "Demos", 0UL, (ULONG)MUIV_Listtree_Insert_ListNode_Root,
                                                      (ULONG)MUIV_Listtree_Insert_PrevNode_Tail, (ULONG)(TNF_LIST | TNF_OPEN));
                         DoMethod(a, MUIM_Listtree_Insert, (ULONG) "Intro", 0UL, (ULONG)folder, (ULONG)MUIV_Listtree_Insert_PrevNode_Tail, 0UL);
                         DoMethod(a, MUIM_Listtree_Insert, (ULONG) "Trackmo", 0UL, (ULONG)folder, (ULONG)MUIV_Listtree_Insert_PrevNode_Tail, 0UL);
                         DoMethod(a, MUIM_Listtree_Insert, (ULONG) "Readme", 0UL, (ULONG)MUIV_Listtree_Insert_ListNode_Root,
-                                 (ULONG)MUIV_Listtree_Insert_PrevNode_Tail, 0UL);
+                                 (ULONG)MUIV_Listtree_Insert_PrevNode_Sorted, 0UL);
+                        DoMethod(a, MUIM_Listtree_Insert, (ULONG) "About", 0UL, (ULONG)MUIV_Listtree_Insert_ListNode_Root,
+                                 (ULONG)MUIV_Listtree_Insert_PrevNode_Sorted, 0UL); /* sorted: lands above Readme, below Demos */
+                        DoMethod(a, MUIM_Listtree_Rename,
+                                 DoMethod(a, MUIM_Listtree_FindName, (ULONG)MUIV_Listtree_FindName_ListNode_Root, (ULONG) "Trackmo", 0UL),
+                                 (ULONG) "Trackmo (renamed)", 0UL);
+                        DoMethod(a, MUIM_Listtree_Sort, (ULONG)MUIV_Listtree_GetEntry_ListNode_Root, 0UL);
                     } else {
                         a = label("UP-Listtree: Listtree.mcc missing", UPV_Text_Tone_Muted);
                     }
                     b = MUI_NewObject((char*)"UP-NList.mcc", MUIA_NList_SourceArray, (ULONG)g_nlist_rows, TAG_DONE);
                     if (b == NULL) b = label("UP-NList: NList.mcc missing", UPV_Text_Tone_Muted);
-                    c = MUI_NewObject((char*)"UP-Thebar.mcc", MUIA_TheBar_Buttons, (ULONG)g_thebar_buttons, TAG_DONE);
+                    else DoMethod(b, MUIM_NList_InsertSingle, (ULONG) "Bravissimo", (ULONG)MUIV_NList_Insert_Sorted); /* lands after Bravo */
+                    c = MUI_NewObject((char*)"UP-Thebar.mcc", MUIA_TheBar_Buttons, (ULONG)g_thebar_buttons, MUIA_TheBar_DragBar, (ULONG)TRUE,
+                                      MUIA_TheBar_LabelPos, (ULONG)MUIV_TheBar_LabelPos_Right, TAG_DONE);
                     if (c == NULL) c = label("UP-Thebar: Thebar.mcc missing", UPV_Text_Tone_Muted);
                 } else if (mode == 18) { /* gap B6: this window and the application are UP-Window.mcc and UP-Application.mcc */
                     a = label("UP-Window + UP-Application: themed window background", UPV_Text_Tone_Normal);
