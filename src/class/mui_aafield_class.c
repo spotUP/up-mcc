@@ -3,7 +3,7 @@
  * prefs font and pens on events the edit hook missed (rig 3: a triple click turned the release date to topaz under a bar). Colours,
  * outline and radius come from map/mui_aa.c (mui_aa_field_*); the frame paint and the clipboard are shared with the textarea
  * (mui_aaedit.c); caret, selection, word and scroll maths are mui_text_lines.c (host tested). The class answers the MUIA_String_*
- * attributes callers use (Contents with notify, MaxLen, Acknowledge on Return, Accept, Secret, BufferPos), so UPA_Field_String is
+ * attributes callers use (Contents with notify, MaxLen, Acknowledge on Return, Accept, Reject, Secret, BufferPos, Integer, Format, AdvanceOnCR, AttachedList), so UPA_Field_String is
  * the field itself. */
 #include "mui_aafield_class.h"
 #include "mui_aa_class.h"
@@ -45,6 +45,10 @@ typedef struct aafield_data {
     int click_off;       /* text offset of the last click */
     ULONG click_s, click_us;
     const char* accept; /* MUIA_String_Accept: the bytes typing and pasting may insert; NULL = any; must outlive the field */
+    const char* reject; /* MUIA_String_Reject: bytes typing and pasting may never insert, checked before accept; must outlive the field */
+    Object* attached;   /* MUIA_String_AttachedList: Up and Down move this list's MUIA_List_Active */
+    int format;         /* MUIA_String_Format: MUIV_String_Format_Left/Center/Right for the inactive text */
+    int advance_cr;     /* MUIA_String_AdvanceOnCR: Return also activates the next cycle chain object */
     mui_aa_field_t m;
     int max_w;
     const char* placeholder;
@@ -155,6 +159,40 @@ static void aafield_edited(Object* obj, aafield_data* d) {
     set(obj, MUIA_String_Contents, (ULONG)(uintptr_t)d->buf);
 }
 
+/* MUIA_String_Integer as MUI reads it: a leading decimal number (sign allowed), 0 when the text is not one. */
+static LONG aafield_atol(const char* s) {
+    LONG v = 0;
+    int neg = 0;
+    while (*s == ' ') {
+        s++;
+    }
+    if (*s == '-' || *s == '+') {
+        neg = *s++ == '-';
+    }
+    while (*s >= '0' && *s <= '9') {
+        v = v * 10 + (*s++ - '0');
+    }
+    return neg ? -v : v;
+}
+
+/* "%ld" into out (12 bytes) without pulling in a printf. */
+static void aafield_ltoa(LONG v, char* out) {
+    char tmp[12];
+    int n = 0;
+    ULONG u = v < 0 ? (ULONG)0 - (ULONG)v : (ULONG)v;
+    do {
+        tmp[n++] = (char)('0' + u % 10);
+        u /= 10;
+    } while (u != 0);
+    if (v < 0) {
+        *out++ = '-';
+    }
+    while (n > 0) {
+        *out++ = tmp[--n];
+    }
+    *out = 0;
+}
+
 static int aafield_selection(const aafield_data* d, int* lo, int* hi) {
     return mtl_sel_range(d->anchor, d->caret, d->len, lo, hi);
 }
@@ -165,7 +203,7 @@ static int aafield_filter(const aafield_data* d, char* s, int n) {
     for (i = 0; i < n; i++) {
         unsigned char c = (unsigned char)s[i];
         if ((c >= 0x20 && c <= 0x7E) || c >= 0xA0) {
-            if (d->accept == NULL || strchr(d->accept, (int)c) != NULL) {
+            if ((d->reject == NULL || strchr(d->reject, (int)c) == NULL) && (d->accept == NULL || strchr(d->accept, (int)c) != NULL)) {
                 s[k++] = (char)c;
             }
         }
@@ -345,8 +383,14 @@ static ULONG aafield_draw(struct IClass* cl, Object* obj, struct MUIP_Draw* msg)
         d->scroll = 0;
         if (show != NULL) {
             char fit[AAFIELD_FIT_BUF];
+            int ax = x0;
             mui_aa_text_fit(show, w - 4, aafield_width, &f, fit, (int)sizeof fit);
-            aa_text(&d->aa, obj, rp, x0, ty, fit, aafield_disabled(obj) ? tok[SEL_GUI_TOKEN_TEXT_MUTED] : rgb, face);
+            if (d->format != MUIV_String_Format_Left) {
+                /* shortcut: Format aligns only the inactive text; the active field edits left aligned, as before */
+                int fw = aafield_width(&f, fit, (int)strlen(fit)), room = w - 4 - fw;
+                ax += room <= 0 ? 0 : d->format == MUIV_String_Format_Right ? room : room / 2;
+            }
+            aa_text(&d->aa, obj, rp, ax, ty, fit, aafield_disabled(obj) ? tok[SEL_GUI_TOKEN_TEXT_MUTED] : rgb, face);
         }
         return 0;
     }
@@ -410,6 +454,14 @@ static void aafield_click(Object* obj, aafield_data* d, struct IntuiMessage* im)
     }
 }
 
+/* Return on a number: MUI notifies MUIA_String_Integer with its value (notify only; the text stays as typed). */
+static void aafield_int_notify(struct IClass* cl, Object* obj, const aafield_data* d) {
+    const char* t = d->buf + (d->buf[0] == '-' || d->buf[0] == '+');
+    if (*t >= '0' && *t <= '9') {
+        SetSuperAttrs(cl, obj, MUIA_String_Integer, (ULONG)aafield_atol(d->buf), TAG_DONE);
+    }
+}
+
 static ULONG aafield_handle(struct IClass* cl, Object* obj, struct MUIP_HandleEvent* msg) {
     aafield_data* d = INST_DATA(cl, obj);
     struct IntuiMessage* im = msg->imsg;
@@ -453,6 +505,17 @@ static ULONG aafield_handle(struct IClass* cl, Object* obj, struct MUIP_HandleEv
         case 0x4C: /* Up, Down and Shift+Tab: announced, then left to the window */
         case 0x4D:
         case 0x42:
+            if (d->attached != NULL && code != 0x42) {
+                /* MUI: an attached list follows Up and Down (Shift: page, Alt: top or bottom) and the field keeps the keys */
+                LONG to = code == 0x4C ? MUIV_List_Active_Up : MUIV_List_Active_Down;
+                if (im->Qualifier & (IEQUALIFIER_LALT | IEQUALIFIER_RALT)) {
+                    to = code == 0x4C ? MUIV_List_Active_Top : MUIV_List_Active_Bottom;
+                } else if (shift) {
+                    to = code == 0x4C ? MUIV_List_Active_PageUp : MUIV_List_Active_PageDown;
+                }
+                set(d->attached, MUIA_List_Active, (ULONG)to);
+                return MUI_EventHandlerRC_Eat;
+            }
             aafield_key(obj, d, code);
             return 0;
         case 0x45: /* Esc as a raw key (no vanilla code was asked for) */
@@ -499,7 +562,11 @@ static ULONG aafield_handle(struct IClass* cl, Object* obj, struct MUIP_HandleEv
                 aafield_edited(obj, d);
             }
         } else if (code == 0x0D) {
+            aafield_int_notify(cl, obj, d);
             set(obj, MUIA_String_Acknowledge, (ULONG)(uintptr_t)d->buf); /* Return: notify, the field stays active */
+            if (d->advance_cr && _win(obj) != NULL) {
+                set(_win(obj), MUIA_Window_ActiveObject, (ULONG)MUIV_Window_ActiveObject_Next);
+            }
         } else if (code == 0x09) {
             /* Asking for VANILLAKEY makes Intuition deliver Tab only as vanilla 0x09, so MUI's forward cycle never sees it: announce
              * it as the raw Tab (UPA_Field_Key 0x42) and cycle here. Shift+Tab has no vanilla code and arrives as RAWKEY 0x42. */
@@ -534,6 +601,22 @@ static ULONG aafield_set(struct IClass* cl, Object* obj, struct opSet* msg) {
             tag->ti_Data = (ULONG)(uintptr_t)d->buf; /* the notify delivers the buffer, never the caller's temporary string */
         } else if (tag->ti_Tag == MUIA_String_Accept) {
             d->accept = (const char*)tag->ti_Data;
+        } else if (tag->ti_Tag == MUIA_String_Reject) {
+            d->reject = (const char*)tag->ti_Data;
+        } else if (tag->ti_Tag == MUIA_String_AttachedList) {
+            d->attached = (Object*)tag->ti_Data;
+        } else if (tag->ti_Tag == MUIA_String_AdvanceOnCR) {
+            d->advance_cr = tag->ti_Data != 0;
+        } else if (tag->ti_Tag == MUIA_String_Integer) {
+            char num[12];
+            aafield_ltoa((LONG)tag->ti_Data, num);
+            if (aafield_set_text(d, num)) {
+                d->scroll = 0;
+                aafield_redraw(obj);
+                set(obj, MUIA_String_Contents, (ULONG)(uintptr_t)d->buf); /* Contents listeners hear an Integer set too */
+            } else {
+                tag->ti_Tag = TAG_IGNORE; /* unchanged: no Integer notify, as MUI */
+            }
         } else if (tag->ti_Tag == MUIA_String_BufferPos) {
             int p = (int)tag->ti_Data;
             d->caret = d->anchor = p < 0 ? 0 : p > d->len ? d->len : p;
@@ -569,6 +652,21 @@ static ULONG aafield_get(struct IClass* cl, Object* obj, struct opGet* msg) {
         break;
     case MUIA_String_Secret:
         v = d->stars != NULL;
+        break;
+    case MUIA_String_Reject:
+        v = (ULONG)(uintptr_t)d->reject;
+        break;
+    case MUIA_String_AttachedList:
+        v = (ULONG)(uintptr_t)d->attached;
+        break;
+    case MUIA_String_Format:
+        v = (ULONG)d->format;
+        break;
+    case MUIA_String_AdvanceOnCR:
+        v = (ULONG)d->advance_cr;
+        break;
+    case MUIA_String_Integer:
+        v = (ULONG)aafield_atol(d->buf);
         break;
     case UPA_Field_Key:
         v = (ULONG)d->key;
@@ -619,8 +717,17 @@ static ULONG aafield_new(struct IClass* cl, Object* obj, struct opSet* msg) {
     d->max_w = (int)GetTagData(UPA_Field_MaxWidth, 0, tags);
     d->placeholder = (const char*)GetTagData(UPA_Field_Placeholder, 0, tags);
     d->accept = (const char*)GetTagData(MUIA_String_Accept, 0, tags);
+    d->reject = (const char*)GetTagData(MUIA_String_Reject, 0, tags);
+    d->attached = (Object*)GetTagData(MUIA_String_AttachedList, 0, tags);
+    d->format = (int)GetTagData(MUIA_String_Format, MUIV_String_Format_Left, tags);
+    d->advance_cr = GetTagData(MUIA_String_AdvanceOnCR, FALSE, tags) != 0;
     d->esc_close = GetTagData(UPA_Field_EscClose, FALSE, tags) != 0;
     aafield_set_text(d, (const char*)GetTagData(MUIA_String_Contents, 0, tags));
+    if (FindTagItem(MUIA_String_Integer, tags) != NULL && GetTagData(MUIA_String_Contents, 0, tags) == 0) {
+        char num[12];
+        aafield_ltoa((LONG)GetTagData(MUIA_String_Integer, 0, tags), num);
+        aafield_set_text(d, num);
+    }
     return (ULONG)obj;
 }
 

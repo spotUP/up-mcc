@@ -1062,7 +1062,16 @@
 *
 *   FUNCTION
 *       Object*: the field itself (it answers MUIA_String_Contents, _Acknowledge,
-*       _Accept, _MaxLen); kept for older callers
+*       _Accept, _MaxLen); kept for older callers. The field also answers
+*       MUIA_String_Reject (ISG, checked before Accept), _Integer (ISG: set
+*       writes the decimal text and notifies Contents, an unchanged value is
+*       not notified; get reads a leading number, 0 when none; Return on a
+*       number notifies it), _Format (IG: Left, Center, Right; aligns the
+*       inactive text only), _AdvanceOnCR (ISG: Return activates the next
+*       cycle chain object), _AttachedList (ISG: Up and Down set the list's
+*       MUIA_List_Active to MUIV_List_Active_Up/Down, Shift for PageUp/
+*       PageDown, Alt for Top/Bottom), _Secret (I, G) and _BufferPos (SG).
+*       MUIA_String_EditHook is not supported
 *
 *   INPUTS
 *       UPA_Field_String - access G. Tag value from <mcc/up.h>.
