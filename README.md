@@ -4,6 +4,16 @@ MUI custom class package for the Amiga: sixty-four `UP-<Name>.mcc` classes (Butt
 The same class sources also build as a static library (`sel_mcc_static`) that Selecta links. History comes from Selecta's
 `plugins/shared/mcc`; Selecta will consume this repo, not the reverse.
 
+## Screenshots
+
+Listtree, NList and a TheBar toolbar in the dark theme (UP-Demo CASE 19):
+
+![Listtree, NList and TheBar](docs/screenshots/listtree-nlist-thebar.png)
+
+A wrapping Flexgroup with a Qrcode, a Graph, an Iconimage and a read-only Field (UP-Demo CASE 17):
+
+![Flexgroup, Qrcode, Graph and Field](docs/screenshots/flexgroup-qrcode-graph-field.png)
+
 ## Build and test (host)
 
 Needs CMake 3.20+, a C99 compiler, Python 3.
