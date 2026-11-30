@@ -129,14 +129,11 @@ void mui_aa_button_rgb(const uint32_t* token, int role, int state, uint32_t* fac
         t = token[SEL_GUI_TOKEN_TEXT];
         f = state == MUI_AA_SELECTED ? token[SEL_GUI_TOKEN_SURFACE_RAISED] : mui_aa_state_rgb(token, f, state == MUI_AA_DISABLED ? MUI_AA_NORMAL : state);
     } else if (role == MUI_AA_ROLE_TAB) {
-        /* The active tab is the paper (the raised card colour it sits flush against); an idle tab is halfway between the paper and the window surface. */
-        if (state == MUI_AA_SELECTED || state == MUI_AA_PRESSED) {
-            f = token[SEL_GUI_TOKEN_SURFACE_RAISED];
-        } else {
-            uint32_t a = token[SEL_GUI_TOKEN_SURFACE], b = token[SEL_GUI_TOKEN_SURFACE_RAISED];
-            f = mui_aa_state_rgb(token, (((a ^ b) & 0xFEFEFEu) >> 1) + (a & b), state);
-        }
-        t = token[SEL_GUI_TOKEN_TEXT];
+        /* Flat tabs (owner, rig 32 UP-Demo): the face is SURFACE, the strip ground (aatabs_draw), in every state; the active tab is ACCENT ink (plus the
+         * underline aabtn draws), a hovered tab full TEXT, an idle tab TEXT_MUTED. */
+        f = token[SEL_GUI_TOKEN_SURFACE];
+        t = state == MUI_AA_SELECTED || state == MUI_AA_PRESSED ? token[SEL_GUI_TOKEN_ACCENT]
+            : state == MUI_AA_HOVER ? token[SEL_GUI_TOKEN_TEXT] : token[SEL_GUI_TOKEN_TEXT_MUTED];
     } else {
         f = mui_aa_state_rgb(token, token[SEL_GUI_TOKEN_SURFACE_RAISED], state);
         t = token[SEL_GUI_TOKEN_TEXT];

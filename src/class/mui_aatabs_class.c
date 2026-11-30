@@ -1,7 +1,7 @@
 /* Selecta_AATabs (I667j, design section 3.9). MUI 3.8: MUI_CreateCustomClass on Group, same dispatcher pattern as mui_aapanel_class.c.
  * The children are AAButtons of role TAB (mui_aabtn_class.c): a click on one sets UPA_Tabs_Active on the strip (MUIM_Notify with MUIM_Set),
- * the strip lights the active caption (mui_aabtn_set_on) and, after the super class has drawn the children, paints the 2 px ACCENT
- * underline under the active tab through mui_aa_tabs_line / mui_aa_tabs_rgb. Cursor left and right move the active tab while one of
+ * the strip lights the active caption (mui_aabtn_set_on); the tabs are flat (SURFACE face, ACCENT caption) and the active chip draws
+ * its own 2 px ACCENT underline through mui_aa_tabs_line / mui_aa_tabs_rgb. Cursor left and right move the active tab while one of
  * the tab buttons has the focus (mui_aa_tabs_key). No hardcoded colour, no ObtainBestPen. */
 #include "mui_aatabs_class.h"
 #include "mui_aa_class.h"
@@ -75,7 +75,7 @@ static ULONG aatabs_draw(struct IClass* cl, Object* obj, struct MUIP_Draw* msg) 
         aa_rect(&d->aa, _rp(obj), _mleft(obj), _mtop(obj), _mright(obj), _mbottom(obj), d->aa.tok[SEL_GUI_TOKEN_SURFACE]); /* the strip sits on the window surface colour; ctx_bg gives BACKGROUND for a non-Self object, and a retheme resets bg_rgb */
     }
     r = DoSuperMethodA(cl, obj, (Msg)msg);
-    /* No accent underline: the paper active tab marks the selection, and the chip repaint after a click erased a line the strip had just drawn (a blue flash) */
+    /* No underline from the strip: the chip repaint after a click erased a line the strip had just drawn (a blue flash); the active chip draws its own (aabtn_draw) */
     return r;
 }
 

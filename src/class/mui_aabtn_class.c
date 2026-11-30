@@ -88,6 +88,7 @@ static ULONG aabtn_setup(struct IClass* cl, Object* obj, Msg msg) {
     aa_hold(&d->aa, d->aa.tok[SEL_GUI_TOKEN_TEXT_MUTED]);
     aa_hold(&d->aa, d->aa.tok[SEL_GUI_TOKEN_SURFACE]);
     aa_hold(&d->aa, d->aa.bg_rgb);
+    aa_hold(&d->aa, d->aa.tok[SEL_GUI_TOKEN_ACCENT]); /* the tab underline */
     d->ehn.ehn_Priority = 0;
     d->ehn.ehn_Flags = 0;
     d->ehn.ehn_Object = obj;
@@ -261,11 +262,21 @@ static ULONG aabtn_draw(struct IClass* cl, Object* obj, struct MUIP_Draw* msg) {
         /* I685x: the super filled the corner wedges with the snapped parent pen; on truecolour repaint them in the exact parent RGB. */
         aa_round_corners(&d->aa, rp, l, t, w, h, rad, d->aa.bg_rgb);
     }
-    aa_round_fill(&d->aa, rp, l, t, w, h, rad, face);
     if (d->role == MUI_AA_ROLE_TAB) {
-        /* I1349: the active tab rounds only its top corners; the bottom half is square so it sits flush on the ACCENT underline */
-        aa_rect(&d->aa, rp, l, t + h / 2, l + w - 1, t + h - 1, face);
+        /* Flat tab: a square erase in the strip ground; the active tab's ACCENT underline is drawn here, by the chip that repaints, so a
+         * repaint after a click can never erase a line the strip drew (the old blue flash). */
+        aa_rect(&d->aa, rp, l, t, l + w - 1, t + h - 1, face);
+        if (state == MUI_AA_SELECTED || state == MUI_AA_PRESSED) {
+            int lx, ly, lw, lh;
+            uint32_t line;
+            mui_aa_tabs_line(d->aa.font_px, l, t, w, h, &lx, &ly, &lw, &lh);
+            lh = up_rows(lh, d->m.aspect_q8);
+            ly = t + h - lh;
+            mui_aa_tabs_rgb(d->aa.tok, &line, NULL, NULL);
+            aa_rect(&d->aa, rp, lx, ly, lx + lw - 1, ly + lh - 1, line);
+        }
     } else {
+        aa_round_fill(&d->aa, rp, l, t, w, h, rad, face);
         aa_low_outline(&d->aa, rp, l, t, w, h, rad);
     }
     if (!d->icon_only) {

@@ -28,6 +28,15 @@ int main(void) {
             CHECK(mui_theme_readable(text, face));
         }
     }
+    /* "tabs must be flat" (rig 32 UP-Demo): no tab state fills a face (no accent block, no hover fill); the active tab is ACCENT ink */
+    for (st = MUI_AA_NORMAL; st <= MUI_AA_SELECTED; st++) {
+        mui_aa_button_rgb(tok, MUI_AA_ROLE_TAB, st, &face, &text);
+        CHECK(face == tok[SEL_GUI_TOKEN_SURFACE]);
+    }
+    mui_aa_button_rgb(tok, MUI_AA_ROLE_TAB, MUI_AA_SELECTED, &face, &text);
+    CHECK(text == tok[SEL_GUI_TOKEN_ACCENT]);
+    mui_aa_button_rgb(tok, MUI_AA_ROLE_TAB, MUI_AA_NORMAL, &face, &text);
+    CHECK(text != tok[SEL_GUI_TOKEN_ACCENT]);
     /* a readable designed pair is kept: the normal button caption stays TEXT */
     mui_aa_button_rgb(tok, MUI_AA_ROLE_NORMAL, MUI_AA_NORMAL, &face, &text);
     CHECK(text == tok[SEL_GUI_TOKEN_TEXT]);
