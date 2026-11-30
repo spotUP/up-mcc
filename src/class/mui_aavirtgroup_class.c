@@ -1,6 +1,11 @@
-/* UP-Virtgroup: MUIC_Virtgroup equivalent. Group subclass; the contents live in one inner plain group (as in mui_aapanel_class.c) that a
- * layout hook sizes to max(view, own minimum) and places at (-left, -top); the draw clips to the view. Offsets are clamped by
- * mui_aa_scr_clamp at layout, when the view size is known. */
+/* UP-Virtgroup: MUIC_Virtgroup equivalent. Virtgroup subclass; the contents live in one inner plain group (as in mui_aapanel_class.c)
+ * that a layout hook sizes to max(view, own minimum) and places at (-left, -top); the draw clips to the view. Offsets are clamped by
+ * mui_aa_scr_clamp at layout, when the view size is known.
+ * The superclass is MUIC_Virtgroup, not MUIC_Group, only for its redraw clipping: MUI marks every descendant of a virtual group
+ * and clips each direct MUI_Redraw of one (a field repainting itself, a relayout moving a child, ExitChange of a subgroup) to
+ * the group's box, and skips descendants wholly outside it. A plain group gave no such clip, so a child redrawing itself
+ * painted past the view (over a footer below it) and left ghosts. The super's own scroll offsets stay 0: the hook's minimum is
+ * a stub, so its virtual area equals the view, and MUIA_Virtgroup_Left/Top are stripped in OM_SET; this class scrolls itself. */
 #include "mui_aavirtgroup_class.h"
 #include "mui_aa_class.h"
 #include "mui_aa_draw.h"
@@ -148,6 +153,12 @@ static void aavirtgroup_scroll(Object* obj, aavirtgroup_data* d, long ol, long o
 
 static ULONG aavirtgroup_set(struct IClass* cl, Object* obj, struct opSet* msg) {
     aavirtgroup_data* d = INST_DATA(cl, obj);
+    struct TagItem *mv, *ms = msg->ops_AttrList;
+    while ((mv = NextTagItem(&ms)) != NULL) { /* keep the super's offsets at 0 (its drag autoscroll too): see the header */
+        if (mv->ti_Tag == MUIA_Virtgroup_Left || mv->ti_Tag == MUIA_Virtgroup_Top) {
+            mv->ti_Tag = TAG_IGNORE;
+        }
+    }
     struct TagItem *tl = FindTagItem(UPA_Virtgroup_Left, msg->ops_AttrList), *tt = FindTagItem(UPA_Virtgroup_Top, msg->ops_AttrList);
     long nl = tl != NULL ? (long)tl->ti_Data : d->left, nt = tt != NULL ? (long)tt->ti_Data : d->top;
     nl = nl < 0 ? 0 : nl;
@@ -240,7 +251,7 @@ static ULONG aavirtgroup_new(struct IClass* cl, Object* obj, struct opSet* ops) 
 static ULONG __attribute__((used)) aavirtgroup_dispatch_c(struct IClass* cl, Object* obj, Msg msg);
 
 extern ULONG aavirtgroup_dispatch(void);
-const struct aa_class_desc aavirtgroup_class_desc = {MUIC_Group, sizeof(aavirtgroup_data), aavirtgroup_dispatch, &g_class};
+const struct aa_class_desc aavirtgroup_class_desc = {MUIC_Virtgroup, sizeof(aavirtgroup_data), aavirtgroup_dispatch, &g_class};
 __asm__(".text\n.even\n.globl _aavirtgroup_dispatch\n_aavirtgroup_dispatch:\n"
         "\tmove.l a1,-(sp)\n\tmove.l a2,-(sp)\n\tmove.l a0,-(sp)\n"
         "\tjbsr _aavirtgroup_dispatch_c\n\tlea 12(sp),sp\n\trts\n");
