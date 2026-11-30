@@ -1,9 +1,9 @@
 /* UP-Floattext (UP_CLS_FLOATTEXT): MUI 3.8 MUIC_Floattext in the up-mcc theme. Area subclass, dispatcher pattern of
  * mui_aatext_class.c, line model and scroller pairing of UP-TextArea and UP-List. The MUI tags themselves are the interface:
- * MUIA_Floattext_Text (ISG, copied), _Justify (ISG), _SkipChars and _TabSize (IS, applied when the text is next set, so give them
- * before or with the text). UPA_Floattext_First is the top line (ISG, notifies) and UPA_Floattext_Scroller the UP-Scroller kept
+ * MUIA_Floattext_Text (ISG, copied), _Justify (ISG), _SkipChars and _TabSize (IS, a set prepares the kept source again at once). UPA_Floattext_First is the top line (ISG, notifies) and UPA_Floattext_Scroller the UP-Scroller kept
  * in step. All wrap and spacing maths is mui_text_lines.c; this file is glue to the aa_* draw calls and MUI events.
- * shortcut: MUI text escapes (ESC c, ESC b, ...) are drawn as bytes, not interpreted; upgrade if a caller needs styled text. */
+ * shortcut: MUI text escapes (ESC c, ESC b, ESC P[n], ...) are removed, never drawn as bytes; their alignment and style are not
+ * applied; upgrade if a caller needs styled text. */
 #include "mui_aafloattext_class.h"
 #include "mui_aa_class.h"
 
@@ -36,6 +36,7 @@ typedef struct ft_data {
     char* text; /* AllocVec, prepared (skip chars gone, TABs expanded), NUL terminated */
     int len, first, justify, tabsize;
     const char* skip; /* MUIA_Floattext_SkipChars, caller owned */
+    char* raw;        /* AllocVec copy of the set text with MUI escapes removed, so SkipChars and TabSize can prepare it again */
     MtlLine* lines;
     int nlines, line_cap, wrap_w, dirty;
     Object* self;
@@ -118,7 +119,7 @@ static void ft_sync_scroller(Object* obj, ft_data* d) {
 }
 
 /* Copy src through mtl_float_prep. Returns 0 when out of memory (the old text stays). */
-static int ft_set_text(ft_data* d, const char* src) {
+static int ft_prep(ft_data* d, const char* src) {
     int n = mtl_float_prep(src, d->skip, d->tabsize, NULL, 0);
     char* t = (char*)AllocVec((ULONG)n + 1, MEMF_ANY);
     if (t == NULL) {
@@ -130,6 +131,47 @@ static int ft_set_text(ft_data* d, const char* src) {
     d->len = n;
     d->first = 0;
     d->dirty = 1;
+    return 1;
+}
+
+/* Copy of src without MUI text escapes: ESC and one byte, or ESC P/I/O followed by a [...] argument. */
+static char* ft_unescape(const char* src) {
+    const char* s = src != NULL ? src : "";
+    char* out = (char*)AllocVec((ULONG)strlen(s) + 1, MEMF_ANY);
+    char* o = out;
+    if (out == NULL) {
+        return NULL;
+    }
+    while (*s != '\0') {
+        if (*s != 0x1B) {
+            *o++ = *s++;
+            continue;
+        }
+        if (*++s == '\0') {
+            break;
+        }
+        if ((*s == 'P' || *s == 'I' || *s == 'O') && s[1] == '[') {
+            while (*s != '\0' && *s != ']') {
+                s++;
+            }
+        }
+        if (*s != '\0') {
+            s++;
+        }
+    }
+    *o = '\0';
+    return out;
+}
+
+/* MUIA_Floattext_Text: keep the unescaped source, then prepare it. Returns 0 when out of memory (the old text stays). */
+static int ft_set_text(ft_data* d, const char* src) {
+    char* raw = ft_unescape(src);
+    if (raw == NULL || !ft_prep(d, raw)) {
+        FreeVec(raw);
+        return 0;
+    }
+    FreeVec(d->raw);
+    d->raw = raw;
     return 1;
 }
 
@@ -255,14 +297,19 @@ static ULONG ft_set(struct IClass* cl, Object* obj, struct opSet* msg) {
     ft_data* d = INST_DATA(cl, obj);
     struct TagItem* tag;
     int redraw = 0;
+    int reprep = 0;
     if ((tag = FindTagItem(MUIA_Floattext_SkipChars, msg->ops_AttrList)) != NULL) {
         d->skip = (const char*)tag->ti_Data;
+        reprep = 1;
     }
     if ((tag = FindTagItem(MUIA_Floattext_TabSize, msg->ops_AttrList)) != NULL) {
         d->tabsize = (int)tag->ti_Data;
+        reprep = 1;
     }
     if ((tag = FindTagItem(MUIA_Floattext_Text, msg->ops_AttrList)) != NULL) {
         redraw |= ft_set_text(d, (const char*)tag->ti_Data);
+    } else if (reprep && d->raw != NULL) {
+        redraw |= ft_prep(d, d->raw); /* MUI applies SkipChars and TabSize to the shown text at once */
     }
     if ((tag = FindTagItem(MUIA_Floattext_Justify, msg->ops_AttrList)) != NULL && d->justify != (tag->ti_Data != 0)) {
         d->justify = tag->ti_Data != 0;
@@ -317,6 +364,7 @@ static ULONG ft_new(struct IClass* cl, Object* obj, struct opSet* msg) {
 static ULONG ft_dispose(struct IClass* cl, Object* obj, Msg msg) {
     ft_data* d = INST_DATA(cl, obj);
     FreeVec(d->text);
+    FreeVec(d->raw);
     FreeVec(d->lines);
     return DoSuperMethodA(cl, obj, msg);
 }

@@ -3622,8 +3622,10 @@
 *       scrollable range. Setting MUIA_Floattext_Text resets it to 0. The
 *       paired scroller and the mouse wheel set it; it notifies on change.
 *       The MUI 3.8 attributes MUIA_Floattext_Text, _Justify, _SkipChars and
-*       _TabSize are accepted as well. SkipChars and TabSize apply at the
-*       next Text set. MUI text escape codes are not interpreted.
+*       _TabSize are accepted as well. A SkipChars or TabSize set prepares
+*       the current text again at once. MUI text escape codes (ESC and one
+*       byte, ESC P[n], ESC I[...], ESC O[...]) are removed from the text;
+*       their alignment, style and pen are not applied.
 *
 *   INPUTS
 *       UPA_Floattext_First - access ISG. Tag value from <mcc/up.h>.
