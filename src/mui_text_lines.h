@@ -20,6 +20,9 @@ typedef int (*MtlMeasure)(void *ctx, const char *s, int len);
  * Fills at most max entries of out (out may be NULL with max 0 to just count). Returns the TOTAL line count (>= 1), which can
  * exceed max; then the caller grows its array and calls again. */
 int mtl_wrap(const char *text, int n, int width, MtlMeasure measure, void *ctx, MtlLine *out, int max);
+/* mtl_wrap with the TextEditor modes: width <= 0 makes no soft breaks (NoWrap, one row per hard line), words 0 breaks at the byte
+ * that overflows instead of the last space (WrapWords FALSE) */
+int mtl_wrap_ex(const char *text, int n, int width, int words, MtlMeasure measure, void *ctx, MtlLine *out, int max);
 
 /* Line index containing offset off (clamped). */
 int mtl_line_of(const MtlLine *lines, int nlines, int off);
