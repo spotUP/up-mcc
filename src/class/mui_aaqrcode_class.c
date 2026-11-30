@@ -23,9 +23,10 @@
 #define QR_LIGHT 0xFFFFFFu /* scanners want dark on light whatever the theme */
 
 typedef struct aaqrcode_data {
-    char text[UP_QR_MAX_BYTES + 1];
-    int side; /* 0: no code */
-    unsigned char m[UP_QR_MAX_SIDE * UP_QR_MAX_SIDE];
+    char* text;       /* AllocVec copy, NULL: no text */
+    int side;         /* 0: no code */
+    int ecc;          /* UPA_Qrcode_ECC, UP_QR_ECC_L..H */
+    unsigned char* m; /* UP_QR_BUF bytes: modules then encoder work area, allocated with the first text */
     aa_ctx aa;
 } aaqrcode_data;
 
