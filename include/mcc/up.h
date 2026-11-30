@@ -451,13 +451,26 @@ enum { UPV_Button_Align_Left, UPV_Button_Align_Centre, UPV_Button_Align_Right };
 #define UPA_Field_Key UP_TAG(UP_CLS_FIELD, 0x09)        /* G LONG: raw code of the last Up (0x4C), Down (0x4D), Esc (0x45) or Tab (0x42) pressed in the active field; notifies on every press; Up, Down and Shift+Tab then reach the window, Tab cycles to the next object */
 /* Gap B5: the BetterString.mcc options UP-Field answers (ids checked against BetterString_mcc.h of github.com/amiga-mui/betterstring). Columns (I: default width in characters), NoInput (ISG: read only, the caret still moves),
  * SelectSize (SG: selection length from the caret, negative to the left), Insert (text, MUIV_BetterString_Insert_* position) and
- * ClearSelected. StayActive, KeyUpFocus, KeyDownFocus, InactiveContents, NoShortcuts and SelectOnActive are not supported. */
+ * ClearSelected, StayActive (ISG: Return never advances, a click outside gives the activation back), KeyUpFocus and KeyDownFocus
+ * (ISG Object*: Up or Down activates it), InactiveContents (ISG STRPTR, not copied: muted text while empty and inactive),
+ * NoShortcuts (ISG: the Amiga-key clipboard and select-all keys go to the window) and SelectOnActive (ISG: activation selects all).
+ * Not supported: NoNotify, FileNameStart, DoAction and the Amiga-key edit shortcuts beyond clipboard and select-all. */
 #ifndef MUIA_BetterString_SelectSize
 #define MUIA_BetterString_SelectSize 0xad001001UL
 #define MUIM_BetterString_Insert 0xad001002UL
 #define MUIM_BetterString_ClearSelected 0xad001004UL
 #define MUIA_BetterString_Columns 0xad001005UL
 #define MUIA_BetterString_NoInput 0xad001007UL
+#endif
+#ifndef MUIA_BetterString_StayActive
+#define MUIA_BetterString_StayActive 0xad001003UL
+#define MUIA_BetterString_KeyUpFocus 0xad001008UL
+#define MUIA_BetterString_KeyDownFocus 0xad001009UL
+#define MUIA_BetterString_InactiveContents 0xad00100aUL
+#define MUIA_BetterString_NoShortcuts 0xad00100cUL
+#define MUIA_BetterString_SelectOnActive 0xad00100dUL
+#endif
+#ifndef MUIV_BetterString_Insert_StartOfString
 #define MUIV_BetterString_Insert_StartOfString 0x00000000UL
 #define MUIV_BetterString_Insert_EndOfString 0xfffffffeUL
 #define MUIV_BetterString_Insert_BufferPos 0xffffffffUL
