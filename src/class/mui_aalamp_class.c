@@ -158,7 +158,11 @@ static ULONG aalamp_set(struct IClass* cl, Object* obj, struct opSet* msg) {
         aa_redraw(obj, MADF_DRAWOBJECT);
     }
     if (type != d->type && aa_live(obj)) {
-        DoMethod(_parent(obj), MUIM_Group_InitChange), DoMethod(_parent(obj), MUIM_Group_ExitChange); /* new size: relayout */
+        Object *parent = NULL; /* new size: relayout, as mui_aabtn_class.c does */
+        GetAttr(MUIA_Parent, obj, (ULONG*)&parent);
+        if (parent != NULL && DoMethod(parent, MUIM_Group_InitChange)) {
+            DoMethod(parent, MUIM_Group_ExitChange);
+        }
     }
     return DoSuperMethodA(cl, obj, (Msg)msg);
 }
