@@ -139,6 +139,11 @@ static Object* box(ULONG horiz, Object* a, Object* b, Object* c, Object* d, Obje
     return MUI_NewObjectA((char*)MUIC_Group, t);
 }
 
+/* An empty stretchable filler: the box it ends takes the slack instead of the group spreading it as gaps. */
+static Object* spacer(void) {
+    return MUI_NewObject((char*)MUIC_Rectangle, TAG_DONE);
+}
+
 /* A raised card: a heading line, then the widgets. */
 static Object* card(const char* title, Object* a, Object* b, Object* c, Object* d) {
     return MUI_NewObject((char*)"UP-Panel.mcc", UPA_Panel_Role, (ULONG)UPV_Panel_Role_Raised, MUIA_Group_Child, (ULONG)label(title, UPV_Text_Tone_Title),
@@ -340,9 +345,17 @@ static int demo_body(int argc, char** argv) {
                        box(TRUE, obj[0], MUI_NewObject((char*)"UP-Button.mcc", UPA_Button_Caption, (ULONG) "Shuffle", UPA_Button_Icon, (ULONG) "shuffle", TAG_DONE),
                            MUI_NewObject((char*)"UP-Button.mcc", UPA_Button_Caption, (ULONG) "Queue", UPA_Button_Role, (ULONG)UPV_Button_Role_Ghost, TAG_DONE),
                            MUI_NewObject((char*)"UP-Button.mcc", UPA_Button_Role, (ULONG)UPV_Button_Role_Toggle, TAG_DONE), label("Repeat", UPV_Text_Tone_Normal), NULL),
-                       box(FALSE, tier == 0 ? NULL : label("Search", UPV_Text_Tone_Muted), obj[8], obj[7], NULL, NULL, NULL), NULL, NULL);
-            pbk = mode != 0 ? NULL : card("Playback", tier == 0 ? NULL : label("Volume 40", UPV_Text_Tone_Muted), obj[5], tier == 0 ? NULL : label("Elapsed 2:05 of 3:22", UPV_Text_Tone_Muted),
-                       box(FALSE, obj[6], tier == 0 ? NULL : label("Scroll position", UPV_Text_Tone_Muted), obj[9], NULL, NULL, NULL));
+                       box(FALSE, label("Search", UPV_Text_Tone_Muted), obj[8], obj[7], NULL, NULL, NULL), tier == 0 ? spacer() : NULL, NULL);
+            if (mode != 0) {
+                pbk = NULL;
+            } else if (tier == 0) { /* short labels; sliders in one column, the vertical scroller beside them so the card has no empty half */
+                pbk = card("Playback", box(TRUE, box(FALSE, label("Volume", UPV_Text_Tone_Muted), obj[5], label("Elapsed", UPV_Text_Tone_Muted), obj[6], NULL, NULL),
+                                           box(FALSE, label("Position", UPV_Text_Tone_Muted), obj[9], NULL, NULL, NULL, NULL), NULL, NULL, NULL, NULL),
+                           spacer(), NULL, NULL);
+            } else {
+                pbk = card("Playback", label("Volume 40", UPV_Text_Tone_Muted), obj[5], label("Elapsed 2:05 of 3:22", UPV_Text_Tone_Muted),
+                           box(FALSE, obj[6], label("Scroll position", UPV_Text_Tone_Muted), obj[9], NULL, NULL, NULL));
+            }
             if (mode != 0) {
                 Object* a = NULL;
                 Object* b = NULL;
@@ -435,15 +448,23 @@ static int demo_body(int argc, char** argv) {
                 demo_drop(obj, 2);
                 root = MUI_NewObject((char*)"UP-Panel.mcc", UPA_Panel_Role, (ULONG)UPV_Panel_Role_Panel, MUIA_Group_Child, (ULONG)label("UP-Demo", UPV_Text_Tone_Heading),
                                      MUIA_Group_Child, (ULONG)box(TRUE, ctl, obj[4], pbk, NULL, NULL, NULL), MUIA_Group_Child, (ULONG)lib, TAG_DONE);
-            } else { /* 256 lines: heading, controls and playback side by side, the tabs; no list, no Surface panel, no welcome line */
+            } else { /* 256 lines: heading, controls and playback side by side, the tabs with a page each; no list, no Surface panel, no welcome line */
                 for (i = 11; i < CLASS_COUNT; i++) {
                     demo_drop(obj, i);
                 }
                 demo_drop(obj, 1);
                 demo_drop(obj, 2);
                 demo_drop(obj, 10);
+                /* The card row keeps its minimum height (VertWeight 0) and both cards stretch to it, so they are top-aligned and equal; the
+                 * tabs card ends in a spacer and takes the rest of the screen, so no slack becomes gaps between the rows. */
                 root = MUI_NewObject((char*)"UP-Panel.mcc", UPA_Panel_Role, (ULONG)UPV_Panel_Role_Panel, MUIA_Group_Child, (ULONG)label("UP-Demo", UPV_Text_Tone_Heading),
-                                     MUIA_Group_Child, (ULONG)box(TRUE, ctl, obj[4], pbk, NULL, NULL, NULL), MUIA_Group_Child, (ULONG)obj[3], TAG_DONE);
+                                     MUIA_Group_Child,
+                                     (ULONG)MUI_NewObject((char*)MUIC_Group, MUIA_Group_Horiz, (ULONG)TRUE, MUIA_FillArea, (ULONG)FALSE, MUIA_VertWeight, 0UL,
+                                                          MUIA_Group_Child, (ULONG)ctl, MUIA_Group_Child, (ULONG)obj[4], MUIA_Group_Child, (ULONG)pbk, TAG_DONE),
+                                     MUIA_Group_Child,
+                                     (ULONG)MUI_NewObject((char*)"UP-Panel.mcc", UPA_Panel_Role, (ULONG)UPV_Panel_Role_Raised, MUIA_Group_Child,
+                                                          (ULONG)box(FALSE, obj[3], tab_pages(obj[3]), spacer(), NULL, NULL, NULL), TAG_DONE),
+                                     TAG_DONE);
             }
         }
         if (root != NULL) {

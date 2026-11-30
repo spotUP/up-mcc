@@ -59,10 +59,11 @@ static int aabtn_cur_icon(const aabtn_data* d) {
     return d->icon[d->alt] != AABTN_NO_ICON ? d->icon[d->alt] : d->icon[0];
 }
 
-/* A normal button on a raised card has the card's own colour as its face and vanishes until hover: lift it one step (hover token, hover shows the pressed token). */
+/* A normal button on a raised card has the card's own colour as its face and vanishes until hover: lift it one step (hover token, hover shows the pressed token).
+ * On pen screens too: bg_rgb is the parent role colour there as well, and the button on a card had no face on a 640x256 Workbench. */
 static void aabtn_face(const aabtn_data* d, int st, uint32_t* face, uint32_t* text) {
     mui_aa_button_rgb(d->aa.tok, d->role, st, face, text);
-    if (d->role == MUI_AA_ROLE_NORMAL && d->aa.tc && *face == d->aa.bg_rgb) {
+    if (d->role == MUI_AA_ROLE_NORMAL && *face == d->aa.bg_rgb) {
         *face = d->aa.tok[st == MUI_AA_NORMAL ? SEL_GUI_TOKEN_SURFACE_HOVER : SEL_GUI_TOKEN_SURFACE_PRESSED];
     }
     if (d->flat && d->aa.tc && st == MUI_AA_NORMAL) {
@@ -86,6 +87,7 @@ static ULONG aabtn_setup(struct IClass* cl, Object* obj, Msg msg) {
     aa_hold(&d->aa, d->aa.tok[SEL_GUI_TOKEN_FOCUS_RING]);
     aa_hold(&d->aa, d->aa.tok[SEL_GUI_TOKEN_TEXT_MUTED]);
     aa_hold(&d->aa, d->aa.tok[SEL_GUI_TOKEN_SURFACE]);
+    aa_hold(&d->aa, d->aa.bg_rgb);
     d->ehn.ehn_Priority = 0;
     d->ehn.ehn_Flags = 0;
     d->ehn.ehn_Object = obj;
@@ -238,6 +240,7 @@ static ULONG aabtn_draw(struct IClass* cl, Object* obj, struct MUIP_Draw* msg) {
         int bx = l + (w - d->m.check_px) / 2, by = t + (h - d->m.check_h) / 2, cp = d->m.check_px, ch = d->m.check_h, asp = d->m.aspect_q8;
         mui_aa_check_op_t ops[MUI_AA_CHECK_OPS];
         int n = mui_aa_check_plan(d->aa.tok, &d->m, state, ops), k;
+        ops[0].rgb = d->aa.bg_rgb; /* the corners show the real parent (a raised card), not the SURFACE the plan assumes */
         for (k = 0; k < n; k++) {
             int iv = ops[k].inset > 0 ? up_rows(ops[k].inset, asp) : 0; /* I949e: the inset is a physical length, fewer rows on tall pixels */
             aa_round_fill(&d->aa, rp, bx + ops[k].inset, by + iv, cp - 2 * ops[k].inset, ch - 2 * iv, ops[k].radius, ops[k].rgb);
