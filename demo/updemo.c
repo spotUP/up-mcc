@@ -118,6 +118,15 @@ static struct MUIS_TheBar_Button g_thebar_buttons[] = {{0, 1, "Left", "Align lef
                                                        {MUIV_TheBar_BarSpacer, 0, NULL, NULL, 0, 0, NULL, NULL},
                                                        {2, 3, "Grid", "Show the grid", MUIV_TheBar_ButtonFlag_Toggle, 0, NULL, NULL},
                                                        {MUIV_TheBar_End, 0, NULL, NULL, 0, 0, NULL, NULL}};
+/* CASE 19 image bar: one ARGB strip brush per state (normal, selected, disabled), three 12x12 cells 1 pixel apart */
+#define DEMO_CELL 12
+#define DEMO_STRIP_W (3 * DEMO_CELL + 2)
+static ULONG g_strip_px[3][DEMO_CELL * DEMO_STRIP_W];
+static struct MUIS_TheBar_Brush g_strip[3];
+static struct MUIS_TheBar_Button g_thebar_img[] = {{0, 11, "Cut", "Strip cell 0", 0, 0, NULL, NULL},
+                                                   {1, 12, "Copy", "Strip cell 1, toggles to the selected strip", MUIV_TheBar_ButtonFlag_Toggle, 0, NULL, NULL},
+                                                   {2, 13, "Paste", "Strip cell 2 from the disabled strip", MUIV_TheBar_ButtonFlag_Disabled, 0, NULL, NULL},
+                                                   {MUIV_TheBar_End, 0, NULL, NULL, 0, 0, NULL, NULL}};
 static ULONG g_palette[] = {0xE5484D, 0xF5A524, 0x46A758, 0x3E63DD, 0x8E4EC6, 0x889096};
 static const char* const g_artists[] = {"Virgill", "Jogeir Liljedahl", "Purple Motion", "Zabutom", "Dubmood", "Chipzel"};
 static const char* const g_times[] = {"3:42", "4:05", "2:58", "5:21", "3:09", "4:47"};
@@ -147,6 +156,26 @@ static Object* label(const char* text, ULONG tone) {
 }
 
 /* A vertical or horizontal group of up to 6 children (NULLs skipped). Stock groups with MUIA_FillArea FALSE, so the panel face shows. */
+/* Fills the three strip brushes: a framed square per cell, lighter when selected, grey when disabled, the gaps transparent. */
+static void demo_strips(void) {
+    static const ULONG rgb[3] = {0xE5484D, 0x46A758, 0x3E63DD};
+    int s, c, x, y;
+    for (s = 0; s < 3; s++) {
+        for (c = 0; c < 3; c++) {
+            for (y = 0; y < DEMO_CELL; y++) {
+                for (x = 0; x < DEMO_CELL; x++) {
+                    ULONG v = s == 2 ? 0x889096 : rgb[c];
+                    if (x == 0 || y == 0 || x == DEMO_CELL - 1 || y == DEMO_CELL - 1) v = 0x202020;
+                    else if (s == 1) v |= 0x404040;
+                    g_strip_px[s][y * DEMO_STRIP_W + c * (DEMO_CELL + 1) + x] = 0xFF000000UL | v;
+                }
+            }
+        }
+        g_strip[s].data = g_strip_px[s], g_strip[s].dataWidth = DEMO_STRIP_W, g_strip[s].dataHeight = DEMO_CELL;
+        g_strip[s].dataTotalWidth = DEMO_STRIP_W * 4, g_strip[s].flags = BRFLG_ARGB | BRFLG_AlphaMask;
+    }
+}
+
 static Object* box(ULONG horiz, Object* a, Object* b, Object* c, Object* d, Object* e, Object* f) {
     struct TagItem t[10];
     Object* kids[6];
@@ -491,6 +520,29 @@ static int demo_body(int argc, char** argv) {
                     c = MUI_NewObject((char*)"UP-Thebar.mcc", MUIA_TheBar_Buttons, (ULONG)g_thebar_buttons, MUIA_TheBar_DragBar, (ULONG)TRUE,
                                       MUIA_TheBar_LabelPos, (ULONG)MUIV_TheBar_LabelPos_Right, TAG_DONE);
                     if (c == NULL) c = label("UP-Thebar: Thebar.mcc missing", UPV_Text_Tone_Muted);
+                    demo_strips();
+                    d = MUI_NewObject((char*)"UP-Thebar.mcc", MUIA_TheBar_Buttons, (ULONG)g_thebar_img, MUIA_TheBar_StripBrush, (ULONG)&g_strip[0],
+                                      MUIA_TheBar_SelStripBrush, (ULONG)&g_strip[1], MUIA_TheBar_DisStripBrush, (ULONG)&g_strip[2], MUIA_TheBar_StripCols, 3UL,
+                                      MUIA_TheBar_StripHSpace, 1UL, TAG_DONE);
+                    if (d == NULL) d = label("UP-Thebar image bar: Thebar.mcc missing", UPV_Text_Tone_Muted);
+                    { /* live settings on both bars: images only, labels left, drag bar */
+                        static const char* const cap[3] = {"Images Only", "Labels Left", "Drag Bar"};
+                        Object* t[3];
+                        for (i = 0; i < 3; i++) {
+                            t[i] = MUI_NewObject((char*)"UP-Button.mcc", UPA_Button_Caption, (ULONG)cap[i], UPA_Button_Role, (ULONG)UPV_Button_Role_Toggle,
+                                                 MUIA_Selected, (ULONG)(i == 2), TAG_DONE);
+                        }
+                        for (i = 0; i < 2 && t[0] != NULL && t[1] != NULL; i++) { /* i 0: the text bar c, i 1: the image bar d */
+                            Object* bar = i == 0 ? c : d;
+                            DoMethod(t[0], MUIM_Notify, MUIA_Selected, TRUE, (ULONG)bar, 3, MUIM_Set, MUIA_TheBar_ViewMode, MUIV_TheBar_ViewMode_Gfx);
+                            DoMethod(t[0], MUIM_Notify, MUIA_Selected, FALSE, (ULONG)bar, 3, MUIM_Set, MUIA_TheBar_ViewMode, MUIV_TheBar_ViewMode_TextGfx);
+                            DoMethod(t[1], MUIM_Notify, MUIA_Selected, TRUE, (ULONG)bar, 3, MUIM_Set, MUIA_TheBar_LabelPos, MUIV_TheBar_LabelPos_Left);
+                            DoMethod(t[1], MUIM_Notify, MUIA_Selected, FALSE, (ULONG)bar, 3, MUIM_Set, MUIA_TheBar_LabelPos,
+                                     i == 0 ? MUIV_TheBar_LabelPos_Right : MUIV_TheBar_LabelPos_Bottom);
+                        }
+                        if (t[2] != NULL) DoMethod(t[2], MUIM_Notify, MUIA_Selected, MUIV_EveryTime, (ULONG)c, 3, MUIM_Set, MUIA_TheBar_DragBar, MUIV_TriggerValue);
+                        e = box(TRUE, t[0], t[1], t[2], NULL, NULL, NULL);
+                    }
                 } else if (mode == 18) { /* gap B6: this window and the application are UP-Window.mcc and UP-Application.mcc */
                     a = label("UP-Window + UP-Application: themed window background", UPV_Text_Tone_Normal);
                 } else {

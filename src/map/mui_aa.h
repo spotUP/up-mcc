@@ -352,6 +352,12 @@ int mui_aa_body_unpack(const unsigned char* body, int compression, int w, int h,
                        unsigned char* mask, int mbpr);
 /* UP-Image SourceColors (host test mui-image-body): entry i of an RGB32 table (three left-justified 32-bit components) as 0xRRGGBB. */
 uint32_t mui_aa_rgb32_entry(const unsigned long* colors, int i);
+/* TheBar brush (TheBar_mcc.h MUIS_TheBar_Brush: chunky RGB8/RGB32 or ARGB, optionally ByteRun1) rectangle x,y,w,h to w*h ARGB words,
+ * alpha 0 = transparent. 0 on bad input, a rectangle outside the data, or a broken stream. */
+int mui_aa_brush_argb(const struct MUIS_TheBar_Brush* b, int x, int y, int w, int h, uint32_t* out);
+/* TheBar strip cell n (row-major) of a dw x dh strip: cols/rows <= 0 count 1, a negative gap counts 1 (TheBar class.c). 0 if n is past
+ * the last cell or the cells are empty. */
+int mui_aa_strip_cell(int dw, int dh, int cols, int rows, int hs, int vs, int n, int* x, int* y, int* w, int* h);
 /* UP-Pixmap / UP-Rawimage (host test mui-image-body). Decode w x h pixels of an OpenMUI pixmap into out as 0xAARRGGBB (CLUT8 and RGB24
  * opaque). format 0 CLUT8 (clut: 0x00RRGGBB per index), 1 RGB24, 2 ARGB32 (bytes A,R,G,B); compression 0 none, 1 RLE (control byte c:
  * c & 0x80 repeats the next byte (c & 0x7F) + 2 times, else c + 1 literal bytes follow), size the bytes of data. Returns 0 for another

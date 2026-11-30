@@ -833,7 +833,7 @@ struct MUIP_Listtree_GetNr {
 };
 #endif
 #ifndef MUIA_Listtree_SortHook
-#define MUIA_Listtree_DoubleClick 0x8002000d    /* ISGN LONG: MUIV_Listtree_DoubleClick_*; notifies the mode on a double click (unverified) */
+#define MUIA_Listtree_DoubleClick 0x8002000d    /* ISGN LONG: MUIV_Listtree_DoubleClick_*; notifies the mode on a double click (id: AROS Listtree_mcc.h) */
 #define MUIA_Listtree_SortHook 0x80020010       /* ISG struct Hook* (hook, node1, node2) or MUIV_Listtree_SortHook_* */
 #define MUIA_Listtree_Format 0x80020014         /* I.. STRPTR: only the column count (commas + 1, at most 5) is used */
 #define MUIA_Listtree_Title 0x80020015          /* I.. TRUE = ask the display hook with node NULL, else the STRPTR of column 0 */
@@ -841,19 +841,20 @@ struct MUIP_Listtree_GetNr {
 #define MUIA_Listtree_DestructHook 0x80020017   /* I.. struct Hook* (hook, pool NULL, user), or _String */
 #define MUIA_Listtree_DisplayHook 0x80020018    /* I.. struct Hook* (hook, char** array (array[-1] = row), tree node or NULL) */
 #define MUIM_Listtree_Rename 0x8002000c
-#define MUIM_Listtree_Sort 0x80020029           /* unverified: not in the AROS header */
+#define MUIM_Listtree_Sort 0x80020029           /* unverified: absent from AROS Listtree_mcc.h, where 0x29 is unused */
 #define MUIM_Listtree_FindName 0x8002003c
-#define MUIV_Listtree_ConstructHook_String (-1) /* unverified value */
-#define MUIV_Listtree_DestructHook_String (-1)  /* unverified value */
-#define MUIV_Listtree_SortHook_Head 0           /* unverified values */
+#define MUIV_Listtree_ConstructHook_String (-1) /* = MUIV_NListtree_*Hook_String (nlist NListtree_mcc.h) */
+#define MUIV_Listtree_DestructHook_String (-1)  /* = MUIV_NListtree_*Hook_String (nlist NListtree_mcc.h) */
+#define MUIV_Listtree_SortHook_Head 0           /* = MUIV_NListtree_CompareHook_* (nlist NListtree_mcc.h, Listtree-compatible) */
 #define MUIV_Listtree_SortHook_Tail (-1)
 #define MUIV_Listtree_SortHook_LeavesTop (-2)
 #define MUIV_Listtree_SortHook_LeavesMixed (-3)
 #define MUIV_Listtree_SortHook_LeavesBottom (-4)
-#define MUIV_Listtree_DoubleClick_Off (-1)      /* unverified values */
-#define MUIV_Listtree_DoubleClick_Default (-2)
-#define MUIV_Listtree_DoubleClick_Tree (-3)
-#define MUIV_Listtree_DoubleClick_All (-4)
+#define MUIV_Listtree_DoubleClick_Off (-1)      /* = MUIV_NListtree_DoubleClick_* (nlist NListtree_mcc.h, Listtree-compatible) */
+#define MUIV_Listtree_DoubleClick_All (-2)      /* notify on every node, a list opens or closes */
+#define MUIV_Listtree_DoubleClick_Tree (-3)     /* notify on lists only */
+#define MUIV_Listtree_DoubleClick_NoTrigger (-4) /* notify on every node, lists do not open or close */
+#define MUIV_Listtree_DoubleClick_Default MUIV_Listtree_DoubleClick_All /* UP name for the start value */
 #define MUIV_Listtree_FindName_ListNode_Root 0
 #define MUIV_Listtree_FindName_ListNode_Active (-2)
 #define MUIV_Listtree_FindName_Flags_Visible (1 << 14)
@@ -876,7 +877,7 @@ struct MUIP_Listtree_FindName {
     STRPTR Name;
     ULONG Flags;
 };
-struct MUIP_Listtree_Sort { /* unverified */
+struct MUIP_Listtree_Sort { /* layout as MUIP_NListtree_Sort (nlist NListtree_mcc.h) */
     ULONG MethodID;
     APTR ListNode;
     ULONG Flags;
@@ -954,16 +955,24 @@ struct MUIP_NList_Jump {
 #ifndef MUIA_TheBar_Images
 #define MUIM_TheBar_Sort 0xF76B0236       /* LONG obj[]: button IDs in the new order, ending in -1 */
 #define MUIA_TheBar_Images 0xF76B0238     /* I.. struct MUIS_TheBar_Brush**: one brush per image index */
-#define MUIA_TheBar_Pics 0xF76B0239       /* I.. STRPTR*: one file name per image index (loaded by UP-Dtpic) */
+#define MUIA_TheBar_Pics 0xF76B0239       /* I.. STRPTR*: one file name per image index (loaded by UP-Dtpic), NULL-ended */
 #define MUIA_TheBar_PicsDrawer 0xF76B023A /* I.. STRPTR: drawer joined in front of each Pics name */
-#define MUIA_TheBar_Strip 0xF76B0241      /* I.. STRPTR: not supported (UP-Dtpic cannot crop a strip) */
+#define MUIA_TheBar_Strip 0xF76B0241      /* I.. STRPTR: picture file (datatypes, ARGB), cells cut by StripRows/Cols/HSpace/VSpace */
 #define MUIA_TheBar_StripBrush 0xF76B0242 /* I.. struct MUIS_TheBar_Brush*: cells cut by StripRows/Cols/HSpace/VSpace */
-#define MUIA_TheBar_LabelPos 0xF76B0245   /* I.G MUIV_TheBar_LabelPos_* */
-#define MUIA_TheBar_DragBar 0xF76B0247    /* I.G BOOL: a grip bar in front of the buttons */
+#define MUIA_TheBar_LabelPos 0xF76B0245   /* ISG MUIV_TheBar_LabelPos_*: a set moves the labels live */
+#define MUIA_TheBar_DragBar 0xF76B0247    /* ISG BOOL: a grip bar in front of the buttons, added or removed live */
 #define MUIA_TheBar_StripRows 0xF76B025B
 #define MUIA_TheBar_StripCols 0xF76B025C
 #define MUIA_TheBar_StripHSpace 0xF76B025D
 #define MUIA_TheBar_StripVSpace 0xF76B025E
+#define MUIA_TheBar_SelImages 0xF76B0253     /* I.. struct MUIS_TheBar_Brush**: selected-state images, as Images */
+#define MUIA_TheBar_DisImages 0xF76B0254     /* I.. disabled-state images, as Images */
+#define MUIA_TheBar_SelPics 0xF76B0255       /* I.. STRPTR*: selected-state files, as Pics */
+#define MUIA_TheBar_DisPics 0xF76B0256       /* I.. STRPTR*: disabled-state files, as Pics */
+#define MUIA_TheBar_SelStrip 0xF76B0257      /* I.. STRPTR: selected-state strip file, as Strip */
+#define MUIA_TheBar_DisStrip 0xF76B0258      /* I.. STRPTR: disabled-state strip file, as Strip */
+#define MUIA_TheBar_SelStripBrush 0xF76B0259 /* I.. struct MUIS_TheBar_Brush*: selected-state strip, as StripBrush */
+#define MUIA_TheBar_DisStripBrush 0xF76B025A /* I.. struct MUIS_TheBar_Brush*: disabled-state strip, as StripBrush */
 #define MUIV_TheBar_LabelPos_Bottom 0
 #define MUIV_TheBar_LabelPos_Top 1
 #define MUIV_TheBar_LabelPos_Right 2

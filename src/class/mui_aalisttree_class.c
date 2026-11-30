@@ -451,7 +451,7 @@ static void aalt_tags(Object* obj, struct IClass* cl, aalt_data* d, struct TagIt
         case AALT_Pick: /* double click or Return */
             if (d->kind == AALT_K_TREE) {
                 int list = d->active != NULL && (d->active->tn.tn_Flags & TNF_LIST);
-                if (list && d->ltdbl != MUIV_Listtree_DoubleClick_Off) {
+                if (list && d->ltdbl != MUIV_Listtree_DoubleClick_Off && d->ltdbl != MUIV_Listtree_DoubleClick_NoTrigger) {
                     d->active->tn.tn_Flags ^= TNF_OPEN;
                     lt_refresh(d);
                 }
