@@ -14,6 +14,40 @@ static int fails;
 
 static int is_text(const te_doc* d, const char* s) { return d->len == (int)strlen(s) && memcmp(d->text, s, d->len) == 0; }
 
+/* import hook: one line per call from "a|b|c"; the first line bold from column 2, pen 3 from column 1 */
+static te_line_style h_sty[] = { { 2, TE_MCC_BOLD }, { 3, (unsigned short)~TE_MCC_BOLD }, { TE_EOS, 0 } };
+static te_line_style h_col[] = { { 1, 3 }, { TE_EOS, 0 } };
+static char h_line[64];
+static void* imp_hook(void* ctx, void* msg)
+{
+    te_import_msg* m = (te_import_msg*)msg;
+    const char* e = strchr(m->Data, '|');
+    int n = e ? (int)(e - m->Data) : (int)strlen(m->Data);
+    (*(int*)ctx)++;
+    memcpy(h_line, m->Data, n);
+    h_line[n] = '\n';
+    m->linenode->Contents = h_line;
+    m->linenode->Length = (unsigned long)n + 1;
+    if (*(int*)ctx == 1) {
+        m->linenode->Styles = h_sty;
+        m->linenode->Colors = h_col;
+        m->linenode->Flow = TE_FLOW_CENTER;
+    }
+    return e ? (void*)(e + 1) : 0;
+}
+/* export hook: appends Contents minus the skips, and the style entry count, to the buffer in ctx */
+static void* exp_hook(void* ctx, void* msg)
+{
+    te_export_msg* m = (te_export_msg*)msg;
+    char* b = (char*)ctx;
+    int k = 0;
+    while (m->Styles[k].column != TE_EOS)
+        k++;
+    strncat(b, m->Contents + m->SkipFront, m->Length - m->SkipFront - m->SkipBack);
+    sprintf(b + strlen(b), "[%d%s]", k, m->Last ? "L" : "");
+    return b;
+}
+
 int main(void)
 {
     te_doc d;
@@ -137,6 +171,33 @@ int main(void)
     te_type(&d, "abcdef", 6);
     CHECK(d.len == 4);
     te_free(&d);
+
+    { /* custom ImportHook / ExportHook */
+        char *t = 0, buf[128] = "";
+        te_attr* a = 0;
+        int calls = 0, n = te_import_hook("xyz|q", imp_hook, &calls, 0, 4, 1, &t, &a);
+        CHECK(calls == 2 && n == 6 && memcmp(t, "xyz\nq\n", 6) == 0);
+        CHECK((a[0] & TE_BOLD) == 0 && (a[1] & TE_BOLD) && (a[2] & TE_BOLD) == 0 && (a[0] & TE_PEN_MASK) == 3);
+        CHECK(((a[0] & TE_FLOW_MASK) >> TE_FLOW_SHIFT) == TE_FLOW_CENTER && (a[4] & TE_FLOW_MASK) == 0);
+        te_init(&d, 0);
+        te_set_text(&d, t, n, a);
+        CHECK(te_export_hook(&d, 1, 5, exp_hook, buf, 0) == buf);
+        CHECK(strcmp(buf, "yz\n[2]q[0L]") == 0);
+        te_free(&d);
+        te_mem_free(t);
+        te_mem_free(a);
+    }
+    { /* styled paste keeps the escape styles, plain paste drops them */
+        te_init(&d, 0);
+        te_type(&d, "ab", 2);
+        d.caret = d.anchor = 1;
+        CHECK(te_paste(&d, "\033bX\033nY", 6, 1, 1) == 2);
+        CHECK(is_text(&d, "aXYb") && (d.attr[1] & TE_BOLD) && !(d.attr[2] & TE_BOLD) && d.caret == 3);
+        CHECK(te_count_attr(&d, 0, d.len, TE_BOLD) == 1);
+        CHECK(te_paste(&d, "\033bZ", 3, 0, 0) == 1 && !(d.attr[3] & TE_BOLD));
+        CHECK(is_text(&d, "aXYZb"));
+        te_free(&d);
+    }
 
     printf(fails ? "FAIL te_core (%d)\n" : "PASS te_core\n", fails);
     return fails != 0;

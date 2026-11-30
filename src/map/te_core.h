@@ -161,4 +161,55 @@ int te_numpad_action(int vanilla);
  * string for GETLINE / GETCURSOR. Clipboard commands come back in *clip as 'x' 'c' 'v' for the class to run. */
 int te_rexx(te_doc* d, const char* cmd, int readonly, char** result, int* clip);
 
+/* Custom ImportHook / ExportHook (a struct Hook pointer as MUIA_TextEditor_ImportHook / ExportHook). The message layouts are those
+ * of MCC_TextEditor.h (struct ImportMessage, LineNode, LineStyle, LineColor, ExportMessage); unsigned long is ULONG and short BOOL
+ * on the Amiga. A LineStyle column is 1-based and the list ends at column TE_EOS; a style turns on (TE_MCC_BOLD ...) or off (~bit). */
+#define TE_EOS 0xFFFF
+#define TE_MCC_BOLD 1
+#define TE_MCC_ITALIC 2
+#define TE_MCC_UNDERLINE 4
+typedef struct te_line_style {
+    unsigned short column, style;
+} te_line_style;
+typedef struct te_line_node {
+    char* Contents;
+    unsigned long Length; /* with the '\n' */
+    te_line_style* Styles;
+    te_line_style* Colors; /* struct LineColor {column, color}: the pen from column on */
+    short Highlight;
+    unsigned short Flow, clearFlow, Separator;
+} te_line_node;
+typedef struct te_import_msg {
+    const char* Data;
+    te_line_node* linenode;
+    void* PoolHandle;
+    unsigned long ImportWrap, TabSize;
+    short ConvertTabs;
+} te_import_msg;
+typedef struct te_export_msg {
+    void* UserData;
+    const char* Contents;
+    unsigned long Length, SkipFront, SkipBack;
+    te_line_style* Styles;
+    te_line_style* Colors;
+    short Highlight;
+    unsigned short Flow, Separator;
+    unsigned long ExportWrap;
+    short Last;
+    void* data;
+    short failure;
+} te_export_msg;
+/* the class calls the hook (CallHookPkt) with msg; the import fn also fills msg->PoolHandle */
+typedef void* (*te_hook_fn)(void* ctx, void* msg);
+/* Import through a hook: it is called with Data at the text, then at what it returned, until it returns NULL; each call fills one
+ * line node. Returns the length; text and attr as te_import. */
+int te_import_hook(const char* src, te_hook_fn fn, void* ctx, int wrap, int tabsize, int convert_tabs, char** text, te_attr** attr);
+/* Export lo..hi through a hook, one call per real line; returns what the last call returned (MUIM_TextEditor_ExportText). */
+void* te_export_hook(const te_doc* d, int lo, int hi, te_hook_fn fn, void* ctx, int wrap);
+/* Paste n bytes of clip text at the caret (replacing the selection) with its escape codes read as the Plain import does; styles and
+ * colours kept when asked (MUIA_TextEditor_PasteStyles / PasteColors), else the plain text. Returns the bytes put, -1 on no memory. */
+int te_paste(te_doc* d, const char* s, int n, int styles, int colors);
+/* bytes of off..off+n carrying bit (the bold smear width of a run: one pixel per bold byte, as graphics FSF_BOLD) */
+int te_count_attr(const te_doc* d, int off, int n, te_attr bit);
+
 #endif
