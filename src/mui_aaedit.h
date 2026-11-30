@@ -10,6 +10,7 @@
 void aaedit_clip_put(const char* s, int n);
 /* Read the clip text into out (cap bytes, NUL terminated). Returns its length, 0 when empty, not text, or on failure. */
 int aaedit_clip_get(char* out, int cap);
+char* aaedit_clip_get_all(int* len); /* whole clip, AllocVec'd, FreeVec it; NULL when empty */
 /* Paint the field box (l, t, w, h) from a mui_aa_field_plan: parent colour in the corners, each ring once, the face once, then the
  * low-colour outline. Every pixel of the box is painted, nothing outside it. */
 void aaedit_frame(aa_ctx* aa, struct RastPort* rp, int l, int t, int w, int h, const mui_aa_check_op_t* ops, int n);

@@ -301,8 +301,10 @@ typedef struct UP_MenuItem {
 #define UPA_TextArea_SuggestCmd UP_TAG(UP_CLS_TEXTAREA, 0x06) /* ISG STRPTR: SuggestWord runs "<cmd> <word>" into T:; each press replaces the word with the next output line. Copied */
 #define UPM_TextArea_Redraw UP_TAG(UP_CLS_TEXTAREA, 0x10)      /* method: the window's active object changed, repaint. Internal */
 /* TextEditor.mcc ids (TextEditor_mcc.h of github.com/amiga-mui/texteditor, verbatim): UP-TextArea answers every attribute and method
- * below (te_core.c holds the text maths). Shortcuts: ExportHook / ImportHook take the built-in values only (a struct Hook * acts as
- * Plain), pasted text is plain FTXT (PasteStyles / PasteColors are stored), there is no horizontal scroll (HorizontalSlider stored). */
+ * below (te_core.c holds the text maths). ImportHook / ExportHook take a built-in or a struct Hook * (line-node messages, te_core.h).
+ * shortcut: Copy writes plain FTXT and Paste reads styles only from escape codes in the CHRS text (no STYL/COLS chunks), upgrade
+ * when text is pasted from TextEditor.mcc itself. shortcut: NoWrap scrolls sideways by the caret and the wheel, there is no slider
+ * gadget (HorizontalSlider stored), upgrade when a caller asks for the slider. */
 #ifndef MUIA_TextEditor_Contents
 #define TextEditor_Dummy   (0xad000000UL)
 

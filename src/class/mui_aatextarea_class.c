@@ -37,12 +37,11 @@ extern struct Library* MUIMasterBase;
 #define TA_WHEEL_UP 0x7A /* as aalist */
 #define TA_WHEEL_DOWN 0x7B
 #define TA_WHEEL_STEP 3
-#define TA_LINE_BUF 256 /* shortcut: a wrapped line over 255 bytes is measured and drawn cut, upgrade when a font that small is used */
-#define TA_CLIP_MAX 65536 /* shortcut: a paste takes at most 64 KB of the clip, upgrade when aaedit_clip_get reports the clip size */
-#define TA_NOWRAP_W 0x7FFF
+#define TA_WHEEL_LEFT 0x7C /* NM_WHEEL_LEFT / RIGHT: scroll a NoWrap text sideways */
+#define TA_WHEEL_RIGHT 0x7D
 #define TA_SHIFT (IEQUALIFIER_LSHIFT | IEQUALIFIER_RSHIFT)
 #define TA_CMD (IEQUALIFIER_LCOMMAND | IEQUALIFIER_RCOMMAND)
-#define TA_HOOK(v) ((v) < 16 ? (int)(v) : 0) /* shortcut: a struct Hook pointer acts as the Plain hook, upgrade when a caller needs its own */
+#define TA_IS_HOOK(v) ((v) >= 16) /* below 16 a MUIV_TextEditor_ImportHook / ExportHook builtin, else a struct Hook pointer */
 
 /* the values the class announces with notifications, in ta_values order; OM_GET reads the same table */
 static const ULONG ta_note_tags[] = {MUIA_TextEditor_CursorX, MUIA_TextEditor_CursorY, MUIA_TextEditor_CursorIndex, MUIA_TextEditor_UndoAvailable,
@@ -61,6 +60,9 @@ typedef struct ta_data {
     int sbw; /* width of the UP-Scroller bar the class draws on its right (aa_bar); 0 with an external MUIA_TextEditor_Slider */
     MtlLine* lines;
     int nlines, line_cap, wrap_w;
+    int left;   /* NoWrap: pixels the text is scrolled to the left */
+    char* sbuf; /* NUL-terminated copy of a text range for aa_text, grown to the longest one (ta_cstr) */
+    int scap;
     int dirty;  /* text changed: wrap again */
     int reveal; /* caret moved: the next draw scrolls it into view (the wheel does not set it) */
     const char* placeholder;
@@ -73,7 +75,8 @@ typedef struct ta_data {
     int error;    /* UPA_TextArea_Error: ERROR outline until the next edit */
     int own_font; /* MUIA_Font or FixedFont given at OM_NEW: the text draws in that bitmap font (the PLAIN backend), not the TTF */
     int readonly, changed, quiet, quiet_draw, notifying;
-    int wrapmode, wrapborder, wrapwords, importhook, importwrap, exporthook, exportwrap, globalflow;
+    int wrapmode, wrapborder, wrapwords, importwrap, exportwrap, globalflow;
+    ULONG importhook, exporthook; /* a builtin (TE_IMPORT_* / TE_EXPORT_*) or a struct Hook pointer */
     int numlock, typespell, autoclip, pastestyles, pastecolors, multiquote, rgbmode, activeonclick, invgroup, freehoriz, freevert;
     int rows, cols, contents_changed, meta_changed, hslider;
     const te_key* keys;  /* MUIA_TextEditor_KeyBindings: replaces the default table */
@@ -104,16 +107,35 @@ typedef struct ta_fit {
 
 static struct MUI_CustomClass* g_textarea_class;
 
-/* MtlMeasure / mui_aa_width_fn: ink width of the first len bytes in the gadget's font. */
+/* s..s+len NUL-terminated in d->sbuf, which grows to fit; the next call reuses it. Out of memory the copy is cut to the old size. */
+static const char* ta_cstr(ta_data* d, const char* s, int len) {
+    if (len + 1 > d->scap) {
+        char* nb = (char*)AllocVec((ULONG)len + 65, MEMF_ANY);
+        if (nb != NULL) {
+            FreeVec(d->sbuf);
+            d->sbuf = nb;
+            d->scap = len + 65;
+        } else if (d->sbuf == NULL) {
+            return "";
+        } else {
+            len = d->scap - 1;
+        }
+    }
+    memcpy(d->sbuf, s, (size_t)len);
+    d->sbuf[len] = '\0';
+    return d->sbuf;
+}
+
+/* MtlMeasure / mui_aa_width_fn: ink width of the first len bytes in the gadget's font. Bytes of the text that are bold add one
+ * pixel each: bold is the glyph smeared one pixel right, as graphics.library FSF_BOLD widens a bitmap font. */
 static int ta_width(void* ctx, const char* s, int len) {
     ta_fit* f = (ta_fit*)ctx;
-    char b[TA_LINE_BUF];
-    if (len >= TA_LINE_BUF) {
-        len = TA_LINE_BUF - 1;
+    ta_data* d = f->d;
+    int w = aa_text_width(&d->aa, f->obj, ta_cstr(d, s, len));
+    if (s >= d->doc.text && s < d->doc.text + d->doc.len) {
+        w += te_count_attr(&d->doc, (int)(s - d->doc.text), len, TE_BOLD);
     }
-    memcpy(b, s, (size_t)len);
-    b[len] = '\0';
-    return aa_text_width(&f->d->aa, f->obj, b);
+    return w;
 }
 
 static int ta_focus(Object* obj) {
@@ -157,21 +179,21 @@ static void ta_layout(Object* obj, ta_data* d, const ta_geom* g) {
     f.d = d;
     f.obj = obj;
     if (d->wrapmode == MUIV_TextEditor_WrapMode_NoWrap) {
-        w = TA_NOWRAP_W; /* shortcut: no horizontal scroll, long lines are cut at the right edge; upgrade with HorizontalSlider */
+        w = 0; /* one row per line; the view scrolls sideways (d->left) */
     } else if (d->wrapborder > 0 && d->wrapborder * ta_width(&f, "n", 1) < w) {
         w = d->wrapborder * ta_width(&f, "n", 1);
     }
     if (!d->dirty && d->wrap_w == w) {
         return;
     }
-    n = mtl_wrap(d->doc.text, d->doc.len, w, ta_width, &f, d->lines, d->line_cap);
+    n = mtl_wrap_ex(d->doc.text, d->doc.len, w, d->wrapwords, ta_width, &f, d->lines, d->line_cap);
     if (n > d->line_cap) {
         MtlLine* nl = (MtlLine*)AllocVec((ULONG)(n + 16) * sizeof(MtlLine), MEMF_ANY);
         if (nl != NULL) {
             FreeVec(d->lines);
             d->lines = nl;
             d->line_cap = n + 16;
-            mtl_wrap(d->doc.text, d->doc.len, w, ta_width, &f, d->lines, d->line_cap);
+            mtl_wrap_ex(d->doc.text, d->doc.len, w, d->wrapwords, ta_width, &f, d->lines, d->line_cap);
         } else {
             n = d->line_cap;
         }
@@ -181,11 +203,27 @@ static void ta_layout(Object* obj, ta_data* d, const ta_geom* g) {
     d->dirty = 0;
 }
 
-/* Geometry, wrap, and the scroll position: the caret scrolled into view after a move, top clamped. */
+static int ta_x(ta_data* d, ta_fit* f, const ta_geom* g, int i, int col);
+
+/* Geometry, wrap, and the scroll position: the caret scrolled into view after a move (in NoWrap sideways too), top clamped. */
 static void ta_ensure(Object* obj, ta_data* d, ta_geom* g) {
     int maxtop;
     ta_geom_of(obj, d, g);
     ta_layout(obj, d, g);
+    if (d->wrapmode != MUIV_TextEditor_WrapMode_NoWrap) {
+        d->left = 0;
+    } else if (d->reveal) {
+        ta_fit f;
+        int line = mtl_line_of(d->lines, d->nlines, d->doc.caret), cx;
+        f.d = d;
+        f.obj = obj;
+        cx = ta_x(d, &f, g, line, mtl_column_of(d->lines, d->nlines, d->doc.caret));
+        if (cx < d->left) {
+            d->left = cx;
+        } else if (cx > d->left + g->w - 2) {
+            d->left = cx - g->w + 2;
+        }
+    }
     if (d->reveal) {
         d->top = mtl_scroll_top(mtl_line_of(d->lines, d->nlines, d->doc.caret), g->vis, d->top, d->nlines);
         d->reveal = 0;
@@ -325,6 +363,31 @@ static void ta_error(Object* obj, ULONG code) {
     DoMethod(obj, MUIM_TextEditor_HandleError, code);
 }
 
+/* A caller's ImportHook / ExportHook for te_import_hook / te_export_hook; the import pool lives for one import. */
+typedef struct ta_hookcall {
+    struct Hook* hook;
+    APTR pool;
+} ta_hookcall;
+
+static void* ta_hook_fn(void* ctx, void* msg) {
+    ta_hookcall* hc = (ta_hookcall*)ctx;
+    if (hc->pool != NULL) {
+        ((te_import_msg*)msg)->PoolHandle = hc->pool;
+    }
+    return (void*)CallHookPkt(hc->hook, NULL, msg);
+}
+
+/* Export lo..hi through the builtin or the caller's ExportHook: the hook's last result (the caller owns it) or an AllocVec'd text. */
+static ULONG ta_export(ta_data* d, int lo, int hi) {
+    if (TA_IS_HOOK(d->exporthook)) {
+        ta_hookcall hc;
+        hc.hook = (struct Hook*)d->exporthook;
+        hc.pool = NULL;
+        return (ULONG)(uintptr_t)te_export_hook(&d->doc, lo, hi, ta_hook_fn, &hc, d->exportwrap);
+    }
+    return (ULONG)(uintptr_t)te_export(&d->doc, lo, hi, (int)d->exporthook, d->exportwrap);
+}
+
 /* Replace all text from a caller string through the import hook. Returns 1 when it changed. */
 static int ta_import(ta_data* d, const char* s, int at_end) {
     char* text = NULL;
@@ -333,7 +396,17 @@ static int ta_import(ta_data* d, const char* s, int at_end) {
     if (s == d->doc.text) {
         return 0;
     }
-    n = s == NULL ? 0 : te_import(s, (int)strlen(s), d->importhook, d->importwrap, d->doc.tabsize, d->doc.convert_tabs, &d->doc, &text, &attr);
+    if (s != NULL && TA_IS_HOOK(d->importhook)) { /* the caller's hook fills line nodes from a pool the class owns for the call */
+        ta_hookcall hc;
+        hc.hook = (struct Hook*)d->importhook;
+        hc.pool = CreatePool(MEMF_ANY, 4096, 4096);
+        n = hc.pool == NULL ? 0 : te_import_hook(s, ta_hook_fn, &hc, d->importwrap, d->doc.tabsize, d->doc.convert_tabs, &text, &attr);
+        if (hc.pool != NULL) {
+            DeletePool(hc.pool);
+        }
+    } else {
+        n = s == NULL ? 0 : te_import(s, (int)strlen(s), (int)d->importhook, d->importwrap, d->doc.tabsize, d->doc.convert_tabs, &d->doc, &text, &attr);
+    }
     te_set_text(&d->doc, text != NULL ? text : "", n, attr);
     te_mem_free(text);
     te_mem_free(attr);
@@ -483,19 +556,19 @@ static void ta_delete(Object* obj, ta_data* d, int lo, int hi) {
 }
 
 static void ta_paste(Object* obj, ta_data* d) {
-    char* t = d->readonly ? NULL : (char*)AllocVec(TA_CLIP_MAX, MEMF_ANY);
+    char* t;
     int n;
-    if (t == NULL) {
+    if (d->readonly) {
         return;
     }
-    n = aaedit_clip_get(t, TA_CLIP_MAX);
-    if (n > 0) {
-        te_type(&d->doc, t, n); /* shortcut: plain FTXT, the styles and colours of a TextEditor clip are dropped (PasteStyles/Colors stored) */
+    t = aaedit_clip_get_all(&n);
+    if (t != NULL) {
+        te_paste(&d->doc, t, n, d->pastestyles, d->pastecolors); /* escape codes in the clip text carry its styles and colours */
         ta_edited(obj, d);
+        FreeVec(t);
     } else {
         ta_error(obj, Error_ClipboardIsEmpty);
     }
-    FreeVec(t);
 }
 
 /* One TextEditor key action (MUIV_TextEditor_KeyAction_*); extend: Shift held, moves extend the selection. Returns 1 when done. */
@@ -755,11 +828,70 @@ static uint32_t ta_pen_rgb(Object* obj, ta_data* d, te_attr a, uint32_t normal) 
     return ((c[0] >> 8) & 0xFF0000) | ((c[1] >> 16) & 0xFF00) | (c[2] >> 24);
 }
 
-/* One wrapped line: runs of one style (split at spaces when justified), separators, highlight. */
+/* bytes k..e of line i (one style) at x: bold glyph by glyph at the measured x, each drawn twice one pixel apart (the smear
+ * ta_width counts), else the run as one string. */
+static void ta_draw_run(Object* obj, ta_data* d, ta_fit* f, int i, int k, int e, int x, int ly, te_attr a, uint32_t fg, uint32_t bg) {
+    const char* s = d->doc.text + d->lines[i].start;
+    int j;
+    if (!(a & TE_BOLD)) {
+        aa_text(&d->aa, obj, _rp(obj), x, ly, ta_cstr(d, s + k, e - k), fg, bg);
+        return;
+    }
+    for (j = k; j < e; j++) {
+        char c[2];
+        int xj = x + ta_width(f, s + k, j - k);
+        c[0] = s[j];
+        c[1] = '\0';
+        aa_text(&d->aa, obj, _rp(obj), xj, ly, c, fg, bg);
+        aa_text(&d->aa, obj, _rp(obj), xj + 1, ly, c, fg, bg);
+    }
+}
+
+/* Bytes k0..k1 of wrapped line i at row ly, in runs of one style (split at spaces when justified). fg0 0: each run in its pen,
+ * else all in fg0 (the selection). Italic is the run sheared: drawn in two-row bands, each clipped and shifted right by a quarter
+ * of its height over the bottom row. The caller clips to the text area, so NoWrap lines run past the edge without a cut glyph. */
+static void ta_draw_text(Object* obj, ta_data* d, ta_fit* f, const ta_geom* g, int i, int k0, int k1, int ly, uint32_t fg0, uint32_t normal, uint32_t bg) {
+    const char* s = d->doc.text + d->lines[i].start;
+    int k = k0, right = g->x + g->w;
+    while (k < k1) {
+        te_attr a = d->doc.attr[d->lines[i].start + k] & TE_STYLE_MASK;
+        int e = k + 1, x, xe;
+        uint32_t fg;
+        while (e < k1 && (d->doc.attr[d->lines[i].start + e] & TE_STYLE_MASK) == a && !(s[e - 1] == ' ' && ta_flow(d, i) == TE_FLOW_JUSTIFIED)) {
+            e++;
+        }
+        x = g->x + ta_x(d, f, g, i, k) - d->left;
+        if (x >= right) {
+            break;
+        }
+        xe = g->x + ta_x(d, f, g, i, e) - d->left;
+        if (xe + g->lh / 4 < g->x) { /* scrolled off to the left */
+            k = e;
+            continue;
+        }
+        fg = fg0 ? fg0 : ta_pen_rgb(obj, d, a, normal);
+        if (a & TE_ITALIC) {
+            int row;
+            for (row = 0; row < g->lh; row += 2) {
+                int sh = (g->lh - 1 - row) / 4;
+                APTR clip = MUI_AddClipping(muiRenderInfo(obj), (WORD)x, (WORD)(ly + row), (WORD)(xe - x + sh + 1), (WORD)2);
+                ta_draw_run(obj, d, f, i, k, e, x + sh, ly, a, fg, bg);
+                MUI_RemoveClipping(muiRenderInfo(obj), clip);
+            }
+        } else {
+            ta_draw_run(obj, d, f, i, k, e, x, ly, a, fg, bg);
+        }
+        if (a & TE_UNDERLINE) {
+            aa_rect(&d->aa, _rp(obj), x, ly + g->lh - 2, xe - 1, ly + g->lh - 2, fg);
+        }
+        k = e;
+    }
+}
+
+/* One wrapped line: highlight, separators, then the text. */
 static void ta_draw_line(Object* obj, ta_data* d, ta_fit* f, const ta_geom* g, int i, int ly) {
     struct RastPort* rp = _rp(obj);
-    const char* s = d->doc.text + d->lines[i].start;
-    int n = d->lines[i].len < TA_LINE_BUF - 1 ? d->lines[i].len : TA_LINE_BUF - 1, k = 0, right = g->x + g->w;
+    int n = d->lines[i].len, right = g->x + g->w;
     te_attr la = te_line_attr(&d->doc, d->lines[i].start), sep = (la & TE_SEP_MASK) >> TE_SEP_SHIFT;
     uint32_t face = d->aa.tok[MUI_AA_FIELD_FACE], bg = face, normal = d->aa.tok[SEL_GUI_TOKEN_TEXT];
     if (la & TE_HIGHLIGHT) {
@@ -780,39 +912,7 @@ static void ta_draw_line(Object* obj, ta_data* d, ta_fit* f, const ta_geom* g, i
             return;
         }
     }
-    while (k < n) {
-        te_attr a = d->doc.attr[d->lines[i].start + k] & TE_STYLE_MASK;
-        int e = k + 1, x, w;
-        char seg[TA_LINE_BUF];
-        uint32_t fg;
-        while (e < n && (d->doc.attr[d->lines[i].start + e] & TE_STYLE_MASK) == a && !(s[e - 1] == ' ' && ta_flow(d, i) == TE_FLOW_JUSTIFIED)) {
-            e++;
-        }
-        x = g->x + ta_x(d, f, g, i, k);
-        memcpy(seg, s + k, (size_t)(e - k));
-        seg[e - k] = '\0';
-        while (e > k && x + (w = ta_width(f, seg, e - k)) > right) { /* NoWrap: cut at the right edge */
-            seg[--e - k] = '\0';
-        }
-        if (e <= k || x >= right) {
-            break;
-        }
-        fg = ta_pen_rgb(obj, d, a, normal);
-        aa_text(&d->aa, obj, rp, x, ly, seg, fg, bg);
-        if (a & TE_BOLD) {
-            aa_text(&d->aa, obj, rp, x + 1, ly, seg, fg, bg); /* shortcut: bold is the run drawn twice, 1 px apart; upgrade when aa_text takes a weight */
-        }
-        if (a & TE_ITALIC) { /* shortcut: aa has no slant; italic shows as a dotted underline, upgrade when aa_text takes a style */
-            int u;
-            for (u = x; u < x + w; u += 2) {
-                aa_rect(&d->aa, rp, u, ly + g->lh - 1, u, ly + g->lh - 1, fg);
-            }
-        }
-        if (a & TE_UNDERLINE) {
-            aa_rect(&d->aa, rp, x, ly + g->lh - 2, x + w - 1, ly + g->lh - 2, fg);
-        }
-        k = e;
-    }
+    ta_draw_text(obj, d, f, g, i, 0, n, ly, 0, normal, bg);
 }
 
 static ULONG ta_draw(struct IClass* cl, Object* obj, struct MUIP_Draw* msg) {
@@ -823,6 +923,7 @@ static ULONG ta_draw(struct IClass* cl, Object* obj, struct MUIP_Draw* msg) {
     ta_fit f;
     int focus, n, i;
     int l, t, w, h, has_sel, sel_lo, sel_hi;
+    APTR clip;
     DoSuperMethodA(cl, obj, (Msg)msg);
     if (!(msg->flags & (MADF_DRAWOBJECT | MADF_DRAWUPDATE))) {
         return 0;
@@ -862,8 +963,9 @@ static ULONG ta_draw(struct IClass* cl, Object* obj, struct MUIP_Draw* msg) {
         }
     }
     has_sel = te_selection(&d->doc, &sel_lo, &sel_hi);
+    clip = MUI_AddClipping(muiRenderInfo(obj), (WORD)g.x, (WORD)g.y, (WORD)g.w, (WORD)(g.vis * g.lh));
     for (i = d->top; i < d->nlines && i < d->top + g.vis; i++) {
-        int len = d->lines[i].len < TA_LINE_BUF - 1 ? d->lines[i].len : TA_LINE_BUF - 1;
+        int len = d->lines[i].len;
         int ly = g.y + (i - d->top) * g.lh;
         ta_draw_line(obj, d, &f, &g, i, ly);
         if (has_sel) {
@@ -871,8 +973,8 @@ static ULONG ta_draw(struct IClass* cl, Object* obj, struct MUIP_Draw* msg) {
             int ls = d->lines[i].start, a = sel_lo > ls ? sel_lo - ls : 0, b = sel_hi < ls + len ? sel_hi - ls : len;
             int past = i + 1 < d->nlines && d->lines[i + 1].start > ls + d->lines[i].len && sel_lo <= ls + d->lines[i].len && sel_hi > ls + d->lines[i].len;
             if (b > a || past) {
-                int x0 = g.x + ta_x(d, &f, &g, i, a);
-                int x1 = g.x + ta_x(d, &f, &g, i, b);
+                int x0 = g.x + ta_x(d, &f, &g, i, a) - d->left;
+                int x1 = g.x + ta_x(d, &f, &g, i, b) - d->left;
                 if (past) {
                     x1 += d->aa.font_px / 2 > 2 ? d->aa.font_px / 2 : 2;
                 }
@@ -882,10 +984,7 @@ static ULONG ta_draw(struct IClass* cl, Object* obj, struct MUIP_Draw* msg) {
                 if (x1 > x0) {
                     aa_rect(&d->aa, rp, x0, ly, x1 - 1, ly + g.lh - 1, d->aa.tok[SEL_GUI_TOKEN_ACCENT]);
                     if (b > a) {
-                        char seg[TA_LINE_BUF];
-                        memcpy(seg, d->doc.text + ls + a, (size_t)(b - a));
-                        seg[b - a] = '\0';
-                        aa_text(&d->aa, obj, rp, x0, ly, seg, d->aa.tok[SEL_GUI_TOKEN_ACCENT_TEXT], d->aa.tok[SEL_GUI_TOKEN_ACCENT]);
+                        ta_draw_text(obj, d, &f, &g, i, a, b, ly, d->aa.tok[SEL_GUI_TOKEN_ACCENT_TEXT], 0, d->aa.tok[SEL_GUI_TOKEN_ACCENT]);
                     }
                 }
             }
@@ -894,7 +993,7 @@ static ULONG ta_draw(struct IClass* cl, Object* obj, struct MUIP_Draw* msg) {
     if (focus) {
         int line = mtl_line_of(d->lines, d->nlines, d->doc.caret);
         int cw = d->aa.font_px >= 16 ? 2 : 1;
-        int cx = g.x + ta_x(d, &f, &g, line, mtl_column_of(d->lines, d->nlines, d->doc.caret));
+        int cx = g.x + ta_x(d, &f, &g, line, mtl_column_of(d->lines, d->nlines, d->doc.caret)) - d->left;
         int cy = g.y + (line - d->top) * g.lh;
         if (d->doc.overwrite && d->doc.caret < d->doc.len && d->doc.text[d->doc.caret] != '\n') {
             cw = ta_width(&f, d->doc.text + d->doc.caret, 1); /* overwrite mode: a block over the character */
@@ -910,18 +1009,34 @@ static ULONG ta_draw(struct IClass* cl, Object* obj, struct MUIP_Draw* msg) {
             aa_rect(&d->aa, rp, cx, cy, cx + cw - 1, cy + g.lh - 1, d->aa.tok[SEL_GUI_TOKEN_TEXT]);
         }
     }
+    MUI_RemoveClipping(muiRenderInfo(obj), clip);
     return 0;
 }
 
+typedef struct ta_hit {
+    ta_fit f; /* first: ta_width reads it */
+    const ta_geom* g;
+    int line;
+} ta_hit;
+
+/* MtlMeasure for the hit test: the drawn x of column len of the line, with its flow shift and justified spaces */
+static int ta_hit_x(void* ctx, const char* s, int len) {
+    ta_hit* h = (ta_hit*)ctx;
+    (void)s;
+    return ta_x(h->f.d, &h->f, h->g, h->line, len);
+}
+
 /* The text offset under a point. Above the view a drag gives one line up per move (the draw scrolls it into view), a press the top
- * line. The line's flow shift is taken off; shortcut: on a justified line the hit ignores the widened spaces. */
+ * line. Columns are matched at the x they are drawn at, so flow, justified spaces and the NoWrap side scroll all count. */
 static int __attribute__((noinline)) ta_offset_at(Object* obj, ta_data* d, const ta_geom* g, int mx, int my, int drag) {
-    ta_fit f;
+    ta_hit h;
     int line = my < g->y ? d->top - drag : d->top + (my - g->y) / g->lh;
-    f.d = d;
-    f.obj = obj;
+    h.f.d = d;
+    h.f.obj = obj;
+    h.g = g;
     line = line < 0 ? 0 : line >= d->nlines ? d->nlines - 1 : line;
-    return mtl_offset_at(d->doc.text, d->doc.len, d->lines, d->nlines, line, mx - g->x - ta_x(d, &f, g, line, 0), ta_width, &f);
+    h.line = line;
+    return mtl_offset_at(d->doc.text, d->doc.len, d->lines, d->nlines, line, mx - g->x + d->left, ta_hit_x, &h);
 }
 
 /* the action a key maps to: the te_core table, then Shift taken off for moves (extend), the numeric pad without NumLock, Ctrl as Amiga
@@ -1048,11 +1163,26 @@ static ULONG ta_handle(struct IClass* cl, Object* obj, struct MUIP_HandleEvent* 
         if (code & IECODE_UP_PREFIX) {
             return 0;
         }
-        if (code == TA_WHEEL_UP || code == TA_WHEEL_DOWN) {
+        if (code == TA_WHEEL_UP || code == TA_WHEEL_DOWN || code == TA_WHEEL_LEFT || code == TA_WHEEL_RIGHT) {
             if (!in) {
                 return 0;
             }
-            d->top += code == TA_WHEEL_UP ? -TA_WHEEL_STEP : TA_WHEEL_STEP; /* ta_ensure clamps it */
+            if (d->wrapmode == MUIV_TextEditor_WrapMode_NoWrap && (code == TA_WHEEL_LEFT || code == TA_WHEEL_RIGHT || (im->Qualifier & TA_SHIFT))) {
+                ta_fit f;
+                int k, wide = 0;
+                f.d = d;
+                f.obj = obj;
+                ta_ensure(obj, d, &g);
+                for (k = d->top; k < d->nlines && k < d->top + g.vis; k++) { /* no further than the widest line in view */
+                    int lw = ta_width(&f, d->doc.text + d->lines[k].start, d->lines[k].len);
+                    wide = lw > wide ? lw : wide;
+                }
+                d->left += (code == TA_WHEEL_LEFT || code == TA_WHEEL_UP ? -TA_WHEEL_STEP : TA_WHEEL_STEP) * ta_width(&f, "n", 1);
+                d->left = d->left > wide - g.w + 2 ? wide - g.w + 2 : d->left;
+                d->left = d->left < 0 ? 0 : d->left;
+            } else if (code == TA_WHEEL_UP || code == TA_WHEEL_DOWN) {
+                d->top += code == TA_WHEEL_UP ? -TA_WHEEL_STEP : TA_WHEEL_STEP; /* ta_ensure clamps it */
+            }
             ta_redraw(obj);
             ta_notify(obj, d);
             return MUI_EventHandlerRC_Eat;
@@ -1265,16 +1395,17 @@ static int ta_apply(Object* obj, ta_data* d, struct TagItem* list, int init) {
             d->dirty = redraw = 1;
             break;
         case MUIA_TextEditor_WrapWords:
-            d->wrapwords = v != 0; /* shortcut: wrapping is always at words (mtl_wrap), upgrade when a caller needs character wrap */
+            d->wrapwords = v != 0; /* FALSE: soft wrap at the byte that overflows */
+            d->dirty = redraw = 1;
             break;
         case MUIA_TextEditor_ImportHook:
-            d->importhook = TA_HOOK(v);
+            d->importhook = v;
             break;
         case MUIA_TextEditor_ImportWrap:
             d->importwrap = (int)v;
             break;
         case MUIA_TextEditor_ExportHook:
-            d->exporthook = TA_HOOK(v);
+            d->exporthook = v;
             break;
         case MUIA_TextEditor_ExportWrap:
             d->exportwrap = (int)v;
@@ -1392,6 +1523,7 @@ static ULONG ta_dispose(struct IClass* cl, Object* obj, Msg msg) {
     }
     te_free(&d->doc);
     FreeVec(d->lines);
+    FreeVec(d->sbuf);
     FreeVec(d->lookup_cmd);
     FreeVec(d->suggest_cmd);
     return DoSuperMethodA(cl, obj, msg);
@@ -1523,7 +1655,7 @@ static int ta_method(Object* obj, ta_data* d, Msg msg, ULONG* ret) {
         ta_edited(obj, d);
         break;
     case MUIM_TextEditor_ExportText: /* a copy the caller frees with FreeVec, as TextEditor's */
-        *ret = (ULONG)(uintptr_t)te_export(t, 0, t->len, d->exporthook, d->exportwrap);
+        *ret = ta_export(d, 0, t->len);
         break;
     case MUIM_TextEditor_ExportBlock: {
         struct MUIP_TextEditor_ExportBlock* m = (struct MUIP_TextEditor_ExportBlock*)msg;
@@ -1541,7 +1673,7 @@ static int ta_method(Object* obj, ta_data* d, Msg msg, ULONG* ret) {
             hi = te_line_end(t, hi);
             hi = hi < t->len ? hi + 1 : hi;
         }
-        *ret = (ULONG)(uintptr_t)te_export(t, lo, hi, d->exporthook, d->exportwrap);
+        *ret = ta_export(d, lo, hi);
         break;
     }
     case MUIM_TextEditor_InsertText: {
