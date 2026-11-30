@@ -352,6 +352,12 @@ int mui_aa_body_unpack(const unsigned char* body, int compression, int w, int h,
                        unsigned char* mask, int mbpr);
 /* UP-Image SourceColors (host test mui-image-body): entry i of an RGB32 table (three left-justified 32-bit components) as 0xRRGGBB. */
 uint32_t mui_aa_rgb32_entry(const unsigned long* colors, int i);
+/* UP-Pixmap / UP-Rawimage (host test mui-image-body). Decode w x h pixels of an OpenMUI pixmap into out as 0xAARRGGBB (CLUT8 and RGB24
+ * opaque). format 0 CLUT8 (clut: 0x00RRGGBB per index), 1 RGB24, 2 ARGB32 (bytes A,R,G,B); compression 0 none, 1 RLE (control byte c:
+ * c & 0x80 repeats the next byte (c & 0x7F) + 2 times, else c + 1 literal bytes follow), size the bytes of data. Returns 0 for another
+ * compression or format, w or h outside 1..32767, a missing CLUT, or data that does not hold exactly w * h pixels. */
+int mui_aa_pixmap_decode(const unsigned char* data, unsigned long size, int compression, int format, int w, int h, const unsigned long* clut,
+                         uint32_t* out);
 
 /* UP-Menu check state (host test mui-menu-check). Mask of checked items after item i (0..31) is picked: no checkit = unchanged; unchecked
  * = checked and the exclude items cleared; checked = unchecked with toggle, else unchanged. */

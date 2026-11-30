@@ -1265,6 +1265,50 @@ uint32_t mui_aa_rgb32_entry(const unsigned long* colors, int i) {
     return (uint32_t)((((c[0] >> 24) & 0xFFu) << 16) | (((c[1] >> 24) & 0xFFu) << 8) | ((c[2] >> 24) & 0xFFu));
 }
 
+int mui_aa_pixmap_decode(const unsigned char* data, unsigned long size, int compression, int format, int w, int h, const unsigned long* clut,
+                         uint32_t* out) {
+    unsigned long bpp = format == 0 ? 1 : format == 1 ? 3 : 4, n, k = 0, p, b;
+    const unsigned char* q;
+    if (data == NULL || out == NULL || w < 1 || h < 1 || w > 32767 || h > 32767 || format < 0 || format > 2 || (format == 0 && clut == NULL)) {
+        return 0;
+    }
+    n = (unsigned long)w * (unsigned long)h * bpp;
+    if (compression == 1) { /* RLE: unpack the bytes into the end of out, then convert in place from the front (out holds 4 bytes a pixel) */
+        unsigned char* u = (unsigned char*)out + ((unsigned long)w * (unsigned long)h * 4 - n);
+        unsigned long i = 0;
+        while (i < size && k < n) {
+            unsigned c = data[i++];
+            unsigned long run = c & 0x80 ? (c & 0x7Fu) + 2 : c + 1;
+            if (run > n - k || (c & 0x80 ? i + 1 > size : i + run > size)) {
+                return 0;
+            }
+            if (c & 0x80) {
+                memset(u + k, data[i++], run);
+            } else {
+                memcpy(u + k, data + i, run), i += run;
+            }
+            k += run;
+        }
+        if (k != n || i != size) {
+            return 0;
+        }
+        q = u;
+    } else if (compression == 0) {
+        if (size < n) {
+            return 0;
+        }
+        q = data;
+    } else {
+        return 0; /* shortcut: no BZip2 / zlib / LZMA decoder; add one when an application ships such a pixmap */
+    }
+    for (p = 0, b = 0; b < n; p++, b += bpp) { /* front to back: pixel p reads bytes b..b+bpp-1 at or after 4p, so in place is safe */
+        out[p] = format == 0 ? 0xFF000000u | (uint32_t)(clut[q[b]] & 0xFFFFFFu)
+                 : format == 1 ? 0xFF000000u | (uint32_t)q[b] << 16 | (uint32_t)q[b + 1] << 8 | q[b + 2]
+                               : (uint32_t)q[b] << 24 | (uint32_t)q[b + 1] << 16 | (uint32_t)q[b + 2] << 8 | q[b + 3];
+    }
+    return 1;
+}
+
 unsigned long mui_aa_menu_pick(unsigned long checked, int i, int checkit, int toggle, unsigned long exclude) {
     unsigned long bit;
     if (!checkit || i < 0 || i > 31) {
