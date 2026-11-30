@@ -699,7 +699,7 @@
 *       UPA_List_DragType -- attribute of UP-List.mcc
 *
 *   FUNCTION
-*       LONG UPV_List_DragType_None/Immediate, as MUIA_Listview_DragType. Accepted and stored only: the list starts no drag and its rows are not drag sources.
+*       LONG UPV_List_DragType_None/Immediate, as MUIA_Listview_DragType. Immediate sets MUIA_Draggable on the list; a press on a row that then travels 3 pixels with the left button held starts MUIM_DoDrag from the list. The pressed row is UPA_List_Active, so a drop target reads it from the source object in MUIM_DragDrop. The list refuses drops on itself (no drag sorting).
 *
 *   INPUTS
 *       UPA_List_DragType - access ISG. Tag value from <mcc/up.h>.

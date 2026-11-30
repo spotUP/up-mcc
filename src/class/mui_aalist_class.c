@@ -26,6 +26,10 @@
 #define AAL_WHEEL_UP 0x7A
 #define AAL_WHEEL_DOWN 0x7B
 #define AAL_WHEEL_STEP 3
+#define AAL_DRAG_DIST 3 /* MUI 3.8's default drag autostart distance, in pixels */
+#ifndef MUIM_DoDrag
+#define MUIM_DoDrag 0x804216bb /* private in MUI 3.8, public from MUI 4 (V20); OpenMUI has it */
+#endif
 
 typedef struct aalist_data {
     long count, active, first, hover, vis, picked;
@@ -47,6 +51,7 @@ typedef struct aalist_data {
     uint32_t* sel; /* multi-select bitset (mui_aalistsel.h), sel_rows rows; NULL when MultiSelect is None or out of memory */
     long sel_rows;
     ULONG dis; /* UPA_List_Disabled: bit i = row i */
+    int drag_armed, drag_x, drag_y; /* DragType Immediate: a row press waiting for AAL_DRAG_DIST of travel */
 } aalist_data;
 
 static int aalist_dis(const aalist_data* d, long row) {
@@ -319,7 +324,17 @@ static ULONG aalist_handle(struct IClass* cl, Object* obj, struct MUIP_HandleEve
     in = aa_inside(d->shown, obj, im);
     vis = aalist_visible(obj, d);
     if (im->Class == IDCMP_MOUSEMOVE) {
-        long hv = in && !d->no_select ? mui_aa_list_row_at(&d->m, im->MouseY - _mtop(obj) - aalist_title_h(d), d->first, d->count) : -1;
+        long hv;
+        if (d->drag_armed && !(im->Qualifier & IEQUALIFIER_LEFTBUTTON)) {
+            d->drag_armed = 0;
+        }
+        if (d->drag_armed && (im->MouseX - d->drag_x >= AAL_DRAG_DIST || d->drag_x - im->MouseX >= AAL_DRAG_DIST ||
+                              im->MouseY - d->drag_y >= AAL_DRAG_DIST || d->drag_y - im->MouseY >= AAL_DRAG_DIST)) {
+            d->drag_armed = 0; /* as MUI's List: the pressed row is UPA_List_Active, the drop target reads it from the source */
+            DoMethod(obj, MUIM_DoDrag, (ULONG)(d->drag_x - _left(obj)), (ULONG)(d->drag_y - _top(obj)), 0);
+            return MUI_EventHandlerRC_Eat;
+        }
+        hv = in && !d->no_select ? mui_aa_list_row_at(&d->m, im->MouseY - _mtop(obj) - aalist_title_h(d), d->first, d->count) : -1;
         hv = aalist_dis(d, hv) ? -1 : hv;
         if (hv != d->hover) {
             d->dirty[0] = d->hover;
@@ -332,6 +347,9 @@ static ULONG aalist_handle(struct IClass* cl, Object* obj, struct MUIP_HandleEve
     if (im->Class == IDCMP_MOUSEBUTTONS) {
         if (im->Code == MENUDOWN || im->Code == MENUUP) {
             UPMS("list %s win=%lx popup-list=%ld", (ULONG)(im->Code == MENUDOWN ? "MENUDOWN" : "MENUUP"), (ULONG)im->IDCMPWindow, (ULONG)d->keys_unfocused);
+        }
+        if (im->Code == SELECTUP) {
+            d->drag_armed = 0;
         }
         if (im->Code == MENUDOWN && d->keys_unfocused) { /* the right button cancels a popup list like Esc (a menu popup closes its bar) */
             set(obj, UPA_List_Cancelled, (ULONG)TRUE);
@@ -369,6 +387,9 @@ static ULONG aalist_handle(struct IClass* cl, Object* obj, struct MUIP_HandleEve
                 d->last_row = dbl ? -1 : r;
                 d->last_s = im->Seconds;
                 d->last_m = im->Micros;
+                d->drag_armed = d->drag_type != UPV_List_DragType_None;
+                d->drag_x = im->MouseX;
+                d->drag_y = im->MouseY;
                 return MUI_EventHandlerRC_Eat;
             }
         }
@@ -423,6 +444,13 @@ static ULONG aalist_handle(struct IClass* cl, Object* obj, struct MUIP_HandleEve
     return MUI_EventHandlerRC_Eat;
 }
 
+/* MUIA_Listview_DragType sets MUIA_Draggable on the list (Zune list.c) */
+static void aalist_draggable(struct IClass* cl, Object* obj, long drag_type) {
+    struct TagItem t[] = {{MUIA_Draggable, (ULONG)(drag_type != UPV_List_DragType_None)}, {TAG_DONE, 0}};
+    struct opSet m = {OM_SET, t, NULL};
+    DoSuperMethodA(cl, obj, (Msg)&m);
+}
+
 static ULONG aalist_set(struct IClass* cl, Object* obj, struct opSet* msg) {
     aalist_data* d = INST_DATA(cl, obj);
     struct TagItem *tc = FindTagItem(UPA_List_Count, msg->ops_AttrList), *ta = FindTagItem(UPA_List_Active, msg->ops_AttrList),
@@ -431,7 +459,10 @@ static ULONG aalist_set(struct IClass* cl, Object* obj, struct opSet* msg) {
                    *tdis = FindTagItem(UPA_List_Disabled, msg->ops_AttrList);
     int changed = 0;
     d->def_col = (long)GetTagData(UPA_List_DefClickColumn, (ULONG)d->def_col, msg->ops_AttrList);
-    d->drag_type = (long)GetTagData(UPA_List_DragType, (ULONG)d->drag_type, msg->ops_AttrList);
+    if (FindTagItem(UPA_List_DragType, msg->ops_AttrList) != NULL) {
+        d->drag_type = (long)GetTagData(UPA_List_DragType, 0, msg->ops_AttrList);
+        aalist_draggable(cl, obj, d->drag_type);
+    }
     if (tdis != NULL) {
         d->dis = tdis->ti_Data;
         changed = 1;
@@ -607,6 +638,9 @@ static ULONG aalist_new(struct IClass* cl, Object* obj, struct opSet* msg) {
     d->scroller = (Object*)(uintptr_t)GetTagData(UPA_List_Scroller, 0, t);
     d->def_col = (long)GetTagData(UPA_List_DefClickColumn, 0, t);
     d->drag_type = (long)GetTagData(UPA_List_DragType, 0, t);
+    if (d->drag_type != UPV_List_DragType_None) {
+        aalist_draggable(cl, obj, d->drag_type);
+    }
     d->multi = (long)GetTagData(UPA_List_MultiSelect, UPV_List_MultiSelect_None, t);
     aalist_sel_size(d, count);
     return (ULONG)obj;

@@ -317,7 +317,7 @@ typedef struct UP_Scrmode {
 #define UPA_List_DoubleClick UP_TAG(UP_CLS_LIST, 0x12)  /* G BOOL: set TRUE on every double click or Return (MUIA_Listview_DoubleClick; notifies every time) */
 #define UPA_List_ClickColumn UP_TAG(UP_CLS_LIST, 0x13)  /* G LONG: column of the last click; Return gives UPA_List_DefClickColumn */
 #define UPA_List_DefClickColumn UP_TAG(UP_CLS_LIST, 0x14) /* ISG LONG: ClickColumn of a Return pick (default 0) */
-#define UPA_List_DragType UP_TAG(UP_CLS_LIST, 0x15)     /* ISG LONG UPV_List_DragType_*: accepted and stored only, the list starts no drag */
+#define UPA_List_DragType UP_TAG(UP_CLS_LIST, 0x15)     /* ISG LONG UPV_List_DragType_*: Immediate drags the pressed row (MUIM_DoDrag) */
 #define UPA_List_Input UP_TAG(UP_CLS_LIST, 0x16)        /* ISG BOOL: rows can be hovered and selected (default TRUE); FALSE = UPA_List_NoSelect */
 #define UPM_List_Select UP_TAG(UP_CLS_LIST, 0x17)       /* method UP_ListSelect (MUIM_List_Select): pos row or UPV_List_Select_Active/All; seltype Off/On/Toggle/Ask; *state (may be NULL) = the row's state, for All the selected count. Multi-select lists only (else state 0) */
 #define UPM_List_NextSelected UP_TAG(UP_CLS_LIST, 0x18) /* method UP_ListNextSelected (MUIM_List_NextSelected): *pos from UPV_List_NextSelected_Start to the next selected row, -1 at the end; with none selected the active row once */
