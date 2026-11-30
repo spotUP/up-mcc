@@ -53,7 +53,7 @@ static const ULONG ta_note_tags[] = {MUIA_TextEditor_CursorX, MUIA_TextEditor_Cu
 typedef struct ta_data {
     te_doc doc;
     int pref_x, top;
-    int dragging; /* left button held after a click inside: 1 mouse moves extend the selection, 2 they drag the scroll bar thumb */
+    int dragging; /* left button held after a click inside: 1 mouse moves extend the selection, 2 they drag the scroll bar thumb, 3 the HorizontalSlider thumb */
     int sb_grab;  /* thumb drag: pointer offset below the thumb top */
     int clicks, click_off; /* as UP-Field: quick clicks on one spot (1 caret, 2 word, 3 line) and the text offset of the last one */
     ULONG click_s, click_us;
@@ -98,6 +98,7 @@ typedef struct ta_data {
 typedef struct ta_geom {
     int x, y, w, lh, vis; /* text origin, text width, line height, whole lines that fit */
     int bx, bh;           /* scroll bar left edge and height (its top is y) */
+    int hy;               /* NoWrap HorizontalSlider top (x and width those of the text, height sbw); 0 when none */
 } ta_geom;
 
 typedef struct ta_fit {
@@ -161,6 +162,11 @@ static void ta_geom_of(Object* obj, ta_data* d, ta_geom* g) {
     g->bx = g->x + g->w + d->m.pad_x / 2;
     g->lh = aa_text_height(&d->aa, obj);
     inner = _mheight(obj) - 2 * (d->m.pad_y + d->m.outline);
+    g->hy = 0;
+    if (d->hslider && d->sbw > 0 && d->wrapmode == MUIV_TextEditor_WrapMode_NoWrap) {
+        inner -= d->sbw;
+        g->hy = g->y + inner;
+    }
     g->bh = inner;
     if (g->w < 1) {
         g->w = 1;
@@ -230,6 +236,19 @@ static void ta_ensure(Object* obj, ta_data* d, ta_geom* g) {
     }
     maxtop = d->nlines > g->vis ? d->nlines - g->vis : 0;
     d->top = d->top < 0 ? 0 : d->top > maxtop ? maxtop : d->top;
+}
+
+/* NoWrap: pixel width of the widest line in view, the sideways scroll range of the wheel and the HorizontalSlider */
+static int ta_wide(Object* obj, ta_data* d, const ta_geom* g) {
+    ta_fit f;
+    int k, wide = 0;
+    f.d = d;
+    f.obj = obj;
+    for (k = d->top; k < d->nlines && k < d->top + g->vis; k++) {
+        int lw = ta_width(&f, d->doc.text + d->lines[k].start, d->lines[k].len);
+        wide = lw > wide ? lw : wide;
+    }
+    return wide;
 }
 
 static int ta_flow(const ta_data* d, int i) {
@@ -400,7 +419,8 @@ static int ta_import(ta_data* d, const char* s, int at_end) {
         ta_hookcall hc;
         hc.hook = (struct Hook*)d->importhook;
         hc.pool = CreatePool(MEMF_ANY, 4096, 4096);
-        n = hc.pool == NULL ? 0 : te_import_hook(s, ta_hook_fn, &hc, d->importwrap, d->doc.tabsize, d->doc.convert_tabs, &text, &attr);
+        n = hc.pool == NULL ? 0 : te_import_hook(s, ta_hook_fn, &hc, d->importwrap, d->doc.tabsize, d->doc.convert_tabs, &d->doc, &text,
+                                                      &attr);
         if (hc.pool != NULL) {
             DeletePool(hc.pool);
         }
@@ -555,20 +575,41 @@ static void ta_delete(Object* obj, ta_data* d, int lo, int hi) {
     }
 }
 
+/* Copy lo..hi as TextEditor.mcc does: FTXT with the STYL / COLS chunks of its styles and colours. */
+static void ta_clip_put(ta_data* d, int lo, int hi) {
+    int n = te_clip_encode(&d->doc, lo, hi, NULL);
+    unsigned char* b = (unsigned char*)AllocVec((ULONG)n, MEMF_ANY);
+    if (b != NULL && lo != hi) {
+        te_clip_encode(&d->doc, lo, hi, b);
+        aaedit_clip_write(b, n);
+    }
+    FreeVec(b);
+}
+
 static void ta_paste(Object* obj, ta_data* d) {
-    char* t;
-    int n;
+    char* t = NULL;
+    te_attr* a;
+    int n, m;
+    unsigned char* b;
     if (d->readonly) {
         return;
     }
-    t = aaedit_clip_get_all(&n);
-    if (t != NULL) {
-        te_paste(&d->doc, t, n, d->pastestyles, d->pastecolors); /* escape codes in the clip text carry its styles and colours */
+    b = aaedit_clip_read(&n);
+    m = b == NULL ? -1 : te_clip_decode(b, n, d->pastecolors ? &d->doc : NULL, &t, &a); /* STYL / COLS chunks carry the styles */
+    if (m > 0 && t != NULL) {
+        te_paste_attr(&d->doc, t, a, m, d->pastestyles, d->pastecolors);
+        ta_edited(obj, d);
+    } else if (m >= 0) {
+        te_mem_free(t);
+        te_mem_free(a);
+    } else if ((t = aaedit_clip_text(b, n, &m)) != NULL) {
+        te_paste(&d->doc, t, m, d->pastestyles, d->pastecolors); /* escape codes in plain clip text carry its styles and colours */
         ta_edited(obj, d);
         FreeVec(t);
     } else {
         ta_error(obj, Error_ClipboardIsEmpty);
     }
+    FreeVec(b);
 }
 
 /* One TextEditor key action (MUIV_TextEditor_KeyAction_*); extend: Shift held, moves extend the selection. Returns 1 when done. */
@@ -676,7 +717,7 @@ static int ta_action(Object* obj, ta_data* d, int act, int extend) {
         if (!sel) {
             ta_error(obj, Error_NoAreaMarked);
         } else {
-            aaedit_clip_put(t->text + lo, hi - lo);
+            ta_clip_put(d, lo, hi);
             if (act == TE_KA_CUT) {
                 ta_delete(obj, d, lo, hi);
             }
@@ -741,7 +782,7 @@ static int ta_action(Object* obj, ta_data* d, int act, int extend) {
         t->anchor = 0;
         ta_moved(obj, d, t->len, 0, 1);
         if (d->autoclip && t->len > 0) {
-            aaedit_clip_put(t->text, t->len);
+            ta_clip_put(d, 0, t->len);
         }
         return 1;
     case TE_KA_SELECTNONE:
@@ -805,6 +846,7 @@ static ULONG ta_askminmax(struct IClass* cl, Object* obj, struct MUIP_AskMinMax*
     ta_data* d = INST_DATA(cl, obj);
     int lh = aa_text_height(&d->aa, obj), px = d->aa.font_px;
     int ph = 2 * (d->m.pad_y + d->m.outline), pw = 2 * d->m.pad_x + d->sbw;
+    ph += d->hslider && d->wrapmode == MUIV_TextEditor_WrapMode_NoWrap ? d->sbw : 0; /* the HorizontalSlider strip */
     DoSuperMethodA(cl, obj, (Msg)msg);
     msg->MinMaxInfo->MinWidth += pw + 8 * px;
     msg->MinMaxInfo->DefWidth += pw + (d->cols > 0 ? d->cols * px * 2 / 3 : 24 * px);
@@ -946,6 +988,10 @@ static ULONG ta_draw(struct IClass* cl, Object* obj, struct MUIP_Draw* msg) {
     f.obj = obj;
     if (d->slider == NULL) {
         struct up_bar b = {UP_BAR_PAINT, d->dragging == 2 ? MUI_AA_PRESSED : MUI_AA_NORMAL, g.bx, g.y, d->sbw, g.bh, 0, 0, d->top, g.vis, d->nlines};
+        aa_bar(&d->aa, rp, &b);
+    }
+    if (g.hy) { /* a box wider than tall: aa_bar runs the thumb along x */
+        struct up_bar b = {UP_BAR_PAINT, d->dragging == 3 ? MUI_AA_PRESSED : MUI_AA_NORMAL, g.x, g.hy, g.w, d->sbw, 0, 0, d->left, g.w, ta_wide(obj, d, &g) + 2};
         aa_bar(&d->aa, rp, &b);
     }
     if (!focus && d->inactive != NULL) {
@@ -1093,6 +1139,14 @@ static ULONG ta_handle(struct IClass* cl, Object* obj, struct MUIP_HandleEvent* 
                 ta_notify(obj, d);
                 return MUI_EventHandlerRC_Eat;
             }
+            if (g.hy && im->MouseY >= g.hy) { /* the HorizontalSlider: the track length is the text width */
+                struct up_bar b = {UP_BAR_PRESS, 0, 0, 0, 0, g.w, im->MouseX - g.x, 0, d->left, g.w, ta_wide(obj, d, &g) + 2};
+                d->left = (int)aa_bar(&d->aa, NULL, &b);
+                d->sb_grab = b.grab;
+                d->dragging = d->sb_grab >= 0 ? 3 : 0;
+                ta_redraw(obj);
+                return MUI_EventHandlerRC_Eat;
+            }
             off = ta_offset_at(obj, d, &g, im->MouseX, im->MouseY, 0);
             d->clicks = d->clicks && off - d->click_off <= 1 && d->click_off - off <= 1 && DoubleClick(d->click_s, d->click_us, im->Seconds, im->Micros) ? d->clicks % 3 + 1 : 1;
             d->click_off = off;
@@ -1135,10 +1189,10 @@ static ULONG ta_handle(struct IClass* cl, Object* obj, struct MUIP_HandleEvent* 
             return MUI_EventHandlerRC_Eat;
         }
         if (im->Code == (SELECTDOWN | IECODE_UP_PREFIX) && d->dragging) {
-            if (d->dragging == 2) {
+            if (d->dragging >= 2) {
                 ta_redraw(obj); /* the thumb leaves its pressed colour */
             } else if (d->autoclip && te_selection(&d->doc, &lo, &hi)) {
-                aaedit_clip_put(d->doc.text + lo, hi - lo);
+                ta_clip_put(d, lo, hi);
             }
             d->dragging = 0;
         }
@@ -1151,6 +1205,11 @@ static ULONG ta_handle(struct IClass* cl, Object* obj, struct MUIP_HandleEvent* 
             d->top = (int)aa_bar(&d->aa, NULL, &b);
             ta_redraw(obj);
             ta_notify(obj, d);
+        } else if (d->dragging == 3) {
+            ta_ensure(obj, d, &g);
+            struct up_bar b = {UP_BAR_DRAG, 0, 0, 0, 0, g.w, im->MouseX - g.x, (WORD)d->sb_grab, 0, g.w, ta_wide(obj, d, &g) + 2};
+            d->left = (int)aa_bar(&d->aa, NULL, &b);
+            ta_redraw(obj);
         } else if (d->dragging) {
             ta_ensure(obj, d, &g);
             ta_moved(obj, d, ta_offset_at(obj, d, &g, im->MouseX, im->MouseY, 1), 0, 1);
@@ -1169,14 +1228,11 @@ static ULONG ta_handle(struct IClass* cl, Object* obj, struct MUIP_HandleEvent* 
             }
             if (d->wrapmode == MUIV_TextEditor_WrapMode_NoWrap && (code == TA_WHEEL_LEFT || code == TA_WHEEL_RIGHT || (im->Qualifier & TA_SHIFT))) {
                 ta_fit f;
-                int k, wide = 0;
+                int wide;
                 f.d = d;
                 f.obj = obj;
                 ta_ensure(obj, d, &g);
-                for (k = d->top; k < d->nlines && k < d->top + g.vis; k++) { /* no further than the widest line in view */
-                    int lw = ta_width(&f, d->doc.text + d->lines[k].start, d->lines[k].len);
-                    wide = lw > wide ? lw : wide;
-                }
+                wide = ta_wide(obj, d, &g); /* no further than the widest line in view */
                 d->left += (code == TA_WHEEL_LEFT || code == TA_WHEEL_UP ? -TA_WHEEL_STEP : TA_WHEEL_STEP) * ta_width(&f, "n", 1);
                 d->left = d->left > wide - g.w + 2 ? wide - g.w + 2 : d->left;
                 d->left = d->left < 0 ? 0 : d->left;

@@ -61,15 +61,19 @@ static void aaedit_clip_close(struct IOClipReq* io, struct MsgPort* port) {
 }
 
 void aaedit_clip_put(const char* s, int n) {
-    struct MsgPort* port;
-    struct IOClipReq* io;
     unsigned char* b;
     int total = ftxt_size(n);
     if (n <= 0 || (b = (unsigned char*)AllocVec((ULONG)total, MEMF_ANY)) == NULL) {
         return;
     }
     ftxt_encode(s, n, b, total);
-    io = aaedit_clip_open(&port);
+    aaedit_clip_write(b, total);
+    FreeVec(b);
+}
+
+void aaedit_clip_write(const unsigned char* b, int total) {
+    struct MsgPort* port;
+    struct IOClipReq* io = aaedit_clip_open(&port);
     if (io != NULL) {
         io->io_Data = (STRPTR)b;
         io->io_Length = (ULONG)total;
@@ -81,7 +85,6 @@ void aaedit_clip_put(const char* s, int n) {
         DoIO((struct IORequest*)io);
         aaedit_clip_close(io, port);
     }
-    FreeVec(b);
 }
 
 /* At most cap*2+64 raw bytes are kept; the rest is read and thrown away because a clip read must run to its end to be released. */
@@ -117,14 +120,37 @@ int aaedit_clip_get(char* out, int cap) {
     return n < 0 ? 0 : n;
 }
 
-/* The whole clipboard text, no size limit: the raw IFF grows as it is read and decodes into a buffer of its size (text is never
- * longer than its FTXT). Returns an AllocVec'd NUL-terminated string the caller FreeVecs, NULL when the unit holds no text. */
+/* The whole clipboard text, no size limit: the raw IFF (aaedit_clip_read) decodes into a buffer of its size (text is never longer
+ * than its FTXT). Returns an AllocVec'd NUL-terminated string the caller FreeVecs, NULL when the unit holds no text. */
 char* aaedit_clip_get_all(int* len) {
+    int have;
+    unsigned char* b = aaedit_clip_read(&have);
+    char* out = aaedit_clip_text(b, have, len);
+    FreeVec(b);
+    return out;
+}
+
+char* aaedit_clip_text(const unsigned char* b, int have, int* len) {
+    char* out = NULL;
+    int n = -1;
+    *len = 0;
+    if (b != NULL && (out = (char*)AllocVec((ULONG)have + 2, MEMF_ANY)) != NULL) {
+        n = ftxt_decode(b, have, out, have + 1);
+    }
+    if (n <= 0) {
+        FreeVec(out);
+        return NULL;
+    }
+    *len = n;
+    return out;
+}
+
+/* The raw clipboard IFF, growing as it is read; AllocVec'd, NULL when empty or out of memory. */
+unsigned char* aaedit_clip_read(int* len) {
     struct MsgPort* port;
     struct IOClipReq* io;
     unsigned char *b = NULL, chunk[256];
-    char* out = NULL;
-    int raw = 0, have = 0, n = -1;
+    int raw = 0, have = 0;
     *len = 0;
     io = aaedit_clip_open(&port);
     if (io == NULL) {
@@ -159,16 +185,8 @@ char* aaedit_clip_get_all(int* len) {
         have += (int)io->io_Actual;
     }
     aaedit_clip_close(io, port);
-    if (b != NULL && (out = (char*)AllocVec((ULONG)have + 2, MEMF_ANY)) != NULL) {
-        n = ftxt_decode(b, have, out, have + 1);
-    }
-    FreeVec(b);
-    if (n <= 0) {
-        FreeVec(out);
-        return NULL;
-    }
-    *len = n;
-    return out;
+    *len = b != NULL ? have : 0;
+    return b;
 }
 
 /* Each pixel once before the text: erasing the box, filling it in the outline colour and then in the face made every keystroke

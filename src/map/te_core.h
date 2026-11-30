@@ -162,53 +162,87 @@ int te_numpad_action(int vanilla);
 int te_rexx(te_doc* d, const char* cmd, int readonly, char** result, int* clip);
 
 /* Custom ImportHook / ExportHook (a struct Hook pointer as MUIA_TextEditor_ImportHook / ExportHook). The message layouts are those
- * of MCC_TextEditor.h (struct ImportMessage, LineNode, LineStyle, LineColor, ExportMessage); unsigned long is ULONG and short BOOL
- * on the Amiga. A LineStyle column is 1-based and the list ends at column TE_EOS; a style turns on (TE_MCC_BOLD ...) or off (~bit). */
-#define TE_EOS 0xFFFF
-#define TE_MCC_BOLD 1
-#define TE_MCC_ITALIC 2
-#define TE_MCC_UNDERLINE 4
+ * of TextEditor.mcc private.h (struct ImportMessage, LineNode, LineStyle, LineColor, TEColor, ExportMessage): int is LONG, unsigned
+ * int ULONG, short BOOL, so on the Amiga the sizes and offsets match (asserted below). A LineStyle column is 1-based and the list
+ * ends at column TE_EOS; a style turns on (TE_MCC_BOLD ...) or off (~bit). A LineColor gives the colour from column on: a pen, or
+ * an 0xRRGGBB value when isRGB. */
+#define TE_EOS 0x7FFFFFFF
+#define TE_MCC_UNDERLINE 1
+#define TE_MCC_BOLD 2
+#define TE_MCC_ITALIC 4
 typedef struct te_line_style {
-    unsigned short column, style;
+    int column;
+    unsigned short style;
 } te_line_style;
+typedef struct te_color {
+    unsigned int color;
+    short isRGB;
+} te_color;
+typedef struct te_line_color {
+    int column;
+    te_color color;
+} te_line_color;
 typedef struct te_line_node {
     char* Contents;
-    unsigned long Length; /* with the '\n' */
+    int Length; /* with the '\n' */
+    int allocatedContents;
     te_line_style* Styles;
-    te_line_style* Colors; /* struct LineColor {column, color}: the pen from column on */
+    te_line_color* Colors;
     short Highlight;
-    unsigned short Flow, clearFlow, Separator;
+    unsigned short Flow, Separator;
+    short clearFlow;
 } te_line_node;
 typedef struct te_import_msg {
     const char* Data;
     te_line_node* linenode;
     void* PoolHandle;
-    unsigned long ImportWrap, TabSize;
-    short ConvertTabs;
+    int ImportWrap;
+    unsigned int ConvertTabs;
+    int TabSize;
 } te_import_msg;
 typedef struct te_export_msg {
     void* UserData;
     const char* Contents;
-    unsigned long Length, SkipFront, SkipBack;
+    unsigned int Length, SkipFront, SkipBack;
     te_line_style* Styles;
-    te_line_style* Colors;
+    te_line_color* Colors;
     short Highlight;
     unsigned short Flow, Separator;
-    unsigned long ExportWrap;
+    int ExportWrap;
     short Last;
     void* data;
     short failure;
 } te_export_msg;
+#if defined(__mc68000__) || defined(mc68000)
+#include <stddef.h>
+#define TE_ASSERT(name, c) typedef char te_assert_##name[(c) ? 1 : -1]
+TE_ASSERT(style, sizeof(te_line_style) == 6);
+TE_ASSERT(color, sizeof(te_line_color) == 10 && offsetof(te_line_color, color.isRGB) == 8);
+TE_ASSERT(node, sizeof(te_line_node) == 28 && offsetof(te_line_node, Styles) == 12 && offsetof(te_line_node, Highlight) == 20
+              && offsetof(te_line_node, Separator) == 24 && offsetof(te_line_node, clearFlow) == 26);
+TE_ASSERT(import, sizeof(te_import_msg) == 24 && offsetof(te_import_msg, ConvertTabs) == 16 && offsetof(te_import_msg, TabSize) == 20);
+TE_ASSERT(export, sizeof(te_export_msg) == 46 && offsetof(te_export_msg, Highlight) == 28 && offsetof(te_export_msg, ExportWrap) == 34
+              && offsetof(te_export_msg, Last) == 38 && offsetof(te_export_msg, data) == 40 && offsetof(te_export_msg, failure) == 44);
+#endif
 /* the class calls the hook (CallHookPkt) with msg; the import fn also fills msg->PoolHandle */
 typedef void* (*te_hook_fn)(void* ctx, void* msg);
 /* Import through a hook: it is called with Data at the text, then at what it returned, until it returns NULL; each call fills one
- * line node. Returns the length; text and attr as te_import. */
-int te_import_hook(const char* src, te_hook_fn fn, void* ctx, int wrap, int tabsize, int convert_tabs, char** text, te_attr** attr);
+ * line node. Returns the length; text and attr as te_import; RGB colours become pens of rgbsink (none when NULL). */
+int te_import_hook(const char* src, te_hook_fn fn, void* ctx, int wrap, int tabsize, int convert_tabs, te_doc* rgbsink, char** text,
+                   te_attr** attr);
 /* Export lo..hi through a hook, one call per real line; returns what the last call returned (MUIM_TextEditor_ExportText). */
 void* te_export_hook(const te_doc* d, int lo, int hi, te_hook_fn fn, void* ctx, int wrap);
 /* Paste n bytes of clip text at the caret (replacing the selection) with its escape codes read as the Plain import does; styles and
  * colours kept when asked (MUIA_TextEditor_PasteStyles / PasteColors), else the plain text. Returns the bytes put, -1 on no memory. */
 int te_paste(te_doc* d, const char* s, int n, int styles, int colors);
+/* Paste m bytes of text with their attributes (te_paste after its import); takes neither buffer. */
+int te_paste_attr(te_doc* d, const char* t, te_attr* a, int m, int styles, int colors);
+/* Clipboard IFF FTXT as TextEditor.mcc writes it: lo..hi as one FORM FTXT with per line FLOW, SBAR, HIGH, COLS and STYL chunks before
+ * its CHRS. Returns the size; out NULL only counts. */
+int te_clip_encode(const te_doc* d, int lo, int hi, unsigned char* out);
+/* Read such a FORM FTXT. Returns -1 when b is no FTXT or carries none of the style chunks (then read it as plain FTXT), else the
+ * length with TE_ALLOC'ed *text / *attr (NULL on no memory); RGB colours become pens of rgbsink. */
+int te_clip_decode(const unsigned char* b, int n, te_doc* rgbsink, char** text, te_attr** attr);
 /* bytes of off..off+n carrying bit (the bold smear width of a run: one pixel per bold byte, as graphics FSF_BOLD) */
 int te_count_attr(const te_doc* d, int off, int n, te_attr bit);
 

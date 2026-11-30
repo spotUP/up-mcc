@@ -302,9 +302,7 @@ typedef struct UP_MenuItem {
 #define UPM_TextArea_Redraw UP_TAG(UP_CLS_TEXTAREA, 0x10)      /* method: the window's active object changed, repaint. Internal */
 /* TextEditor.mcc ids (TextEditor_mcc.h of github.com/amiga-mui/texteditor, verbatim): UP-TextArea answers every attribute and method
  * below (te_core.c holds the text maths). ImportHook / ExportHook take a built-in or a struct Hook * (line-node messages, te_core.h).
- * shortcut: Copy writes plain FTXT and Paste reads styles only from escape codes in the CHRS text (no STYL/COLS chunks), upgrade
- * when text is pasted from TextEditor.mcc itself. shortcut: NoWrap scrolls sideways by the caret and the wheel, there is no slider
- * gadget (HorizontalSlider stored), upgrade when a caller asks for the slider. */
+ * Copy and Paste carry styles and colours in FTXT STYL/COLS chunks as TextEditor.mcc does; HorizontalSlider adds a NoWrap scroll bar. */
 #ifndef MUIA_TextEditor_Contents
 #define TextEditor_Dummy   (0xad000000UL)
 
@@ -1106,7 +1104,7 @@ struct MUIP_Listtree_GetNr {
 #define MUIA_Listtree_DestructHook 0x80020017   /* I.. struct Hook* (hook, pool NULL, user), or _String */
 #define MUIA_Listtree_DisplayHook 0x80020018    /* I.. struct Hook* (hook, char** array (array[-1] = row), tree node or NULL) */
 #define MUIM_Listtree_Rename 0x8002000c
-#define MUIM_Listtree_Sort 0x80020029           /* unverified: absent from AROS Listtree_mcc.h, where 0x29 is unused */
+#define MUIM_Listtree_Sort 0x80020029           /* as MUI SDK Listtree_mcc.h (m68k-amigaos/include/mui) */
 #define MUIM_Listtree_FindName 0x8002003c
 #define MUIV_Listtree_ConstructHook_String (-1) /* = MUIV_NListtree_*Hook_String (nlist NListtree_mcc.h) */
 #define MUIV_Listtree_DestructHook_String (-1)  /* = MUIV_NListtree_*Hook_String (nlist NListtree_mcc.h) */
