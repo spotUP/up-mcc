@@ -107,9 +107,9 @@ list(APPEND MCC_CLASS_LIBS "Flexgroup|src/class/mui_aaflexgroup_class.c|aaflexgr
      "Iconimage|src/class/mui_aaiconimage_class.c|aaiconimage_class_desc" "Qrcode|src/class/mui_aaqrcode_class.c|aaqrcode_class_desc"
      "Graph|src/class/mui_aagraph_class.c|aagraph_class_desc")
 # Gap B5 rest: Listtree and NList (one source), Thebar
-list(APPEND MCC_AMIGA_SOURCES src/class/mui_aalisttree_class.c)
+list(APPEND MCC_AMIGA_SOURCES src/class/mui_aalisttree_class.c src/class/mui_aathebar_class.c)
 list(APPEND MCC_CLASS_LIBS "Listtree|src/class/mui_aalisttree_class.c|aalisttree_class_desc"
-     "NList|src/class/mui_aalisttree_class.c|aanlist_class_desc")
+     "NList|src/class/mui_aalisttree_class.c|aanlist_class_desc" "Thebar|src/class/mui_aathebar_class.c|aathebar_class_desc")
 set(_mcc_lib_sources "")
 foreach(row ${MCC_CLASS_LIBS})
   string(REPLACE "|" ";" cols "${row}")
@@ -313,7 +313,7 @@ add_dependencies(up_mcc_classes up_mcc_Imagedisplay up_mcc_Framedisplay up_mcc_P
 add_dependencies(up_mcc_classes up_mcc_Scrollbutton up_mcc_Coloradjust up_mcc_Lamp up_mcc_Crawling) # MUI gaps B2 + B4
 add_dependencies(up_mcc_classes up_mcc_Menustrip)
 add_dependencies(up_mcc_classes up_mcc_Window up_mcc_Application) # MUI gap B6
-add_dependencies(up_mcc_classes up_mcc_Flexgroup up_mcc_Iconimage up_mcc_Qrcode up_mcc_Graph up_mcc_Listtree up_mcc_NList) # MUI gap B5
+add_dependencies(up_mcc_classes up_mcc_Flexgroup up_mcc_Iconimage up_mcc_Qrcode up_mcc_Graph up_mcc_Listtree up_mcc_NList up_mcc_Thebar) # MUI gap B5
 add_dependencies(up_mcc_classes up_mcc_Bitmap up_mcc_Bodychunk up_mcc_Dtpic up_mcc_Pixmap up_mcc_Rawimage) # MUI gap B1
 
 # I685k: UP-Demo (demo/updemo.c). Headers: the release set staged here (include/mcc/*.h plus the one header up.h needs,

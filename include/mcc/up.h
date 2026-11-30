@@ -884,6 +884,53 @@ struct MUIP_NList_GetEntry {
     APTR* entry;
 };
 #endif
+/* TheBar.mcc ids (TheBar_mcc.h, TBTAGBASE 0xF76B022C): UP-Thebar answers these */
+#ifndef MUIA_TheBar_Buttons
+#define MUIM_TheBar_AddButton 0xF76B022F /* struct MUIP_TheBar_AddButton */
+#define MUIM_TheBar_GetObject 0xF76B0231 /* struct MUIP_TheBar_GetObject: the button Object* of ID */
+#define MUIM_TheBar_DoOnButton 0xF76B0232 /* struct MUIP_TheBar_DoOnButton: method and args sent to the button of ID */
+#define MUIM_TheBar_SetAttr 0xF76B0233 /* struct MUIP_TheBar_SetAttr: MUIV_TheBar_Attr_* */
+#define MUIM_TheBar_GetAttr 0xF76B0234 /* struct MUIP_TheBar_GetAttr */
+#define MUIM_TheBar_Clear 0xF76B0235 /* removes every button */
+#define MUIM_TheBar_Remove 0xF76B0237 /* struct MUIP_TheBar_Remove */
+#define MUIM_TheBar_Notify 0xF76B0239 /* struct MUIP_TheBar_Notify: MUIM_Notify on the button of ID */
+#define MUIM_TheBar_NoNotifySetAttr 0xF76B023B
+#define MUIA_TheBar_Buttons 0xF76B0237 /* I struct MUIS_TheBar_Button*, img MUIV_TheBar_End ends it; obj is filled */
+#define MUIA_TheBar_ViewMode 0xF76B023B /* ISG: MUIV_TheBar_ViewMode_*; the text shows in every mode (no images here) */
+#define MUIV_TheBar_Attr_Hide 0xF76B022C
+#define MUIV_TheBar_Attr_Sleep 0xF76B022D
+#define MUIV_TheBar_Attr_Disabled 0xF76B022E
+#define MUIV_TheBar_Attr_Selected 0xF76B022F
+#define MUIV_TheBar_ViewMode_TextGfx 0
+#define MUIV_TheBar_ViewMode_Gfx 1
+#define MUIV_TheBar_ViewMode_Text 2
+#define MUIV_TheBar_ButtonFlag_NoClick (1 << 0)
+#define MUIV_TheBar_ButtonFlag_Immediate (1 << 1)
+#define MUIV_TheBar_ButtonFlag_Toggle (1 << 2)
+#define MUIV_TheBar_ButtonFlag_Disabled (1 << 3)
+#define MUIV_TheBar_ButtonFlag_Selected (1 << 4)
+#define MUIV_TheBar_ButtonFlag_Sleep (1 << 5)
+#define MUIV_TheBar_ButtonFlag_Hide (1 << 6)
+#define MUIV_TheBar_End ((ULONG)-1)
+#define MUIV_TheBar_BarSpacer ((ULONG)-2)
+#define MUIV_TheBar_ButtonSpacer ((ULONG)-3)
+#define MUIV_TheBar_ImageSpacer ((ULONG)-4)
+struct MUIS_TheBar_Button {
+    ULONG img, ID;
+    const char* text;
+    const char* help;
+    ULONG flags, exclude;
+    struct IClass* _class;
+    Object* obj;
+};
+struct MUIP_TheBar_AddButton { ULONG MethodID; struct MUIS_TheBar_Button* button; };
+struct MUIP_TheBar_GetObject { ULONG MethodID; ULONG ID; };
+struct MUIP_TheBar_DoOnButton { ULONG MethodID; ULONG ID; ULONG method; /* args */ };
+struct MUIP_TheBar_SetAttr { ULONG MethodID; ULONG ID; Tag attr; ULONG value; };
+struct MUIP_TheBar_GetAttr { ULONG MethodID; ULONG ID; Tag attr; ULONG* storage; };
+struct MUIP_TheBar_Remove { ULONG MethodID; ULONG ID; };
+struct MUIP_TheBar_Notify { ULONG MethodID; ULONG ID; Tag attr; ULONG value; Object* dest; ULONG followParams; /* args */ };
+#endif
 #if (defined(__amigaos__) || defined(AMIGA)) && (defined(UP_MCC_LIBRARY) || defined(UP_MCC_STATIC_CTORS))
 Object* UP_NewWindow(const struct TagItem* tags);
 Object* UP_NewApplication(const struct TagItem* tags);
