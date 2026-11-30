@@ -124,7 +124,10 @@ static void aaimage_pixmap(aaimage_data* d, struct BitMap* fr, int fd) {
     }
     if (!mui_aa_pixmap_decode(d->pdata, d->pcomp == MUIV_Pixmap_Compression_None && d->psize == 0 ? raw : d->psize, d->pcomp, d->pformat, w, h,
                               (const unsigned long*)d->pclut, px) ||
-        (d->remap_bm = AllocBitMap((ULONG)w, (ULONG)h, (ULONG)fd, BMF_CLEAR | BMF_MINPLANES, fr)) == NULL) {
+        /* 64 px wide at least: a displayable planar row is padded to 64 bits, so its BytesPerRow then equals the word-aligned mask row
+         * BltMaskBitMapRastPort reads; an 8 px Rawimage had 8 vs 2 bytes and drew only mask rows 0 and 1 (rig 5, 2026-11-30).
+         * aaimage_size clips the drawn width back to d->bw. */
+        (d->remap_bm = AllocBitMap((ULONG)((w + 63) & ~63), (ULONG)h, (ULONG)fd, BMF_CLEAR | BMF_MINPLANES, fr)) == NULL) {
         FreeVec(px);
         return;
     }
@@ -140,7 +143,7 @@ static void aaimage_pixmap(aaimage_data* d, struct BitMap* fr, int fd) {
     }
     if (d->pformat == MUIV_Pixmap_Format_ARGB32) {
         /* shortcut: threshold mask (alpha >= 0x80 drawn), no alpha blending; upgrade when an application needs soft edges */
-        d->mbpr = (GetBitMapAttr(d->remap_bm, BMA_FLAGS) & BMF_STANDARD) ? d->remap_bm->BytesPerRow : ((w + 15) >> 4) << 1;
+        d->mbpr = (GetBitMapAttr(d->remap_bm, BMA_FLAGS) & BMF_STANDARD) ? d->remap_bm->BytesPerRow : ((((w + 63) & ~63) + 15) >> 4) << 1;
         d->mask = AllocVec((ULONG)(d->mbpr * h), MEMF_CHIP | MEMF_CLEAR);
         for (y = 0; d->mask != NULL && y < h; y++) {
             for (x = 0; x < w; x++) {
