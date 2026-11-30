@@ -363,9 +363,13 @@ static int demo_body(int argc, char** argv) {
                        box(FALSE, label("Search", UPV_Text_Tone_Muted), obj[8], obj[7], NULL, NULL, NULL), tier == 0 ? spacer() : NULL, NULL);
             if (mode != 0) {
                 pbk = NULL;
-            } else if (tier == 0) { /* short labels; sliders in one column, the vertical scroller beside them so the card has no empty half */
-                pbk = card("Playback", box(TRUE, box(FALSE, label("Volume", UPV_Text_Tone_Muted), obj[5], label("Elapsed", UPV_Text_Tone_Muted), obj[6], NULL, NULL),
-                                           box(FALSE, label("Position", UPV_Text_Tone_Muted), obj[9], NULL, NULL, NULL, NULL), NULL, NULL, NULL, NULL),
+            } else if (tier == 0) { /* short labels beside the sliders (above them the card stood 30 px taller than Controls), the scroller beside */
+                pbk = card("Playback",
+                           box(TRUE,
+                               MUI_NewObject((char*)MUIC_Group, MUIA_Group_Columns, 2UL, MUIA_FillArea, (ULONG)FALSE, MUIA_Group_Child,
+                                             (ULONG)label("Volume", UPV_Text_Tone_Muted), MUIA_Group_Child, (ULONG)obj[5], MUIA_Group_Child,
+                                             (ULONG)label("Elapsed", UPV_Text_Tone_Muted), MUIA_Group_Child, (ULONG)obj[6], TAG_DONE),
+                               box(FALSE, label("Position", UPV_Text_Tone_Muted), obj[9], NULL, NULL, NULL, NULL), NULL, NULL, NULL, NULL),
                            spacer(), NULL, NULL);
             } else {
                 pbk = card("Playback", label("Volume 40", UPV_Text_Tone_Muted), obj[5], label("Elapsed 2:05 of 3:22", UPV_Text_Tone_Muted),
@@ -463,7 +467,9 @@ static int demo_body(int argc, char** argv) {
                 demo_drop(obj, 2);
                 root = MUI_NewObject((char*)"UP-Panel.mcc", UPA_Panel_Role, (ULONG)UPV_Panel_Role_Panel, MUIA_Group_Child, (ULONG)label("UP-Demo", UPV_Text_Tone_Heading),
                                      MUIA_Group_Child, (ULONG)box(TRUE, ctl, obj[4], pbk, NULL, NULL, NULL), MUIA_Group_Child, (ULONG)lib, TAG_DONE);
-            } else { /* 256 lines: heading, controls and playback side by side, the tabs with a page each; no list, no Surface panel, no welcome line */
+            } else { /* 256 lines: controls and playback side by side, the tabs with a page each; no heading (the title bar names it), list,
+                      * Surface panel or welcome line. With the heading and stacked slider labels the root needed 251 px, more than the 256 line
+                      * screen leaves inside the window, and MUI refused to open it. */
                 for (i = 11; i < CLASS_COUNT; i++) {
                     demo_drop(obj, i);
                 }
@@ -472,8 +478,7 @@ static int demo_body(int argc, char** argv) {
                 demo_drop(obj, 10);
                 /* The card row keeps its minimum height (VertWeight 0) and both cards stretch to it, so they are top-aligned and equal; the
                  * tabs card ends in a spacer and takes the rest of the screen, so no slack becomes gaps between the rows. */
-                root = MUI_NewObject((char*)"UP-Panel.mcc", UPA_Panel_Role, (ULONG)UPV_Panel_Role_Panel, MUIA_Group_Child, (ULONG)label("UP-Demo", UPV_Text_Tone_Heading),
-                                     MUIA_Group_Child,
+                root = MUI_NewObject((char*)"UP-Panel.mcc", UPA_Panel_Role, (ULONG)UPV_Panel_Role_Panel, MUIA_Group_Child,
                                      (ULONG)MUI_NewObject((char*)MUIC_Group, MUIA_Group_Horiz, (ULONG)TRUE, MUIA_FillArea, (ULONG)FALSE, MUIA_VertWeight, 0UL,
                                                           MUIA_Group_Child, (ULONG)ctl, MUIA_Group_Child, (ULONG)obj[4], MUIA_Group_Child, (ULONG)pbk, TAG_DONE),
                                      MUIA_Group_Child,
@@ -508,7 +513,8 @@ static int demo_body(int argc, char** argv) {
             SetAttrs(win, MUIA_Window_Open, TRUE, TAG_DONE);
             GetAttr(MUIA_Window_Open, win, &is_open);
             if (!is_open) {
-                printf("[ERROR] window did not open\n");
+                /* MUI leaves the root's AskMinMax result in place: a content minimum above the screen is the usual cause */
+                printf("[ERROR] window did not open (content minimum %ld x %ld)\n", (long)_minwidth(root), (long)_minheight(root));
                 demo_requester("The window did not open.\nUse a screen of at least 640x256 pixels (Screenmode preferences), free some memory, "
                                "and check that ttengine.library is in LIBS: and the MUI classes are in MUI:Libs/mui, then start again.");
                 ok = 0;
