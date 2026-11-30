@@ -506,8 +506,15 @@ static int demo_body(int argc, char** argv) {
                                       MUIA_Group_Child, (ULONG)label("as many rows", UPV_Text_Tone_Muted), MUIA_Group_Child, (ULONG)label("as the width", UPV_Text_Tone_Normal),
                                       MUIA_Group_Child, (ULONG)label("needs", UPV_Text_Tone_Muted), TAG_DONE);
                     b = label("the group below the flow moves with its height", UPV_Text_Tone_Muted);
-                } else if (mode == 23) { /* stub: the TextEditor agent fills this page with UP-TextEditor.mcc */
-                    a = label("UP-TextEditor: page reserved", UPV_Text_Tone_Muted);
+                } else if (mode == 23) { /* TextEditor parity: UP-Textarea.mcc driven only by MUIA_TextEditor_* tags */
+                    a = MUI_NewObject((char*)"UP-Textarea.mcc",
+                                      MUIA_TextEditor_Contents, (ULONG) "\33cUP-TextEditor\n\33bBold\33n, \33iitalic\33n, \33uunderline\33n and \33p[2]pen 2\33n.\n\33[s:2]\n"
+                                                                       "> A quoted line in the muted colour.\n\33jJustified text spreads its spaces over the width of the view while the line is not the last of its paragraph, as TextEditor does.\n"
+                                                                       "Tab inserts a tab, Right Amiga + Tab moves on. Right Amiga + Z undoes, Right Amiga + Shift + Z redoes.",
+                                      MUIA_TextEditor_WrapMode, (ULONG)MUIV_TextEditor_WrapMode_SoftWrap, MUIA_TextEditor_TabSize, 4UL, MUIA_TextEditor_UndoLevels, 100UL,
+                                      MUIA_TextEditor_MultiColorQuoting, (ULONG)TRUE, MUIA_TextEditor_Keywords, (ULONG) "UP,TextEditor,Amiga", MUIA_TextEditor_AutoClip, (ULONG)TRUE,
+                                      MUIA_TextEditor_Rows, 8UL, MUIA_TextEditor_Columns, 60UL, MUIA_TextEditor_InactiveContents, (ULONG) "Click to edit", TAG_DONE);
+                    b = label("Shift + arrows select; double click selects a word, triple click a line", UPV_Text_Tone_Muted);
                 } else if (mode == 18) { /* gap B6: this window and the application are UP-Window.mcc and UP-Application.mcc */
                     a = label("UP-Window + UP-Application: themed window background", UPV_Text_Tone_Normal);
                 } else {
