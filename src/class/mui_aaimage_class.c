@@ -110,7 +110,7 @@ static void aaimage_size(aaimage_data* d) {
 static void aaimage_raw(Object* obj, aaimage_data* d) {
     struct BitMap *src = d->user_bm, *fr = _screen(obj)->RastPort.BitMap, *draw;
     struct RastPort srp, drp;
-    int w, h, x, y, i, dep, fd = (int)GetBitMapAttr(fr, BMA_DEPTH);
+    int w, h, x, y, i, dep, rgb, fd = (int)GetBitMapAttr(fr, BMA_DEPTH);
     if (src == NULL && d->body != NULL && d->bw > 0 && d->bh > 0 && d->depth >= 1 && d->depth <= 8) {
         d->body_bm = src = AllocBitMap((ULONG)d->bw, (ULONG)d->bh, (ULONG)d->depth, BMF_CLEAR, NULL);
     }
@@ -121,8 +121,10 @@ static void aaimage_raw(Object* obj, aaimage_data* d) {
     w = d->bw > 0 && d->bw < w ? d->bw : w, h = d->bh > 0 && d->bh < h ? d->bh : h;
     dep = (int)GetBitMapAttr(src, BMA_DEPTH);
     dep = dep > 8 ? 8 : dep;
+    /* I685w: on a truecolour screen SourceColors reach the bitmap as exact RGB; screen pens there do not hold the colours asked for */
+    rgb = d->aa.tc && d->colors != NULL && d->map == NULL;
     if (d->colors != NULL || d->map != NULL) {
-        d->remap_bm = d->use_friend ? AllocBitMap((ULONG)w, (ULONG)h, (ULONG)fd, BMF_CLEAR | BMF_MINPLANES, fr)
+        d->remap_bm = d->use_friend || rgb ? AllocBitMap((ULONG)w, (ULONG)h, (ULONG)fd, BMF_CLEAR | BMF_MINPLANES, fr)
                                     : AllocBitMap((ULONG)w, (ULONG)h, (ULONG)(fd > 8 ? 8 : fd), BMF_CLEAR, NULL);
     }
     draw = d->remap_bm != NULL ? d->remap_bm : src;
@@ -139,7 +141,18 @@ static void aaimage_raw(Object* obj, aaimage_data* d) {
     }
     InitRastPort(&srp);
     srp.BitMap = src;
-    if (d->remap_bm != NULL) {
+    if (d->remap_bm != NULL && rgb) {
+        InitRastPort(&drp);
+        drp.BitMap = d->remap_bm;
+        for (y = 0; y < h; y++) {
+            for (x = 0; x < w; x = i) { /* one fill per run of equal index */
+                int c = (int)(ReadPixel(&srp, x, y) & 0xFF);
+                for (i = x + 1; i < w && (int)(ReadPixel(&srp, i, y) & 0xFF) == c; i++) {
+                }
+                aa_rect(&d->aa, &drp, x, y, i - 1, y, mui_aa_rgb32_entry((const unsigned long*)d->colors, c));
+            }
+        }
+    } else if (d->remap_bm != NULL) {
         d->cm = _screen(obj)->ViewPort.ColorMap;
         for (i = 0; i < (1 << dep); i++) {
             LONG p = d->map != NULL ? d->map[i] : ObtainBestPen(d->cm, d->colors[3 * i], d->colors[3 * i + 1], d->colors[3 * i + 2], OBP_Precision, (ULONG)d->prec, TAG_DONE);

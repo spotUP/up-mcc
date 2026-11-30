@@ -26,6 +26,12 @@ int main(void) {
     CHECK(mui_aa_body_unpack(raw, 2, 16, 2, 1, 0, pl, 4, NULL, 0) == 0); /* unknown compression */
     CHECK(mui_aa_body_unpack(raw, 0, 40, 2, 1, 0, pl, 4, NULL, 0) == 0); /* row wider than the plane */
     CHECK(mui_aa_body_unpack(NULL, 0, 16, 2, 1, 0, pl, 4, NULL, 0) == 0);
+    { /* the UP-Demo CASE 11 probe colours: left-justified RGB32 components, the top byte is the colour */
+        static const unsigned long probe[] = {0x00000000, 0x00000000, 0x00000000, 0xFFFFFFFF, 0x20202020, 0x20202020,
+                                              0x20202020, 0xFFFFFFFF, 0x20202020, 0x20202020, 0xFFFFFFFF, 0xFFFFFFFF};
+        CHECK(mui_aa_rgb32_entry(probe, 0) == 0x000000u && mui_aa_rgb32_entry(probe, 1) == 0xFF2020u);
+        CHECK(mui_aa_rgb32_entry(probe, 2) == 0x20FF20u && mui_aa_rgb32_entry(probe, 3) == 0x20FFFFu);
+    }
     if (fails == 0) {
         printf("mui_image_body_test OK\n");
     }

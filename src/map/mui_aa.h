@@ -350,6 +350,8 @@ void mui_aa_image_fit(int sw, int sh, int bw, int bh, int fit, int* dw, int* dh,
  * Returns 0 for an unknown compression or bad sizes. ByteRun1 reads no length: the body must hold all rows. */
 int mui_aa_body_unpack(const unsigned char* body, int compression, int w, int h, int depth, int has_mask, unsigned char* const* planes, int bpr,
                        unsigned char* mask, int mbpr);
+/* UP-Image SourceColors (host test mui-image-body): entry i of an RGB32 table (three left-justified 32-bit components) as 0xRRGGBB. */
+uint32_t mui_aa_rgb32_entry(const unsigned long* colors, int i);
 
 /* UP-Menu check state (host test mui-menu-check). Mask of checked items after item i (0..31) is picked: no checkit = unchanged; unchecked
  * = checked and the exclude items cleared; checked = unchecked with toggle, else unchanged. */
