@@ -1,4 +1,5 @@
 #include "mui_aa.h"
+#include "mui_theme.h"
 
 #include <selecta/uimodel/cols.h>
 #include <string.h>
@@ -140,12 +141,24 @@ void mui_aa_button_rgb(const uint32_t* token, int role, int state, uint32_t* fac
         f = mui_aa_state_rgb(token, token[SEL_GUI_TOKEN_SURFACE_RAISED], state);
         t = token[SEL_GUI_TOKEN_TEXT];
     }
+    if (state != MUI_AA_DISABLED && !mui_theme_readable(t, f)) {
+        /* The caption token is not readable on this face (default ACCENT_TEXT on ACCENT is 2.9:1): the first readable of TEXT and
+         * BACKGROUND, so a light accent gets dark ink and a dark one keeps light ink. */
+        t = mui_theme_readable(token[SEL_GUI_TOKEN_TEXT], f) ? token[SEL_GUI_TOKEN_TEXT]
+            : mui_theme_readable(token[SEL_GUI_TOKEN_BACKGROUND], f) ? token[SEL_GUI_TOKEN_BACKGROUND] : t;
+    }
     *face = f;
     *text = mui_aa_text_rgb(token, t, state);
 }
 
 int mui_aa_ramp_pens(int kind, const uint32_t* token, uint32_t fg, uint32_t bg, uint32_t* out) {
     int i;
+    if (kind == MUI_AA_RAMP_AGA && fg != token[SEL_GUI_TOKEN_TEXT]) {
+        /* The grey ramp below is the TEXT family only; any other ink (a button caption chosen for contrast) is drawn solid. */
+        out[0] = out[1] = bg;
+        out[2] = out[3] = fg;
+        return 4;
+    }
     if (kind == MUI_AA_RAMP_AGA) {
         out[0] = bg;
         out[1] = token[SEL_GUI_TOKEN_TEXT_DISABLED];
@@ -426,6 +439,7 @@ void mui_aa_cycle_metrics(int font_px, int aspect_q8, mui_aa_cycle_t* out) {
     up_metrics_aspect(font_px, aspect_q8, &b);
     out->height = b.height;
     out->pad_x = b.pad_x;
+    out->pad_y = b.pad_y;
     out->radius = b.radius;
     out->chev_w = font_px <= 0 ? 6 : 8;
     out->chev_h = out->chev_w / 2;
@@ -449,6 +463,12 @@ void mui_aa_cycle_rgb(const uint32_t* token, int state, uint32_t* face, uint32_t
     if (row_hover != NULL) {
         *row_hover = token[SEL_GUI_TOKEN_SURFACE_HOVER];
     }
+}
+
+int mui_aa_cycle_h(const mui_aa_cycle_t* m, int text_h) {
+    int h = text_h + 2 * m->pad_y;
+    g_cycle_calls++;
+    return h > m->height ? h : m->height;
 }
 
 int mui_aa_cycle_min_w(const mui_aa_cycle_t* m, int widest_text_w) {

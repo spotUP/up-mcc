@@ -65,7 +65,7 @@ static void aacycle_drop_popup(Object* obj, aacycle_data* d) {
 
 static ULONG aacycle_setup(struct IClass* cl, Object* obj, Msg msg) {
     aacycle_data* d = INST_DATA(cl, obj);
-    int st, th;
+    int st;
     uint32_t face, text, chev;
     if (!DoSuperMethodA(cl, obj, msg)) {
         return FALSE;
@@ -79,10 +79,7 @@ static ULONG aacycle_setup(struct IClass* cl, Object* obj, Msg msg) {
         aa_hold(&d->aa, chev);
     }
     aa_hold(&d->aa, d->aa.tok[SEL_GUI_TOKEN_FOCUS_RING]);
-    th = aa_text_height(&d->aa, obj) + 12;
-    if (th > d->m.height) {
-        d->m.height = th;
-    }
+    d->m.height = mui_aa_cycle_h(&d->m, aa_text_height(&d->aa, obj));
     d->hover = d->down = 0;
     d->ehn.ehn_Priority = 0;
     d->ehn.ehn_Flags = 0;

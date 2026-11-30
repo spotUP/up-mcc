@@ -144,12 +144,15 @@ uint32_t mui_aa_slider_calls(void);
 /* I667g (design 3.3, AACycle): face, text, chevron and popup colours by state, the chevron triangle, the minimum width, and the
  * Up/Down step with wrap. Tested on the host (mui-cycle-step). Chevron 8 px wide, gap 8 (tier S: 6 and 6). */
 typedef struct mui_aa_cycle_t {
-    int height, pad_x, radius, chev_w, chev_h, gap;
+    int height, pad_x, pad_y, radius, chev_w, chev_h, gap;
 } mui_aa_cycle_t;
 void mui_aa_cycle_metrics(int font_px, int aspect_q8, mui_aa_cycle_t* out);
 /* Face SURFACE_RAISED (hover/pressed per state), value text TEXT (TEXT_DISABLED when disabled), chevron TEXT_MUTED (TEXT_DISABLED when
  * disabled), popup background SURFACE, popup row hover SURFACE_HOVER. Any out pointer may be NULL. */
 void mui_aa_cycle_rgb(const uint32_t* token, int state, uint32_t* face, uint32_t* text, uint32_t* chevron, uint32_t* popup_bg, uint32_t* row_hover);
+/* Height for a font of text_h rows: the button rule (text plus pad_y above and below, at least the metrics height), so a cycle
+ * beside an UP-Button is as tall as it. */
+int mui_aa_cycle_h(const mui_aa_cycle_t* m, int text_h);
 /* Minimum width: padding both sides, the widest entry, the gap and the chevron. */
 int mui_aa_cycle_min_w(const mui_aa_cycle_t* m, int widest_text_w);
 /* Row r (0 .. chev_h-1, top first) of the downward chevron triangle: x offset from the chevron left edge and the width. */

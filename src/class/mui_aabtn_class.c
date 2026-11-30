@@ -320,7 +320,7 @@ static ULONG aabtn_handle(struct IClass* cl, Object* obj, struct MUIP_HandleEven
 static ULONG aabtn_new(struct IClass* cl, Object* obj, struct opSet* msg) {
     aabtn_data* d;
     struct opSet nm;
-    struct TagItem def[4];
+    struct TagItem def[5];
     struct TagItem* tags = msg->ops_AttrList;
     int role = (int)GetTagData(UPA_Button_Role, UPV_Button_Role_Normal, tags);
     const char* caption = (const char*)GetTagData(UPA_Button_Caption, (ULONG)(uintptr_t) "", tags);
@@ -333,7 +333,9 @@ static ULONG aabtn_new(struct IClass* cl, Object* obj, struct opSet* msg) {
     def[0].ti_Tag = MUIA_Frame, def[0].ti_Data = (ULONG)MUIV_Frame_None;
     def[1].ti_Tag = MUIA_InputMode, def[1].ti_Data = role == MUI_AA_ROLE_TOGGLE ? MUIV_InputMode_Toggle : MUIV_InputMode_RelVerify;
     def[2].ti_Tag = MUIA_CycleChain, def[2].ti_Data = (ULONG)TRUE;
-    def[3].ti_Tag = TAG_MORE, def[3].ti_Data = (ULONG)(uintptr_t)tags;
+    /* The face shows the press itself; MUI's own selected state filled the whole box, rounded corners included, in its select pen. */
+    def[3].ti_Tag = MUIA_ShowSelState, def[3].ti_Data = (ULONG)FALSE;
+    def[4].ti_Tag = TAG_MORE, def[4].ti_Data = (ULONG)(uintptr_t)tags;
     nm = *msg;
     nm.ops_AttrList = def;
     obj = (Object*)aatip_super_set(cl, obj, &nm, offsetof(aabtn_data, tip));
