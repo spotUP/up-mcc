@@ -48,13 +48,21 @@ int main(void) {
         }
     }
     /* popup placement (row 853: the Poppen Penadjust popup ran off the screen bottom) */
-    CHECK(mui_aa_pop_fit(100, 80, 150, 600) == 100); /* fits below: unchanged */
-    CHECK(mui_aa_pop_fit(450, 420, 300, 600) == 120); /* runs off the bottom: flipped to end above the object */
-    CHECK(mui_aa_pop_fit(200, 180, 300, 400) == 100); /* fits neither below nor above: clamped to the bottom edge */
-    CHECK(mui_aa_pop_fit(10, 8, 700, 600) == 0);      /* taller than the screen: top edge 0 */
-    CHECK(mui_aa_pop_fit(700, 800, 200, 800) == 600); /* x off the right edge with flip_end = screen: plain clamp */
-    CHECK(mui_aa_pop_fit(-5, 800, 200, 800) == 0);    /* x left of the screen: clamped to 0 */
-    CHECK(mui_aa_pop_fit(400, 380, 200, 600) == 400); /* ends exactly on the last line: still fits */
+    CHECK(mui_aa_pop_fit(100, 80, 150, 0, 600) == 100); /* fits below: unchanged */
+    CHECK(mui_aa_pop_fit(450, 420, 300, 0, 600) == 120); /* runs off the bottom: flipped to end above the object */
+    CHECK(mui_aa_pop_fit(200, 180, 300, 0, 400) == 100); /* fits neither below nor above: clamped to the bottom edge */
+    CHECK(mui_aa_pop_fit(10, 8, 700, 0, 600) == 0);      /* taller than the screen: top edge 0 */
+    CHECK(mui_aa_pop_fit(700, 800, 200, 0, 800) == 600); /* x off the right edge with flip_end = screen: plain clamp */
+    CHECK(mui_aa_pop_fit(-5, 800, 200, 0, 800) == 0);    /* x left of the screen: clamped to 0 */
+    CHECK(mui_aa_pop_fit(400, 380, 200, 0, 600) == 400); /* ends exactly on the last line: still fits */
+    /* row 1093: Poppen near the bottom of a screen taller than the display (visible rows 0..256 of 512) is cut off */
+    CHECK(mui_aa_pop_fit(240, 220, 120, 0, 256) == 100); /* past the display bottom though on the screen: flipped above */
+    CHECK(mui_aa_pop_fit(240, 60, 120, 0, 256) == 136);  /* no room above either: ends on the display's last line */
+    CHECK(mui_aa_pop_fit(500, 480, 120, 256, 512) == 360); /* screen scrolled down to rows 256..512: flipped inside them */
+    CHECK(mui_aa_pop_fit(270, 240, 120, 256, 512) == 270); /* below the scroll top: unchanged */
+    CHECK(mui_aa_pop_fit(200, 180, 120, 256, 512) == 256); /* starts above the visible rows: moved down to their top */
+    CHECK(mui_aa_pop_fit(300, 280, 400, 256, 512) == 256); /* taller than the display: top of the visible rows */
+    CHECK(mui_aa_pop_fit(700, 640, 200, 0, 640) == 440);   /* x past the display's right edge: kept inside it */
     printf(fails ? "mui-pop-state FAILED\n" : "mui-pop-state ok\n");
     return fails != 0;
 }

@@ -910,14 +910,17 @@ void mui_aa_pop_closed(mui_aa_pop_t* s, int by_deactivate, uint32_t now_ms) {
     s->closed_ms = now_ms;
 }
 
-long mui_aa_pop_fit(long want, long flip_end, long size, long screen) {
-    if (want + size <= screen) {
-        return want < 0 ? 0 : want;
+long mui_aa_pop_fit(long want, long flip_end, long size, long lo, long hi) {
+    if (want >= lo && want + size <= hi) {
+        return want;
     }
-    if (flip_end - size >= 0) {
+    if (want < lo && lo + size <= hi) {
+        return lo;
+    }
+    if (flip_end <= hi && flip_end - size >= lo) {
         return flip_end - size;
     }
-    return screen - size > 0 ? screen - size : 0;
+    return hi - size > lo ? hi - size : lo;
 }
 
 long mui_aa_numeric_clamp(long v, long lo, long hi) {
