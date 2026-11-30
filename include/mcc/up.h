@@ -763,8 +763,10 @@ Object* UP_NewTitle(const struct TagItem* tags);
 #define MUIC_UP_Graph "UP-Graph.mcc"
 
 /* ---- Gap B5 rest: UP-Listtree (0x46) and UP-NList (0x47) answer the third-party Listtree.mcc / NList.mcc ids; UP-Thebar (0x48) answers
- * TheBar.mcc. Ids are copied from the public Listtree_mcc.h, NList_mcc.h and TheBar_mcc.h (github.com/amiga-mui) and are kept only
- * when the system header has not defined them. Message layouts marked "layout unverified" follow the autodocs, not a read header. ---- */
+ * TheBar.mcc. Ids and message layouts were checked against: NList_mcc.h (github.com/amiga-mui/nlist master, (C) 2001-2021 NList Open
+ * Source Team), TheBar_mcc.h (github.com/amiga-mui/thebar master, THEBAR_VERSION 21) and Listtree_mcc.h (AROS Zune, no version). They
+ * are kept only when the system header has not defined them. Items marked "unverified" are not in those headers and follow the
+ * Listtree autodoc from memory. ---- */
 #define UP_CLS_LISTTREE 0x46
 #define UP_CLS_NLIST 0x47
 #define UP_CLS_THEBAR 0x48
@@ -824,9 +826,59 @@ struct MUIP_Listtree_Remove { /* also the Open and Close message */
     APTR ListNode, TreeNode;
     ULONG Flags;
 };
-struct MUIP_Listtree_GetNr { /* layout unverified */
+struct MUIP_Listtree_GetNr {
     ULONG MethodID;
     APTR TreeNode;
+    ULONG Flags;
+};
+#endif
+#ifndef MUIA_Listtree_SortHook
+#define MUIA_Listtree_DoubleClick 0x8002000d    /* ISGN LONG: MUIV_Listtree_DoubleClick_*; notifies the mode on a double click (unverified) */
+#define MUIA_Listtree_SortHook 0x80020010       /* ISG struct Hook* (hook, node1, node2) or MUIV_Listtree_SortHook_* */
+#define MUIA_Listtree_Format 0x80020014         /* I.. STRPTR: only the column count (commas + 1, at most 5) is used */
+#define MUIA_Listtree_Title 0x80020015          /* I.. TRUE = ask the display hook with node NULL, else the STRPTR of column 0 */
+#define MUIA_Listtree_ConstructHook 0x80020016  /* I.. struct Hook* (hook, pool NULL, user) returns the user data, or _String */
+#define MUIA_Listtree_DestructHook 0x80020017   /* I.. struct Hook* (hook, pool NULL, user), or _String */
+#define MUIA_Listtree_DisplayHook 0x80020018    /* I.. struct Hook* (hook, char** array (array[-1] = row), tree node or NULL) */
+#define MUIM_Listtree_Rename 0x8002000c
+#define MUIM_Listtree_Sort 0x80020029           /* unverified: not in the AROS header */
+#define MUIM_Listtree_FindName 0x8002003c
+#define MUIV_Listtree_ConstructHook_String (-1) /* unverified value */
+#define MUIV_Listtree_DestructHook_String (-1)  /* unverified value */
+#define MUIV_Listtree_SortHook_Head 0           /* unverified values */
+#define MUIV_Listtree_SortHook_Tail (-1)
+#define MUIV_Listtree_SortHook_LeavesTop (-2)
+#define MUIV_Listtree_SortHook_LeavesMixed (-3)
+#define MUIV_Listtree_SortHook_LeavesBottom (-4)
+#define MUIV_Listtree_DoubleClick_Off (-1)      /* unverified values */
+#define MUIV_Listtree_DoubleClick_Default (-2)
+#define MUIV_Listtree_DoubleClick_Tree (-3)
+#define MUIV_Listtree_DoubleClick_All (-4)
+#define MUIV_Listtree_FindName_ListNode_Root 0
+#define MUIV_Listtree_FindName_ListNode_Active (-2)
+#define MUIV_Listtree_FindName_Flags_Visible (1 << 14)
+#define MUIV_Listtree_FindName_Flags_SameLevel (1 << 15)
+#define MUIV_Listtree_Rename_TreeNode_Active (-2)
+#define MUIV_Listtree_Rename_Flags_User (1 << 8)
+#define MUIV_Listtree_Rename_Flags_NoRefresh (1 << 9)
+#ifndef MUIV_Listtree_Insert_PrevNode_Sorted
+#define MUIV_Listtree_Insert_PrevNode_Sorted (-4)
+#endif
+struct MUIP_Listtree_Rename {
+    ULONG MethodID;
+    APTR TreeNode;
+    STRPTR NewName;
+    ULONG Flags;
+};
+struct MUIP_Listtree_FindName {
+    ULONG MethodID;
+    APTR ListNode;
+    STRPTR Name;
+    ULONG Flags;
+};
+struct MUIP_Listtree_Sort { /* unverified */
+    ULONG MethodID;
+    APTR ListNode;
     ULONG Flags;
 };
 #endif
@@ -884,6 +936,58 @@ struct MUIP_NList_GetEntry {
     APTR* entry;
 };
 #endif
+#ifndef MUIA_NList_CompareHook
+#define MUIA_NList_CompareHook 0x9d510050 /* ISG struct Hook* (hook, entry1, entry2): < 0 puts entry1 first; without it strings use Stricmp */
+#define MUIM_NList_Sort 0x9d51007d
+struct MUIP_NList_Sort {
+    ULONG MethodID;
+};
+struct MUIP_NList_Exchange {
+    ULONG MethodID;
+    LONG pos1, pos2;
+};
+struct MUIP_NList_Jump {
+    ULONG MethodID;
+    LONG pos;
+};
+#endif
+#ifndef MUIA_TheBar_Images
+#define MUIM_TheBar_Sort 0xF76B0236       /* LONG obj[]: button IDs in the new order, ending in -1 */
+#define MUIA_TheBar_Images 0xF76B0238     /* I.. struct MUIS_TheBar_Brush**: one brush per image index */
+#define MUIA_TheBar_Pics 0xF76B0239       /* I.. STRPTR*: one file name per image index (loaded by UP-Dtpic) */
+#define MUIA_TheBar_PicsDrawer 0xF76B023A /* I.. STRPTR: drawer joined in front of each Pics name */
+#define MUIA_TheBar_Strip 0xF76B0241      /* I.. STRPTR: not supported (UP-Dtpic cannot crop a strip) */
+#define MUIA_TheBar_StripBrush 0xF76B0242 /* I.. struct MUIS_TheBar_Brush*: cells cut by StripRows/Cols/HSpace/VSpace */
+#define MUIA_TheBar_LabelPos 0xF76B0245   /* I.G MUIV_TheBar_LabelPos_* */
+#define MUIA_TheBar_DragBar 0xF76B0247    /* I.G BOOL: a grip bar in front of the buttons */
+#define MUIA_TheBar_StripRows 0xF76B025B
+#define MUIA_TheBar_StripCols 0xF76B025C
+#define MUIA_TheBar_StripHSpace 0xF76B025D
+#define MUIA_TheBar_StripVSpace 0xF76B025E
+#define MUIV_TheBar_LabelPos_Bottom 0
+#define MUIV_TheBar_LabelPos_Top 1
+#define MUIV_TheBar_LabelPos_Right 2
+#define MUIV_TheBar_LabelPos_Left 3
+#define BRFLG_ARGB (1 << 0)
+#define BRFLG_AlphaMask (1 << 1)
+#define BRFLG_ColorRGB8 (1 << 2)
+#define BRFLG_EmptyAlpha (1 << 16)
+struct MUIS_TheBar_Brush {
+    APTR data;
+    UWORD dataWidth, dataHeight, dataTotalWidth;
+    UWORD left, top, width, height;
+    ULONG* colors;
+    ULONG numColors;
+    ULONG trColor;
+    ULONG compressedSize; /* 0 = not compressed, else ByteRun1 */
+    ULONG flags;
+    ULONG reserved[4];
+};
+struct MUIP_TheBar_Sort {
+    ULONG MethodID;
+    LONG obj[1];
+};
+#endif
 /* TheBar.mcc ids (TheBar_mcc.h, TBTAGBASE 0xF76B022C): UP-Thebar answers these */
 #ifndef MUIA_TheBar_Buttons
 #define MUIM_TheBar_AddButton 0xF76B022F /* struct MUIP_TheBar_AddButton */
@@ -896,7 +1000,7 @@ struct MUIP_NList_GetEntry {
 #define MUIM_TheBar_Notify 0xF76B0239 /* struct MUIP_TheBar_Notify: MUIM_Notify on the button of ID */
 #define MUIM_TheBar_NoNotifySetAttr 0xF76B023B
 #define MUIA_TheBar_Buttons 0xF76B0237 /* I struct MUIS_TheBar_Button*, img MUIV_TheBar_End ends it; obj is filled */
-#define MUIA_TheBar_ViewMode 0xF76B023B /* ISG: MUIV_TheBar_ViewMode_*; the text shows in every mode (no images here) */
+#define MUIA_TheBar_ViewMode 0xF76B023B /* ISG: MUIV_TheBar_ViewMode_*; Text = label only, Gfx = image only, TextGfx = both */
 #define MUIV_TheBar_Attr_Hide 0xF76B022C
 #define MUIV_TheBar_Attr_Sleep 0xF76B022D
 #define MUIV_TheBar_Attr_Disabled 0xF76B022E

@@ -60,4 +60,30 @@ extern const struct aa_class_desc aaflexgroup_class_desc, aaiconimage_class_desc
 #define MUIM_DisconnectParent 0x90421d01 /* Zune/OpenMUI Notify (MUIB_ZUNE|0x1d01) */
 #endif
 
+#include <string.h>
+#include <exec/memory.h>
+#include <proto/exec.h>
+
+/* Grow a FreeVec-owned array to hold need items (doubling); FALSE when out of memory. Shared by UP-Listtree/NList and UP-Thebar. */
+static inline int aa_grow(void** arr, LONG* cap, LONG need, ULONG size) {
+    void* p;
+    LONG c;
+    if (need <= *cap) {
+        return 1;
+    }
+    c = *cap > 0 ? *cap * 2 : 16;
+    while (c < need) c *= 2;
+    p = AllocVec((ULONG)c * size, MEMF_ANY);
+    if (p == NULL) {
+        return 0;
+    }
+    if (*arr != NULL) {
+        memcpy(p, *arr, (size_t)*cap * size);
+        FreeVec(*arr);
+    }
+    *arr = p;
+    *cap = c;
+    return 1;
+}
+
 #endif

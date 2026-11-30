@@ -33,6 +33,7 @@ typedef struct lt_node {
     struct MUIS_Listtree_TreeNode tn; /* first: the pointer the application sees */
     struct lt_node* parent;
     LONG depth;
+    STRPTR own; /* a name set by MUIM_Listtree_Rename */
 } lt_node;
 
 typedef struct aalt_data {
@@ -50,34 +51,61 @@ typedef struct aalt_data {
     APTR* ent;
     LONG n, cap, nactive, dbl;
     int copy, cols;
-    struct Hook* disp;
+    struct Hook* disp; /* DisplayHook (both kinds) */
     STRPTR title;
+    int cell;                 /* the tree uses UPA_List_CellHook (DisplayHook, Format or Title given) */
+    struct Hook *con, *des;   /* Listtree Construct/DestructHook (copy covers the _String values) */
+    struct Hook* cmp;         /* NList CompareHook */
+    ULONG sortv;              /* Listtree SortHook: a Hook* or MUIV_Listtree_SortHook_* */
+    LONG ltdbl;               /* MUIA_Listtree_DoubleClick mode */
 } aalt_data;
 
 static struct MUI_CustomClass *g_listtree_class, *g_nlist_class;
 
-static int aalt_grow(void** arr, LONG* cap, LONG need, ULONG size) {
-    void* p;
-    LONG c;
-    if (need <= *cap) {
-        return 1;
-    }
-    c = *cap > 0 ? *cap * 2 : 16;
-    while (c < need) c *= 2;
-    p = AllocVec((ULONG)c * size, MEMF_ANY);
-    if (p == NULL) {
-        return 0;
-    }
-    if (*arr != NULL) {
-        memcpy(p, *arr, (size_t)*cap * size);
-        FreeVec(*arr);
-    }
-    *arr = p;
-    *cap = c;
-    return 1;
+/* Ask the DisplayHook for one row: object = char* array (array[-1] = row), message = the entry (NULL = title row). */
+static const char* aalt_cols(aalt_data* d, LONG row, LONG col, APTR e) {
+    char* slot[AALT_COLS + 1];
+    char** arr = slot + 1;
+    memset(slot, 0, sizeof slot);
+    slot[0] = (char*)(intptr_t)row;
+    CallHookPkt(d->disp, arr, e);
+    return col >= 0 && col < AALT_COLS && arr[col] != NULL ? arr[col] : "";
 }
 
 /* ---- Listtree ---- */
+
+static const char* lt_name(const lt_node* x) { return x->tn.tn_Name != NULL ? (const char*)x->tn.tn_Name : ""; }
+
+static APTR lt_construct(aalt_data* d, APTR u) { /* ConstructHook: (hook, pool NULL, user data) */
+    if (d->copy && u != NULL) {
+        size_t len = strlen((const char*)u) + 1;
+        APTR c = AllocVec((ULONG)len, MEMF_ANY);
+        if (c != NULL) memcpy(c, u, len);
+        return c;
+    }
+    return d->con != NULL ? (APTR)CallHookPkt(d->con, NULL, u) : u;
+}
+
+static void lt_unuser(aalt_data* d, lt_node* x) { /* DestructHook: (hook, pool NULL, user data) */
+    if (x->tn.tn_User != NULL) {
+        if (d->copy) FreeVec(x->tn.tn_User);
+        else if (d->des != NULL) CallHookPkt(d->des, NULL, x->tn.tn_User);
+    }
+    x->tn.tn_User = NULL;
+}
+
+/* < 0: x sorts before y. SortHook values: Head/Tail keep insert order, Leaves* order leaves against lists then compare names, else a
+ * Hook called as (hook, node1, node2). */
+static LONG lt_cmp(const aalt_data* d, lt_node* x, lt_node* y) {
+    LONG s = (LONG)d->sortv;
+    int lx = (x->tn.tn_Flags & TNF_LIST) != 0, ly = (y->tn.tn_Flags & TNF_LIST) != 0;
+    if (s == MUIV_Listtree_SortHook_Head) return -1;
+    if (s == MUIV_Listtree_SortHook_Tail) return 1;
+    if (s == MUIV_Listtree_SortHook_LeavesTop && lx != ly) return lx ? 1 : -1;
+    if (s == MUIV_Listtree_SortHook_LeavesBottom && lx != ly) return lx ? -1 : 1;
+    if (s >= MUIV_Listtree_SortHook_LeavesBottom && s <= MUIV_Listtree_SortHook_LeavesTop) return (LONG)Stricmp((CONST_STRPTR)lt_name(x), (CONST_STRPTR)lt_name(y));
+    return (LONG)CallHookPkt((struct Hook*)(uintptr_t)d->sortv, x, y);
+}
 
 static LONG lt_index(const aalt_data* d, const lt_node* x) {
     LONG i;
@@ -117,7 +145,7 @@ static LONG lt_row_of(const aalt_data* d, const lt_node* x) {
 static void lt_refresh(aalt_data* d) {
     LONG i = 0;
     d->nvis = 0;
-    if (aalt_grow((void**)&d->vis, &d->viscap, d->nn, sizeof(LONG))) {
+    if (aa_grow((void**)&d->vis, &d->viscap, d->nn, sizeof(LONG))) {
         while (i < d->nn) {
             lt_node* x = d->node[i];
             d->vis[d->nvis++] = i;
@@ -131,19 +159,21 @@ static void lt_refresh(aalt_data* d) {
 
 static const char* lt_text(struct Hook* hook, Object* obj, UP_ListCell* cell) {
     aalt_data* d = (aalt_data*)hook->h_Data;
-    const lt_node* x;
+    lt_node* x;
     size_t k = 0, room = sizeof d->row - 1;
-    LONG i;
+    LONG i, col = d->cell ? cell->col : 0;
     const char* s;
     (void)obj;
-    if (cell->row < 0 || cell->row >= d->nvis) return "";
+    if (cell->row < 0) return d->disp != NULL ? aalt_cols(d, -1, col, NULL) : col == 0 && d->title != NULL ? (const char*)d->title : "";
+    if (cell->row >= d->nvis) return "";
     x = d->node[d->vis[cell->row]];
+    if (d->disp != NULL && col > 0) return aalt_cols(d, cell->row, col, x);
     for (i = 0; i < x->depth && k + 2 <= room; i++) d->row[k++] = ' ', d->row[k++] = ' ';
     if (k + 2 <= room) {
         d->row[k++] = (x->tn.tn_Flags & TNF_LIST) ? ((x->tn.tn_Flags & TNF_OPEN) ? '-' : '+') : ' ';
         d->row[k++] = ' ';
     }
-    for (s = x->tn.tn_Name != NULL ? (const char*)x->tn.tn_Name : ""; *s != '\0' && k < room; s++) d->row[k++] = *s;
+    for (s = d->disp != NULL ? aalt_cols(d, cell->row, 0, x) : lt_name(x); *s != '\0' && k < room; s++) d->row[k++] = *s;
     d->row[k] = '\0';
     return d->row;
 }
@@ -161,8 +191,18 @@ static ULONG lt_insert(Object* obj, aalt_data* d, struct MUIP_Listtree_Insert* m
     lt_node *p = lt_listnode(d, m->ListNode), *x;
     LONG a, b, pos, pi, len = m->Name != NULL ? (LONG)strlen((const char*)m->Name) : 0;
     (void)obj;
-    if (!lt_kids(d, p, &a, &b) || !aalt_grow((void**)&d->node, &d->ncap, d->nn + 1, sizeof(lt_node*))) return 0;
-    if ((LONG)(uintptr_t)m->PrevNode == MUIV_Listtree_Insert_PrevNode_Head) {
+    if (!lt_kids(d, p, &a, &b) || !aa_grow((void**)&d->node, &d->ncap, d->nn + 1, sizeof(lt_node*))) return 0;
+    x = AllocVec(sizeof *x + (ULONG)len + 1, MEMF_CLEAR);
+    if (x == NULL) return 0;
+    x->tn.tn_Name = (STRPTR)(x + 1);
+    if (len > 0) memcpy(x->tn.tn_Name, m->Name, (size_t)len);
+    x->tn.tn_Flags = (UWORD)(m->Flags & (TNF_OPEN | TNF_LIST));
+    x->tn.tn_User = lt_construct(d, m->User);
+    if ((LONG)(uintptr_t)m->PrevNode == MUIV_Listtree_Insert_PrevNode_Sorted) {
+        for (pos = a; pos < b; pos = lt_end(d, pos)) { /* step over the direct children */
+            if (lt_cmp(d, x, d->node[pos]) < 0) break;
+        }
+    } else if ((LONG)(uintptr_t)m->PrevNode == MUIV_Listtree_Insert_PrevNode_Head) {
         pos = a;
     } else if ((LONG)(uintptr_t)m->PrevNode == MUIV_Listtree_Insert_PrevNode_Tail) {
         pos = b;
@@ -170,12 +210,6 @@ static ULONG lt_insert(Object* obj, aalt_data* d, struct MUIP_Listtree_Insert* m
         pi = lt_index(d, (lt_node*)m->PrevNode);
         pos = pi >= a && pi < b ? lt_end(d, pi) : b;
     }
-    x = AllocVec(sizeof *x + (ULONG)len + 1, MEMF_CLEAR);
-    if (x == NULL) return 0;
-    x->tn.tn_Name = (STRPTR)(x + 1);
-    if (len > 0) memcpy(x->tn.tn_Name, m->Name, (size_t)len);
-    x->tn.tn_Flags = (UWORD)(m->Flags & (TNF_OPEN | TNF_LIST));
-    x->tn.tn_User = m->User;
     x->parent = p;
     x->depth = p != NULL ? p->depth + 1 : 0;
     memmove(&d->node[pos + 1], &d->node[pos], (size_t)(d->nn - pos) * sizeof(lt_node*));
@@ -192,6 +226,8 @@ static void lt_cut(aalt_data* d, LONG a, LONG b) { /* frees nodes [a, b) */
     LONG i;
     for (i = a; i < b; i++) {
         if (d->node[i] == d->active) d->active = NULL;
+        lt_unuser(d, d->node[i]);
+        if (d->node[i]->own != NULL) FreeVec(d->node[i]->own);
         FreeVec(d->node[i]);
     }
     memmove(&d->node[a], &d->node[b], (size_t)(d->nn - b) * sizeof(lt_node*));
@@ -264,22 +300,72 @@ static ULONG lt_getentry(const aalt_data* d, struct MUIP_Listtree_GetEntry* m) {
     return pos == MUIV_Listtree_GetEntry_Position_Tail && last >= 0 ? (ULONG)(uintptr_t)d->node[last] : 0;
 }
 
+static ULONG lt_findname(const aalt_data* d, struct MUIP_Listtree_FindName* m) {
+    const lt_node* p = lt_listnode(d, m->ListNode);
+    LONG a, b, i;
+    if (!lt_kids(d, p, &a, &b)) return 0;
+    for (i = a; i < b; i++) {
+        lt_node* x = d->node[i];
+        if ((m->Flags & MUIV_Listtree_FindName_Flags_SameLevel) && x->depth != (p != NULL ? p->depth + 1 : 0)) continue;
+        if ((m->Flags & MUIV_Listtree_FindName_Flags_Visible) && lt_row_of(d, x) < 0) continue;
+        if (Stricmp((CONST_STRPTR)lt_name(x), (CONST_STRPTR)(m->Name != NULL ? (const char*)m->Name : "")) == 0) return (ULONG)(uintptr_t)x;
+    }
+    return 0;
+}
+
+static ULONG lt_rename(aalt_data* d, struct MUIP_Listtree_Rename* m) {
+    lt_node* x = (LONG)(uintptr_t)m->TreeNode == MUIV_Listtree_Rename_TreeNode_Active ? d->active : (lt_node*)m->TreeNode;
+    if (lt_index(d, x) < 0) return 0;
+    if (m->Flags & MUIV_Listtree_Rename_Flags_User) {
+        lt_unuser(d, x);
+        x->tn.tn_User = lt_construct(d, m->NewName);
+    } else {
+        size_t len = m->NewName != NULL ? strlen((const char*)m->NewName) + 1 : 1;
+        STRPTR s = AllocVec((ULONG)len, MEMF_CLEAR);
+        if (s == NULL) return 0;
+        if (m->NewName != NULL) memcpy(s, m->NewName, len);
+        if (x->own != NULL) FreeVec(x->own);
+        x->own = x->tn.tn_Name = s;
+    }
+    if (!(m->Flags & MUIV_Listtree_Rename_Flags_NoRefresh)) lt_refresh(d);
+    return (ULONG)(uintptr_t)x;
+}
+
+/* Sort the direct children of ListNode with the SortHook; each child moves with its subtree. Stable insertion sort. */
+static ULONG lt_sort(aalt_data* d, struct MUIP_Listtree_Sort* m) {
+    LONG a, b, i, j, k = 0, n = 0, *st;
+    lt_node** tmp;
+    if (d->sortv == (ULONG)MUIV_Listtree_SortHook_Head || d->sortv == (ULONG)MUIV_Listtree_SortHook_Tail) return 0;
+    if (!lt_kids(d, lt_listnode(d, m->ListNode), &a, &b) || b - a < 2) return 0;
+    st = AllocVec((ULONG)(b - a) * sizeof(LONG), MEMF_ANY);
+    tmp = AllocVec((ULONG)(b - a) * sizeof(lt_node*), MEMF_ANY);
+    if (st != NULL && tmp != NULL) {
+        for (i = a; i < b; i = lt_end(d, i)) {
+            for (j = n; j > 0 && lt_cmp(d, d->node[i], d->node[st[j - 1]]) < 0; j--) st[j] = st[j - 1];
+            st[j] = i, n++;
+        }
+        for (i = 0; i < n; i++) {
+            for (j = st[i]; j < lt_end(d, st[i]); j++) tmp[k++] = d->node[j];
+        }
+        memcpy(&d->node[a], tmp, (size_t)(b - a) * sizeof(lt_node*));
+        lt_refresh(d);
+    }
+    if (st != NULL) FreeVec(st);
+    if (tmp != NULL) FreeVec(tmp);
+    return 0;
+}
+
 /* ---- NList ---- */
 
 static const char* nl_text(struct Hook* hook, Object* obj, UP_ListCell* cell) {
     aalt_data* d = (aalt_data*)hook->h_Data;
-    char* slot[AALT_COLS + 1];
-    char** arr = slot + 1;
     APTR e;
     (void)obj;
     if (cell->col < 0 || cell->col >= AALT_COLS || cell->row >= d->n) return "";
     if (cell->row < 0 && d->disp == NULL) return cell->col == 0 && d->title != NULL ? (const char*)d->title : "";
     e = cell->row < 0 ? NULL : d->ent[cell->row];
     if (d->disp == NULL) return cell->col == 0 && e != NULL ? (const char*)e : "";
-    memset(slot, 0, sizeof slot);
-    slot[0] = (char*)(intptr_t)cell->row; /* array[-1]: the row */
-    CallHookPkt(d->disp, arr, e);
-    return arr[cell->col] != NULL ? arr[cell->col] : "";
+    return aalt_cols(d, cell->row, cell->col, e);
 }
 
 static void nl_refresh(aalt_data* d) {
@@ -290,7 +376,7 @@ static void nl_refresh(aalt_data* d) {
 }
 
 static int nl_put(aalt_data* d, APTR e, LONG pos) {
-    if (e == NULL || !aalt_grow((void**)&d->ent, &d->cap, d->n + 1, sizeof(APTR))) return 0;
+    if (e == NULL || !aa_grow((void**)&d->ent, &d->cap, d->n + 1, sizeof(APTR))) return 0;
     if (d->copy) {
         size_t len = strlen((const char*)e) + 1;
         APTR c = AllocVec((ULONG)len, MEMF_ANY);
@@ -305,9 +391,20 @@ static int nl_put(aalt_data* d, APTR e, LONG pos) {
     return 1;
 }
 
-static LONG nl_inspos(const aalt_data* d, LONG pos) {
+/* > 0: a sorts after b. CompareHook (hook, entry1, entry2); without one, plain string entries compare by Stricmp. */
+static LONG nl_cmp(const aalt_data* d, APTR a, APTR b) {
+    if (d->cmp != NULL) return (LONG)CallHookPkt(d->cmp, a, b);
+    return d->disp == NULL ? (LONG)Stricmp((CONST_STRPTR)a, (CONST_STRPTR)b) : 0;
+}
+
+static LONG nl_inspos(const aalt_data* d, LONG pos, APTR e) {
+    LONG i = 0;
+    if (pos == MUIV_NList_Insert_Sorted && e != NULL) {
+        while (i < d->n && nl_cmp(d, d->ent[i], e) <= 0) i++;
+        return i;
+    }
     if (pos == MUIV_NList_Insert_Active) return d->nactive >= 0 ? d->nactive : d->n;
-    if (pos < 0 || pos > d->n) return d->n; /* Sorted (no sort hook here) and Bottom */
+    if (pos < 0 || pos > d->n) return d->n; /* Bottom */
     return pos;
 }
 
@@ -327,8 +424,8 @@ static LONG nl_pos(const aalt_data* d, LONG pos) { /* GetEntry / Exchange / Jump
 
 static void aalt_clear(aalt_data* d) {
     LONG i;
-    for (i = 0; i < d->nn; i++) FreeVec(d->node[i]);
-    d->nn = 0, d->active = NULL;
+    if (d->nn > 0) lt_cut(d, 0, d->nn);
+    d->active = NULL;
     for (i = 0; d->copy && i < d->n; i++) FreeVec(d->ent[i]);
     d->n = 0, d->nactive = -1;
 }
@@ -353,11 +450,16 @@ static void aalt_tags(Object* obj, struct IClass* cl, aalt_data* d, struct TagIt
             break;
         case AALT_Pick: /* double click or Return */
             if (d->kind == AALT_K_TREE) {
-                if (d->active != NULL && (d->active->tn.tn_Flags & TNF_LIST)) {
+                int list = d->active != NULL && (d->active->tn.tn_Flags & TNF_LIST);
+                if (list && d->ltdbl != MUIV_Listtree_DoubleClick_Off) {
                     d->active->tn.tn_Flags ^= TNF_OPEN;
                     lt_refresh(d);
                 }
-                SetSuperAttrs(cl, obj, MUIA_Listview_DoubleClick, TRUE, TAG_DONE);
+                if (d->ltdbl == MUIV_Listtree_DoubleClick_Off || (d->ltdbl == MUIV_Listtree_DoubleClick_Tree && !list)) {
+                    SetSuperAttrs(cl, obj, MUIA_Listview_DoubleClick, TRUE, TAG_DONE);
+                } else {
+                    SetSuperAttrs(cl, obj, MUIA_Listtree_DoubleClick, (ULONG)d->ltdbl, MUIA_Listview_DoubleClick, TRUE, TAG_DONE);
+                }
             } else {
                 d->dbl = v;
                 SetSuperAttrs(cl, obj, MUIA_NList_DoubleClick, (ULONG)v, MUIA_Listview_DoubleClick, TRUE, TAG_DONE);
@@ -376,6 +478,15 @@ static void aalt_tags(Object* obj, struct IClass* cl, aalt_data* d, struct TagIt
                 d->nactive = v >= 0 && v < d->n ? v : -1;
                 nl_refresh(d);
             }
+            break;
+        case MUIA_Listtree_DoubleClick:
+            d->ltdbl = v;
+            break;
+        case MUIA_Listtree_SortHook:
+            d->sortv = t->ti_Data;
+            break;
+        case MUIA_NList_CompareHook:
+            d->cmp = (struct Hook*)(uintptr_t)t->ti_Data;
             break;
         case MUIA_Listtree_Quiet:
         case MUIA_NList_Quiet:
@@ -410,14 +521,26 @@ static ULONG aalt_new(struct IClass* cl, Object* obj, struct opSet* msg, int kin
     d->hook.h_Entry = (__typeof__(d->hook.h_Entry))(void (*)(void))HookEntry;
     d->hook.h_SubEntry = (__typeof__(d->hook.h_SubEntry))(void (*)(void))(kind == AALT_K_TREE ? lt_text : nl_text);
     d->hook.h_Data = d;
-    tl[k].ti_Tag = kind == AALT_K_TREE ? UPA_List_RowHook : UPA_List_CellHook, tl[k++].ti_Data = (ULONG)(uintptr_t)&d->hook;
-    tl[k].ti_Tag = UPA_List_DoublePick, tl[k++].ti_Data = TRUE;
-    tl[k].ti_Tag = UPA_List_Count, tl[k++].ti_Data = 0;
-    if (kind == AALT_K_NLIST) {
-        const char* f = (const char*)GetTagData(MUIA_NList_Format, 0, tags);
-        ULONG ti = GetTagData(MUIA_NList_Title, 0, tags);
-        d->copy = (LONG)GetTagData(MUIA_NList_ConstructHook, 0, tags) == MUIV_NList_ConstructHook_String;
-        d->disp = (struct Hook*)(uintptr_t)GetTagData(MUIA_NList_DisplayHook, 0, tags);
+    {
+        int tree = kind == AALT_K_TREE;
+        const char* f = (const char*)GetTagData(tree ? MUIA_Listtree_Format : MUIA_NList_Format, 0, tags);
+        ULONG ti = GetTagData(tree ? MUIA_Listtree_Title : MUIA_NList_Title, 0, tags);
+        LONG ch = (LONG)GetTagData(tree ? MUIA_Listtree_ConstructHook : MUIA_NList_ConstructHook, 0, tags);
+        d->copy = ch == MUIV_NList_ConstructHook_String; /* MUIV_Listtree_ConstructHook_String has the same value */
+        d->disp = (struct Hook*)(uintptr_t)GetTagData(tree ? MUIA_Listtree_DisplayHook : MUIA_NList_DisplayHook, 0, tags);
+        if (tree) {
+            LONG dh = (LONG)GetTagData(MUIA_Listtree_DestructHook, 0, tags);
+            d->con = ch != 0 && !d->copy ? (struct Hook*)(uintptr_t)ch : NULL;
+            d->des = dh != 0 && dh != MUIV_Listtree_DestructHook_String ? (struct Hook*)(uintptr_t)dh : NULL;
+            d->sortv = GetTagData(MUIA_Listtree_SortHook, (ULONG)MUIV_Listtree_SortHook_Tail, tags);
+            d->ltdbl = (LONG)GetTagData(MUIA_Listtree_DoubleClick, (ULONG)MUIV_Listtree_DoubleClick_Default, tags);
+        } else {
+            d->cmp = (struct Hook*)(uintptr_t)GetTagData(MUIA_NList_CompareHook, 0, tags);
+        }
+        d->cell = !tree || d->disp != NULL || f != NULL || ti != 0;
+        tl[k].ti_Tag = d->cell ? UPA_List_CellHook : UPA_List_RowHook, tl[k++].ti_Data = (ULONG)(uintptr_t)&d->hook;
+        tl[k].ti_Tag = UPA_List_DoublePick, tl[k++].ti_Data = TRUE;
+        tl[k].ti_Tag = UPA_List_Count, tl[k++].ti_Data = 0;
         for (; f != NULL && *f != '\0'; f++) d->cols += *f == ',' && d->cols < AALT_COLS;
         memset(&cols, 0, sizeof cols);
         cols.n = d->cols;
@@ -427,8 +550,10 @@ static ULONG aalt_new(struct IClass* cl, Object* obj, struct opSet* msg, int kin
             d->title = ti != TRUE ? (STRPTR)ti : NULL;
             tl[k].ti_Tag = UPA_List_Title, tl[k++].ti_Data = TRUE;
         }
-        tl[k].ti_Tag = UPA_List_MultiSelect, tl[k++].ti_Data = GetTagData(MUIA_NList_MultiSelect, UPV_List_MultiSelect_None, tags);
-        tl[k].ti_Tag = UPA_List_Input, tl[k++].ti_Data = GetTagData(MUIA_NList_Input, TRUE, tags);
+        if (!tree) {
+            tl[k].ti_Tag = UPA_List_MultiSelect, tl[k++].ti_Data = GetTagData(MUIA_NList_MultiSelect, UPV_List_MultiSelect_None, tags);
+            tl[k].ti_Tag = UPA_List_Input, tl[k++].ti_Data = GetTagData(MUIA_NList_Input, TRUE, tags);
+        }
     }
 #ifdef UP_MCC_LIBRARY
     /* .mcc build: this library holds only its own class slots, so the list and its scroller are made by name */
@@ -476,6 +601,7 @@ static ULONG aalt_get(struct IClass* cl, Object* obj, struct opGet* msg) {
         switch (msg->opg_AttrID) {
         case MUIA_Listtree_Active: *s = (ULONG)(uintptr_t)d->active; return TRUE;
         case MUIA_Listtree_Quiet: *s = (ULONG)d->quiet; return TRUE;
+        case MUIA_Listtree_DoubleClick: *s = (ULONG)d->ltdbl; return TRUE;
         case MUIA_List_Active: *s = (ULONG)lt_row_of(d, d->active); return TRUE;
         case MUIA_List_Entries: *s = (ULONG)d->nvis; return TRUE;
         }
@@ -505,16 +631,17 @@ static ULONG aalt_nlist_method(Object* obj, aalt_data* d, Msg msg, int* done) {
         return 0;
     case MUIM_NList_Insert: {
         struct MUIP_NList_Insert* m = (struct MUIP_NList_Insert*)msg;
-        p = nl_inspos(d, m->pos);
+        p = nl_inspos(d, m->pos, NULL);
         for (i = 0; m->entries != NULL && (m->count < 0 ? m->entries[i] != NULL : i < m->count); i++) {
-            if (nl_put(d, m->entries[i], p)) p++;
+            LONG q = m->pos == MUIV_NList_Insert_Sorted ? nl_inspos(d, m->pos, m->entries[i]) : p;
+            if (nl_put(d, m->entries[i], q)) p = q + 1;
         }
         nl_refresh(d);
         return 0;
     }
     case MUIM_NList_InsertSingle: {
         struct MUIP_NList_InsertSingle* m = (struct MUIP_NList_InsertSingle*)msg;
-        nl_put(d, m->entry, nl_inspos(d, m->pos));
+        nl_put(d, m->entry, nl_inspos(d, m->pos, m->entry));
         nl_refresh(d);
         return 0;
     }
@@ -530,27 +657,40 @@ static ULONG aalt_nlist_method(Object* obj, aalt_data* d, Msg msg, int* done) {
         *m->entry = p >= 0 && p < d->n ? d->ent[p] : NULL;
         return (ULONG)(uintptr_t)*m->entry;
     }
-    case MUIM_NList_Exchange: { /* layout unverified: pos1, pos2 */
-        LONG a = nl_pos(d, ((LONG*)msg)[1]), b = nl_pos(d, ((LONG*)msg)[2]);
+    case MUIM_NList_Sort: { /* stable insertion sort with nl_cmp; the active entry stays active */
+        APTR act = d->nactive >= 0 && d->nactive < d->n ? d->ent[d->nactive] : NULL;
+        for (i = 1; i < d->n; i++) {
+            t = d->ent[i];
+            for (p = i; p > 0 && nl_cmp(d, d->ent[p - 1], t) > 0; p--) d->ent[p] = d->ent[p - 1];
+            d->ent[p] = t;
+        }
+        for (i = 0; act != NULL && i < d->n; i++) {
+            if (d->ent[i] == act) d->nactive = i;
+        }
+        nl_refresh(d);
+        return 0;
+    }
+    case MUIM_NList_Exchange: {
+        LONG a = nl_pos(d, ((struct MUIP_NList_Exchange*)msg)->pos1), b = nl_pos(d, ((struct MUIP_NList_Exchange*)msg)->pos2);
         if (a >= 0 && a < d->n && b >= 0 && b < d->n) {
             t = d->ent[a], d->ent[a] = d->ent[b], d->ent[b] = t;
             nl_refresh(d);
         }
         return 0;
     }
-    case MUIM_NList_Jump: /* layout unverified: pos */
-        p = nl_pos(d, ((LONG*)msg)[1]);
+    case MUIM_NList_Jump:
+        p = nl_pos(d, ((struct MUIP_NList_Jump*)msg)->pos);
         if (d->list != NULL && p >= 0 && p < d->n) SetAttrs(d->list, UPA_List_First, (ULONG)p, TAG_DONE);
         return 0;
     case MUIM_NList_Redraw:
         nl_refresh(d);
         return 0;
-    case MUIM_NList_Select: { /* layout unverified: as MUIM_List_Select, forwarded to the UP-List */
+    case MUIM_NList_Select: { /* NList_mcc.h: pos, seltype, LONG* state, as MUIM_List_Select; forwarded to the UP-List */
         UP_ListSelect m = *(UP_ListSelect*)msg;
         m.MethodID = UPM_List_Select;
         return d->list != NULL ? DoMethodA(d->list, (Msg)&m) : 0;
     }
-    case MUIM_NList_NextSelected: { /* layout unverified: as MUIM_List_NextSelected */
+    case MUIM_NList_NextSelected: { /* NList_mcc.h: LONG* pos, as MUIM_List_NextSelected */
         UP_ListNextSelected m = *(UP_ListNextSelected*)msg;
         m.MethodID = UPM_List_NextSelected;
         return d->list != NULL ? DoMethodA(d->list, (Msg)&m) : 0;
@@ -589,6 +729,9 @@ static ULONG aalt_dispatch_c(struct IClass* cl, Object* obj, Msg msg, int kind) 
         case MUIM_Listtree_Open: return lt_open(d, (struct MUIP_Listtree_Remove*)msg, 1);
         case MUIM_Listtree_Close: return lt_open(d, (struct MUIP_Listtree_Remove*)msg, 0);
         case MUIM_Listtree_GetEntry: return lt_getentry(d, (struct MUIP_Listtree_GetEntry*)msg);
+        case MUIM_Listtree_FindName: return lt_findname(d, (struct MUIP_Listtree_FindName*)msg);
+        case MUIM_Listtree_Rename: return lt_rename(d, (struct MUIP_Listtree_Rename*)msg);
+        case MUIM_Listtree_Sort: return lt_sort(d, (struct MUIP_Listtree_Sort*)msg);
         case MUIM_Listtree_GetNr: {
             struct MUIP_Listtree_GetNr* m = (struct MUIP_Listtree_GetNr*)msg;
             return (ULONG)lt_row_of(d, (LONG)(uintptr_t)m->TreeNode == -2 ? d->active : (lt_node*)m->TreeNode);
