@@ -4398,3 +4398,378 @@
 *       <mcc/up.h>, UP-Register.mcc
 *
 ******/
+
+/****** UP-Window.mcc/UPA_Window_Themed ******
+*
+*   NAME
+*       UPA_Window_Themed -- attribute of UP-Window.mcc
+*
+*   FUNCTION
+*       BOOL, default TRUE: the window root object gets the theme window background (MUI_TH_WINDOW) when the root object is set. FALSE leaves the root as MUI draws it. Every other MUIA_Window_ attribute is MUI's.
+*
+*   INPUTS
+*       UPA_Window_Themed - access ISG. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Window.mcc, UPA_Application_Themed
+*
+******/
+
+/****** UP-Application.mcc/UPA_Application_Themed ******
+*
+*   NAME
+*       UPA_Application_Themed -- attribute of UP-Application.mcc
+*
+*   FUNCTION
+*       BOOL, default TRUE: the application themes the windows passed as MUIA_Application_Window (and later ones, while TRUE) like UP-Window does. FALSE turns that off. Every other MUIA_Application_ attribute is MUI's.
+*
+*   INPUTS
+*       UPA_Application_Themed - access ISG. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Application.mcc, UPA_Window_Themed
+*
+******/
+
+/****** UP-Flexgroup.mcc/UPA_Flexgroup_Spacing ******
+*
+*   NAME
+*       UPA_Flexgroup_Spacing -- attribute of UP-Flexgroup.mcc
+*
+*   FUNCTION
+*       ULONG, default 4: pixels between the children and between the wrapped rows.
+*
+*   INPUTS
+*       UPA_Flexgroup_Spacing - access ISG. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Flexgroup.mcc, UPM_Flexgroup_Relayout
+*
+******/
+
+/****** UP-Graph.mcc/UPA_Graph_Values ******
+*
+*   NAME
+*       UPA_Graph_Values -- attribute of UP-Graph.mcc
+*
+*   FUNCTION
+*       LONG*: Count values to plot. The array is owned by the application and is not copied; it must stay valid while set. Setting it redraws.
+*
+*   INPUTS
+*       UPA_Graph_Values - access ISG. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Graph.mcc, UPA_Graph_Count
+*
+******/
+
+/****** UP-Graph.mcc/UPA_Graph_Count ******
+*
+*   NAME
+*       UPA_Graph_Count -- attribute of UP-Graph.mcc
+*
+*   FUNCTION
+*       ULONG: the number of entries in the UPA_Graph_Values array. Setting it redraws.
+*
+*   INPUTS
+*       UPA_Graph_Count - access ISG. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Graph.mcc, UPA_Graph_Values
+*
+******/
+
+/****** UP-Graph.mcc/UPA_Graph_Min ******
+*
+*   NAME
+*       UPA_Graph_Min -- attribute of UP-Graph.mcc
+*
+*   FUNCTION
+*       LONG: the bottom of the scale. With Min and Max both 0 the scale follows the values. Setting it redraws.
+*
+*   INPUTS
+*       UPA_Graph_Min - access ISG. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Graph.mcc, UPA_Graph_Max
+*
+******/
+
+/****** UP-Graph.mcc/UPA_Graph_Max ******
+*
+*   NAME
+*       UPA_Graph_Max -- attribute of UP-Graph.mcc
+*
+*   FUNCTION
+*       LONG: the top of the scale. With Min and Max both 0 the scale follows the values. Setting it redraws.
+*
+*   INPUTS
+*       UPA_Graph_Max - access ISG. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Graph.mcc, UPA_Graph_Min
+*
+******/
+
+/****** UP-Iconimage.mcc/UPA_Iconimage_File ******
+*
+*   NAME
+*       UPA_Iconimage_File -- attribute of UP-Iconimage.mcc
+*
+*   FUNCTION
+*       char*: icon path without ".info", loaded with GetDiskObject (needs icon.library). The object owns the loaded DiskObject and frees it on the next set or dispose. A path that does not load leaves no image.
+*
+*   INPUTS
+*       UPA_Iconimage_File - access IS.. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Iconimage.mcc, UPA_Iconimage_DiskObject
+*
+******/
+
+/****** UP-Iconimage.mcc/UPA_Iconimage_DiskObject ******
+*
+*   NAME
+*       UPA_Iconimage_DiskObject -- attribute of UP-Iconimage.mcc
+*
+*   FUNCTION
+*       struct DiskObject*: the icon to show. Owned by the application, not freed by the object. Get returns the current one (also one loaded through UPA_Iconimage_File).
+*
+*   INPUTS
+*       UPA_Iconimage_DiskObject - access ISG. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Iconimage.mcc, UPA_Iconimage_File
+*
+******/
+
+/****** UP-Qrcode.mcc/UPA_Qrcode_Text ******
+*
+*   NAME
+*       UPA_Qrcode_Text -- attribute of UP-Qrcode.mcc
+*
+*   FUNCTION
+*       char*: the text to encode, copied. Versions 1..40, at most 2953 bytes (level L). Empty, NULL or longer text shows no code. Setting it re-encodes and relayouts when the side changes.
+*
+*   INPUTS
+*       UPA_Qrcode_Text - access ISG. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Qrcode.mcc, UPA_Qrcode_ECC
+*
+******/
+
+/****** UP-Qrcode.mcc/UPA_Qrcode_ECC ******
+*
+*   NAME
+*       UPA_Qrcode_ECC -- attribute of UP-Qrcode.mcc
+*
+*   FUNCTION
+*       LONG: error correction level, 0 L, 1 M, 2 Q, 3 H (default L; only the low two bits are used). Setting it re-encodes the text.
+*
+*   INPUTS
+*       UPA_Qrcode_ECC - access ISG. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Qrcode.mcc, UPA_Qrcode_Text
+*
+******/
+
+/****** UP-TextArea.mcc/UPA_TextArea_LookupCmd ******
+*
+*   NAME
+*       UPA_TextArea_LookupCmd -- attribute of UP-TextArea.mcc
+*
+*   FUNCTION
+*       STRPTR: command for TypeAndSpell and SuggestWord, run as "<cmd> <word>" through SystemTags; return code 0 means a known word, anything else gives DisplayBeep. Copied.
+*
+*   INPUTS
+*       UPA_TextArea_LookupCmd - access ISG. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-TextArea.mcc, UPA_TextArea_SuggestCmd
+*
+******/
+
+/****** UP-TextArea.mcc/UPA_TextArea_SuggestCmd ******
+*
+*   NAME
+*       UPA_TextArea_SuggestCmd -- attribute of UP-TextArea.mcc
+*
+*   FUNCTION
+*       STRPTR: command for SuggestWord, run as "<cmd> <word>" with its output going to T:. Each press replaces the word with the next output line. Copied.
+*
+*   INPUTS
+*       UPA_TextArea_SuggestCmd - access ISG. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-TextArea.mcc, UPA_TextArea_LookupCmd
+*
+******/
+
+/****** UP-Cycle.mcc/UPM_Cycle_Closed ******
+*
+*   NAME
+*       UPM_Cycle_Closed -- method of UP-Cycle.mcc
+*
+*   FUNCTION
+*       the popup window closed (MUIA_Window_Open went FALSE): finishes the close bookkeeping of the popup. Internal, sent by the class's own notification.
+*
+*   INPUTS
+*       UPM_Cycle_Closed - method id. Tag value from <mcc/up.h>.
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Cycle.mcc, UPM_Cycle_PushClose
+*
+******/
+
+/****** UP-Cycle.mcc/UPM_Cycle_Deactivated ******
+*
+*   NAME
+*       UPM_Cycle_Deactivated -- method of UP-Cycle.mcc
+*
+*   FUNCTION
+*       the popup window lost activation: queues the close of the popup unless a nested popup holds the activation. Internal, sent by the class's own notification.
+*
+*   INPUTS
+*       UPM_Cycle_Deactivated - method id. Tag value from <mcc/up.h>.
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Cycle.mcc, UPM_Cycle_Closed
+*
+******/
+
+/****** UP-Cycle.mcc/UPM_Cycle_Open ******
+*
+*   NAME
+*       UPM_Cycle_Open -- method of UP-Cycle.mcc
+*
+*   FUNCTION
+*       open the popup, pushed out of the button release through PushMethod; does nothing when the popup is already open or the object is not live. Internal.
+*
+*   INPUTS
+*       UPM_Cycle_Open - method id. Tag value from <mcc/up.h>.
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Cycle.mcc, UPM_Cycle_Closed
+*
+******/
+
+/****** UP-Cycle.mcc/UPM_Cycle_PushClose ******
+*
+*   NAME
+*       UPM_Cycle_PushClose -- method of UP-Cycle.mcc
+*
+*   FUNCTION
+*       queue the close of the popup window (a pick or Esc in it) so the window is not closed from inside its own notification; does nothing when the popup is not open. Internal.
+*
+*   INPUTS
+*       UPM_Cycle_PushClose - method id. Tag value from <mcc/up.h>.
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Cycle.mcc, UPM_Cycle_Deactivated
+*
+******/
+
+/****** UP-Flexgroup.mcc/UPM_Flexgroup_Relayout ******
+*
+*   NAME
+*       UPM_Flexgroup_Relayout -- method of UP-Flexgroup.mcc
+*
+*   FUNCTION
+*       private: queued with PushMethod by a layout whose wrapped height changed; runs MUIM_Group_InitChange and MUIM_Group_ExitChange once. A queued one is dropped on MUIM_Cleanup.
+*
+*   INPUTS
+*       UPM_Flexgroup_Relayout - method id. Tag value from <mcc/up.h>.
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Flexgroup.mcc, UPA_Flexgroup_Spacing
+*
+******/
+
+/****** UP-Imageadjust.mcc/UPM_Imageadjust_Pick ******
+*
+*   NAME
+*       UPM_Imageadjust_Pick -- method of UP-Imageadjust.mcc
+*
+*   FUNCTION
+*       msg: page (0 pattern, 1 vector), image index. A grid image was selected: selects it and makes it the spec. Internal, sent by the class's own notification.
+*
+*   INPUTS
+*       UPM_Imageadjust_Pick - method id. Tag value from <mcc/up.h>.
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Imageadjust.mcc, UPM_Imageadjust_Changed
+*
+******/
+
+/****** UP-Menu.mcc/UPM_Menu_Bar ******
+*
+*   NAME
+*       UPM_Menu_Bar -- method of UP-Menu.mcc
+*
+*   FUNCTION
+*       msg: LONG height. The menu sits in the UP-Menustrip screen bar: its title becomes a slim flat button of that height, lit while open, with the popup below the bar; also clears UPA_Menu_Cancelled. Only while the menu is not set up. Internal.
+*
+*   INPUTS
+*       UPM_Menu_Bar - method id. Tag value from <mcc/up.h>.
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Menu.mcc, UP-Menustrip.mcc, UPA_Menu_Cancelled
+*
+******/
+
+/****** UP-Menu.mcc/UPM_Menu_Cancel ******
+*
+*   NAME
+*       UPM_Menu_Cancel -- method of UP-Menu.mcc
+*
+*   FUNCTION
+*       Esc in the open popup: records the cancel (UPA_Menu_Cancelled set TRUE) and queues the popup close; does nothing when the popup is not open. Internal.
+*
+*   INPUTS
+*       UPM_Menu_Cancel - method id. Tag value from <mcc/up.h>.
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Menu.mcc, UPA_Menu_Cancelled, UPM_Menu_PushClose
+*
+******/
