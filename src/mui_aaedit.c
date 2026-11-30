@@ -117,6 +117,60 @@ int aaedit_clip_get(char* out, int cap) {
     return n < 0 ? 0 : n;
 }
 
+/* The whole clipboard text, no size limit: the raw IFF grows as it is read and decodes into a buffer of its size (text is never
+ * longer than its FTXT). Returns an AllocVec'd NUL-terminated string the caller FreeVecs, NULL when the unit holds no text. */
+char* aaedit_clip_get_all(int* len) {
+    struct MsgPort* port;
+    struct IOClipReq* io;
+    unsigned char *b = NULL, chunk[256];
+    char* out = NULL;
+    int raw = 0, have = 0, n = -1;
+    *len = 0;
+    io = aaedit_clip_open(&port);
+    if (io == NULL) {
+        return NULL;
+    }
+    io->io_Offset = 0;
+    io->io_ClipID = 0;
+    for (;;) {
+        io->io_Command = CMD_READ;
+        io->io_Data = (STRPTR)chunk;
+        io->io_Length = sizeof chunk;
+        if (DoIO((struct IORequest*)io) != 0 || io->io_Actual == 0) {
+            break;
+        }
+        if (have + (int)io->io_Actual > raw) {
+            int nr = raw * 2 + (int)sizeof chunk;
+            unsigned char* nb = (unsigned char*)AllocVec((ULONG)nr, MEMF_ANY);
+            if (nb == NULL) {
+                FreeVec(b);
+                b = NULL;
+                raw = have = 0;
+                continue; /* keep reading so the clipboard read ends cleanly */
+            }
+            if (have > 0) {
+                memcpy(nb, b, (size_t)have);
+            }
+            FreeVec(b);
+            b = nb;
+            raw = nr;
+        }
+        memcpy(b + have, chunk, (size_t)io->io_Actual);
+        have += (int)io->io_Actual;
+    }
+    aaedit_clip_close(io, port);
+    if (b != NULL && (out = (char*)AllocVec((ULONG)have + 2, MEMF_ANY)) != NULL) {
+        n = ftxt_decode(b, have, out, have + 1);
+    }
+    FreeVec(b);
+    if (n <= 0) {
+        FreeVec(out);
+        return NULL;
+    }
+    *len = n;
+    return out;
+}
+
 /* Each pixel once before the text: erasing the box, filling it in the outline colour and then in the face made every keystroke
  * flash the parent and ring colours across the whole box. The ring leaves the face as a cross of two holes, so its rounded
  * corners still sit on the ring. */

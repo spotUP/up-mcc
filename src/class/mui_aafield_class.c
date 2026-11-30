@@ -59,6 +59,14 @@ typedef struct aafield_data {
     LONG key;      /* UPA_Field_Key: last Up, Down, Esc or Tab raw code */
     int columns;   /* MUIA_BetterString_Columns: default width in characters, 0 = MUI default */
     int no_input;  /* MUIA_BetterString_NoInput: typing, pasting and cutting refused */
+    int stay_active;      /* MUIA_BetterString_StayActive: Return never advances, a click outside gives the activation back */
+    int keep_active;      /* a click outside landed while stay_active: the next ActiveObject change is undone */
+    Object* key_up;       /* MUIA_BetterString_KeyUpFocus: Up activates this object */
+    Object* key_down;     /* MUIA_BetterString_KeyDownFocus: Down activates this object */
+    const char* inactive; /* MUIA_BetterString_InactiveContents: shown muted while empty and inactive; not copied */
+    int no_shortcuts;     /* MUIA_BetterString_NoShortcuts: the Amiga-key clipboard and select-all keys stay with the window */
+    int select_active;    /* MUIA_BetterString_SelectOnActive: becoming the active object selects all */
+    int was_focus;        /* focus at the last ActiveObject change, for SelectOnActive */
     struct MUI_EventHandlerNode ehn;
     aatip_slot tip;
 } aafield_data;
@@ -382,6 +390,8 @@ static ULONG aafield_draw(struct IClass* cl, Object* obj, struct MUIP_Draw* msg)
         const char* show = NULL;
         if (mui_aa_field_text(tok, d->buf, 0, &rgb)) {
             show = t;
+        } else if (d->inactive != NULL && mui_aa_field_placeholder(tok, d->buf, 0, &rgb)) {
+            show = d->inactive; /* BetterString draws it italic; muted like the placeholder here */
         } else if (d->placeholder != NULL && mui_aa_field_placeholder(tok, d->buf, 0, &rgb)) {
             show = d->placeholder;
         }
@@ -476,6 +486,9 @@ static ULONG aafield_handle(struct IClass* cl, Object* obj, struct MUIP_HandleEv
     }
     in = aa_inside(d->shown, obj, im);
     aatip_event(obj, &d->tip, im, in);
+    if (im->Class == IDCMP_RAWKEY) {
+        d->keep_active = 0; /* shortcut: a click outside that moved nothing is forgotten at the next key, so Tab still cycles; upgrade if MUI reorders key and click */
+    }
     if (im->Class == IDCMP_MOUSEBUTTONS) {
         if (im->Code == SELECTDOWN && in && !aafield_disabled(obj)) {
             if (!aafield_focus(obj) && aa_live(obj)) {
@@ -484,6 +497,9 @@ static ULONG aafield_handle(struct IClass* cl, Object* obj, struct MUIP_HandleEv
             aafield_click(obj, d, im);
             d->dragging = 1;
             return MUI_EventHandlerRC_Eat;
+        }
+        if (im->Code == SELECTDOWN && !in && d->stay_active && aafield_focus(obj)) {
+            d->keep_active = 1; /* the window's own click handling may now move the activation: UPM_Field_Redraw undoes it */
         }
         if (im->Code == (SELECTDOWN | IECODE_UP_PREFIX)) {
             d->dragging = 0;
@@ -521,6 +537,10 @@ static ULONG aafield_handle(struct IClass* cl, Object* obj, struct MUIP_HandleEv
                 set(d->attached, MUIA_List_Active, (ULONG)to);
                 return MUI_EventHandlerRC_Eat;
             }
+            if (code != 0x42 && (code == 0x4C ? d->key_up : d->key_down) != NULL) { /* KeyUpFocus, KeyDownFocus */
+                set(_win(obj), MUIA_Window_ActiveObject, (ULONG)(code == 0x4C ? d->key_up : d->key_down));
+                return MUI_EventHandlerRC_Eat;
+            }
             aafield_key(obj, d, code);
             return 0;
         case 0x45: /* Esc as a raw key (no vanilla code was asked for) */
@@ -552,7 +572,7 @@ static ULONG aafield_handle(struct IClass* cl, Object* obj, struct MUIP_HandleEv
         if (d->no_input && code != 0x0D && code != 0x09) { /* shortcut: copy is refused too; upgrade if read-only copy is needed */
             return (im->Qualifier & CMD_QUALS) ? 0 : MUI_EventHandlerRC_Eat;
         }
-        if (aafield_clipboard_key(obj, d, code, im->Qualifier)) {
+        if (!d->no_shortcuts && aafield_clipboard_key(obj, d, code, im->Qualifier)) {
             return MUI_EventHandlerRC_Eat;
         }
         if (im->Qualifier & CMD_QUALS) {
@@ -572,7 +592,7 @@ static ULONG aafield_handle(struct IClass* cl, Object* obj, struct MUIP_HandleEv
         } else if (code == 0x0D) {
             aafield_int_notify(cl, obj, d);
             set(obj, MUIA_String_Acknowledge, (ULONG)(uintptr_t)d->buf); /* Return: notify, the field stays active */
-            if (d->advance_cr && _win(obj) != NULL) {
+            if (d->advance_cr && !d->stay_active && _win(obj) != NULL) {
                 set(_win(obj), MUIA_Window_ActiveObject, (ULONG)MUIV_Window_ActiveObject_Next);
             }
         } else if (code == 0x09) {
@@ -595,6 +615,39 @@ static ULONG aafield_handle(struct IClass* cl, Object* obj, struct MUIP_HandleEv
         set(_win(obj), MUIA_Window_CloseRequest, TRUE); /* the dialog's mui_close_on_request notify closes it */
     }
     return MUI_EventHandlerRC_Eat;
+}
+
+/* the BetterString options OM_NEW and OM_SET share; returns whether tag was one of them */
+static int aafield_bs_option(aafield_data* d, const struct TagItem* tag) {
+    switch (tag->ti_Tag) {
+    case MUIA_BetterString_NoInput:
+        d->no_input = tag->ti_Data != 0;
+        break;
+    case MUIA_BetterString_Columns: /* the width counts at the next layout */
+        d->columns = (int)tag->ti_Data;
+        break;
+    case MUIA_BetterString_StayActive:
+        d->stay_active = tag->ti_Data != 0;
+        break;
+    case MUIA_BetterString_KeyUpFocus:
+        d->key_up = (Object*)tag->ti_Data;
+        break;
+    case MUIA_BetterString_KeyDownFocus:
+        d->key_down = (Object*)tag->ti_Data;
+        break;
+    case MUIA_BetterString_InactiveContents:
+        d->inactive = (const char*)tag->ti_Data;
+        break;
+    case MUIA_BetterString_NoShortcuts:
+        d->no_shortcuts = tag->ti_Data != 0;
+        break;
+    case MUIA_BetterString_SelectOnActive:
+        d->select_active = tag->ti_Data != 0;
+        break;
+    default:
+        return 0;
+    }
+    return 1;
 }
 
 static ULONG aafield_set(struct IClass* cl, Object* obj, struct opSet* msg) {
@@ -629,8 +682,10 @@ static ULONG aafield_set(struct IClass* cl, Object* obj, struct opSet* msg) {
             int p = (int)tag->ti_Data;
             d->caret = d->anchor = p < 0 ? 0 : p > d->len ? d->len : p;
             aafield_redraw(obj);
-        } else if (tag->ti_Tag == MUIA_BetterString_NoInput) {
-            d->no_input = tag->ti_Data != 0;
+        } else if (aafield_bs_option(d, tag)) {
+            if (tag->ti_Tag == MUIA_BetterString_InactiveContents) {
+                aafield_redraw(obj);
+            }
         } else if (tag->ti_Tag == MUIA_BetterString_SelectSize) {
             int a = d->caret + (int)(LONG)tag->ti_Data;
             d->anchor = a < 0 ? 0 : a > d->len ? d->len : a;
@@ -700,6 +755,24 @@ static ULONG aafield_get(struct IClass* cl, Object* obj, struct opGet* msg) {
     case MUIA_BetterString_Columns:
         v = (ULONG)d->columns;
         break;
+    case MUIA_BetterString_StayActive:
+        v = (ULONG)d->stay_active;
+        break;
+    case MUIA_BetterString_KeyUpFocus:
+        v = (ULONG)(uintptr_t)d->key_up;
+        break;
+    case MUIA_BetterString_KeyDownFocus:
+        v = (ULONG)(uintptr_t)d->key_down;
+        break;
+    case MUIA_BetterString_InactiveContents:
+        v = (ULONG)(uintptr_t)d->inactive;
+        break;
+    case MUIA_BetterString_NoShortcuts:
+        v = (ULONG)d->no_shortcuts;
+        break;
+    case MUIA_BetterString_SelectOnActive:
+        v = (ULONG)d->select_active;
+        break;
     default:
         if (aatip_get(msg, &d->tip)) {
             return TRUE;
@@ -745,6 +818,12 @@ static ULONG aafield_new(struct IClass* cl, Object* obj, struct opSet* msg) {
     d->format = (int)GetTagData(MUIA_String_Format, MUIV_String_Format_Left, tags);
     d->advance_cr = GetTagData(MUIA_String_AdvanceOnCR, FALSE, tags) != 0;
     d->esc_close = GetTagData(UPA_Field_EscClose, FALSE, tags) != 0;
+    {
+        struct TagItem *tag, *list = tags;
+        while ((tag = NextTagItem(&list)) != NULL) {
+            aafield_bs_option(d, tag);
+        }
+    }
     aafield_set_text(d, (const char*)GetTagData(MUIA_String_Contents, 0, tags));
     if (FindTagItem(MUIA_String_Integer, tags) != NULL && GetTagData(MUIA_String_Contents, 0, tags) == 0) {
         char num[12];
@@ -828,9 +907,22 @@ static ULONG __attribute__((used)) aafield_dispatch_c(struct IClass* cl, Object*
     case UPM_Field_Edited:
         ((aafield_data*)INST_DATA(cl, obj))->error = 0;
         /* fall through: the outline repaints */
-    case UPM_Field_Redraw:
+    case UPM_Field_Redraw: {
+        aafield_data* d = INST_DATA(cl, obj);
+        int focus = aafield_focus(obj);
+        if (!focus && d->keep_active && aa_live(obj)) { /* StayActive: a click outside took the activation, give it back */
+            d->keep_active = 0;
+            set(_win(obj), MUIA_Window_ActiveObject, (ULONG)obj);
+            return 0;
+        }
+        d->keep_active = 0;
+        if (focus && !d->was_focus && d->select_active) {
+            d->anchor = 0, d->caret = d->len;
+        }
+        d->was_focus = focus;
         aafield_redraw(obj);
         return 0;
+    }
     }
     return DoSuperMethodA(cl, obj, msg);
 }

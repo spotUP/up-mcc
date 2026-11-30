@@ -4,19 +4,24 @@
 #include <string.h>
 
 int mtl_wrap(const char *text, int n, int width, MtlMeasure measure, void *ctx, MtlLine *out, int max) {
+    return mtl_wrap_ex(text, n, width, 1, measure, ctx, out, max);
+}
+
+int mtl_wrap_ex(const char *text, int n, int width, int words, MtlMeasure measure, void *ctx, MtlLine *out, int max) {
     int count = 0, ps = 0;
     for (;;) {
         int pe = ps, pos = ps;
         while (pe < n && text[pe] != '\n') pe++;
         for (;;) {
             int e = pos, soft = -1;
+            if (width <= 0) e = pe; /* no soft wrap: one row per hard line */
             while (e < pe && measure(ctx, text + pos, e + 1 - pos) <= width) {
                 e++;
                 if (text[e - 1] == ' ') soft = e;
             }
             if (e < pe) { /* overflow at byte e */
                 if (text[e] == ' ') e++; /* a trailing space may hang past the width */
-                else if (soft > pos) e = soft;
+                else if (words && soft > pos) e = soft;
                 else if (e == pos) e = pos + 1; /* not even one byte fits: still progress */
             }
             if (count < max) { out[count].start = pos; out[count].len = e - pos; }

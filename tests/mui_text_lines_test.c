@@ -21,6 +21,12 @@ int main(void) {
 
     /* empty text: one empty line; also count-only mode */
     assert(wrap("", 100, l) == 1); check_line(l, 0, 0, 0);
+    { /* NoWrap: one row per hard line; WrapWords FALSE: break at the overflowing byte, not the space */
+        MtlLine w[8];
+        assert(mtl_wrap_ex("ab cdefgh\nxy", 12, 0, 1, mw, 0, w, 8) == 2 && w[0].len == 9 && w[1].start == 10);
+        assert(mtl_wrap_ex("ab cdefgh", 9, 50, 0, mw, 0, w, 8) == 2 && w[0].len == 5 && w[1].start == 5);
+        assert(mtl_wrap_ex("ab cdefgh", 9, 50, 1, mw, 0, w, 8) == 3 && w[0].len == 3);
+    }
     assert(mtl_wrap("abc", 3, 100, mw, 0, 0, 0) == 1);
 
     /* trailing LF gives a final empty line; LF is not in any line */

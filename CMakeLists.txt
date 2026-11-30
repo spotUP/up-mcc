@@ -101,6 +101,8 @@ list(APPEND MCC_CLASS_LIBS "Window|src/class/mui_aawindow_class.c|aawindow_class
      "Application|src/class/mui_aawindow_class.c|aaapplication_class_desc")
 # Gap B5 first slice: Flexgroup (flow layout), Iconimage (icon.library), Qrcode (src/map/up_qr.c), Graph (bar graph)
 list(APPEND MCC_MAP_SOURCES src/map/up_qr.c)
+# UP-TextArea text core (TextEditor.mcc behaviour, host tested in tests/te_core_test.c)
+list(APPEND MCC_MAP_SOURCES src/map/te_core.c)
 list(APPEND MCC_AMIGA_SOURCES src/class/mui_aaflexgroup_class.c src/class/mui_aaiconimage_class.c src/class/mui_aaqrcode_class.c
      src/class/mui_aagraph_class.c)
 list(APPEND MCC_CLASS_LIBS "Flexgroup|src/class/mui_aaflexgroup_class.c|aaflexgroup_class_desc"
