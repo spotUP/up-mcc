@@ -16,6 +16,7 @@ typedef ULONG UP_Data; /* ti_Data */
 #include <stdint.h>
 typedef uint32_t ULONG;
 typedef int32_t LONG;
+typedef ULONG Tag;
 typedef char* STRPTR;
 typedef void* APTR;
 typedef uint16_t UWORD;
