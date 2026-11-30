@@ -257,7 +257,9 @@ static ULONG aapanel_handle(struct IClass* cl, Object* obj, struct MUIP_HandleEv
 
 /* The window layer's backfill: the area a resize exposes is filled with the face at once. Layers' default fills it with pen 0,
  * which showed until MUI's relayout reached the new strip: the flash on the grip's release. Called by layers in the task that
- * sizes the window (input.device for ChangeWindowBox), rp without a layer, bounds in rp's bitmap. */
+ * sizes the window (input.device for ChangeWindowBox), rp without a layer, bounds in rp's bitmap. ScrollRasterBF (UP-Virtgroup's
+ * scroll) calls it too, with the window layer's rp and the same screen bounds: drawing those through the layer added its origin
+ * twice and painted the face 96,14 px off, over the footer button tops (ledger 1114). Bounds go layer-relative when rp has a layer. */
 struct aapanel_fill_msg {
     struct Layer* layer;
     struct Rectangle bounds;
@@ -268,7 +270,8 @@ static ULONG aapanel_fill(struct Hook* h, struct RastPort* rp, struct aapanel_fi
     if (d->resized == 2 && d->aa.tc) { /* a palette screen has no face pass of its own: MUI's fill stays */
         return 0; /* MUI's erase after the relayout: the old pixels stay until the root and children paint over them */
     }
-    aa_rect(&d->aa, rp, m->bounds.MinX, m->bounds.MinY, m->bounds.MaxX, m->bounds.MaxY, mui_aa_panel_rgb(d->aa.tok, d->role));
+    LONG dx = rp->Layer ? rp->Layer->bounds.MinX : 0, dy = rp->Layer ? rp->Layer->bounds.MinY : 0; /* bounds are screen coords */
+    aa_rect(&d->aa, rp, m->bounds.MinX - dx, m->bounds.MinY - dy, m->bounds.MaxX - dx, m->bounds.MaxY - dy, mui_aa_panel_rgb(d->aa.tok, d->role));
     return 0;
 }
 
