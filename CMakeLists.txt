@@ -82,6 +82,10 @@ list(APPEND MCC_CLASS_LIBS "Imagedisplay|src/class/mui_aaimagedisplay_class.c|aa
 # UP-Menustrip: the window menu bar
 list(APPEND MCC_AMIGA_SOURCES src/class/mui_aamenustrip_class.c)
 list(APPEND MCC_CLASS_LIBS "Menustrip|src/class/mui_aamenustrip_class.c|aamenustrip_class_desc")
+# MUI gap B1: UP-Bitmap, UP-Bodychunk, UP-Dtpic, UP-Pixmap, UP-Rawimage are UP-Image under the MUI names (no own class index)
+list(APPEND MCC_CLASS_LIBS "Bitmap|src/class/mui_aaimage_class.c|aabitmap_class_desc"
+  "Bodychunk|src/class/mui_aaimage_class.c|aabodychunk_class_desc" "Dtpic|src/class/mui_aaimage_class.c|aadtpic_class_desc"
+  "Pixmap|src/class/mui_aaimage_class.c|aapixmap_class_desc" "Rawimage|src/class/mui_aaimage_class.c|aarawimage_class_desc")
 set(_mcc_lib_sources "")
 foreach(row ${MCC_CLASS_LIBS})
   string(REPLACE "|" ";" cols "${row}")
@@ -283,6 +287,7 @@ add_custom_target(up_mcc_classes DEPENDS up_mcc_Button up_mcc_Text up_mcc_Panel 
 add_dependencies(up_mcc_classes up_mcc_Pendisplay up_mcc_Poppen up_mcc_Penadjust) # MUI gap D
 add_dependencies(up_mcc_classes up_mcc_Imagedisplay up_mcc_Framedisplay up_mcc_Popimage up_mcc_Popframe up_mcc_Imageadjust up_mcc_Frameadjust) # MUI gap E
 add_dependencies(up_mcc_classes up_mcc_Menustrip)
+add_dependencies(up_mcc_classes up_mcc_Bitmap up_mcc_Bodychunk up_mcc_Dtpic up_mcc_Pixmap up_mcc_Rawimage) # MUI gap B1
 
 # I685k: UP-Demo (demo/updemo.c). Headers: the release set staged here (include/mcc/*.h plus the one header up.h needs,
 # selecta/uimodel/tokens.h, which the release archive carries as Developer/include/selecta/uimodel/tokens.h) and the sfdc headers. No Selecta

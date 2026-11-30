@@ -53,7 +53,7 @@ static void demo_requester(const char* text) {
     EasyRequest(NULL, &es, NULL, (APTR)text);
 }
 
-#define CLASS_COUNT 44 /* the rows of MCC_CLASS_LIBS in CMakeLists.txt */
+#define CLASS_COUNT 49 /* the rows of MCC_CLASS_LIBS in CMakeLists.txt */
 
 static const struct MUI_PenSpec g_pen_spec = {"r3e3e3e3e,63636363,dddddddd"};
 static const char* const g_names[CLASS_COUNT] = {"Button", "Text", "Panel", "Tabs", "Balance", "Slider",
@@ -64,7 +64,8 @@ static const char* const g_names[CLASS_COUNT] = {"Button", "Text", "Panel", "Tab
                                                  "Pendisplay", "Poppen", "Penadjust",
                                                  "Imagedisplay", "Framedisplay", "Popimage", "Popframe", "Imageadjust", "Frameadjust",
                                                  "Dirlist", "Volumelist", "Scrmodelist", "Menustrip",
-                                                 "Textarea", "Rectangle", "Floattext"};
+                                                 "Textarea", "Rectangle", "Floattext",
+                                                 "Bitmap", "Bodychunk", "Dtpic", "Pixmap", "Rawimage"};
 static const char* const g_cycle_entries[] = {"First", "Second", "Third", NULL};
 static const char* const g_tab_captions[] = {"Songs", "Albums", "Artists", "Playlists", NULL};
 static const char* const g_radio_entries[] = {"Low", "Medium", "High", NULL};
@@ -79,6 +80,20 @@ static const UBYTE g_probe_body[] = {0xFF, 0xFF, 0xFF, 0x00, 0xFF, 0xFF, 0xFF, 0
                                      0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x03, 0x00, 0x00, 0x00, 0x00, 0x03, 0x00, 0x00, 0x00, 0x00};
 static const ULONG g_probe_colors[] = {0x00000000, 0x00000000, 0x00000000, 0xFFFFFFFF, 0x20202020, 0x20202020, 0x20202020, 0xFFFFFFFF,
                                        0x20202020, 0x20202020, 0xFFFFFFFF, 0xFFFFFFFF};
+/* CASE 14 (MUI gap B1): a 16x8 RGB24 RLE pixmap (two rows a run of one grey byte) and an 8x8 raw ARGB diamond, transparent outside */
+static const UBYTE g_probe_pixmap[] = {0xDE, 0x40, 0xDE, 0x80, 0xDE, 0xC0, 0xDE, 0xFF};
+static const struct {
+    ULONG ri_Width, ri_Height, ri_Format, ri_Size, ri_Data[64];
+} g_probe_raw = {8, 8, 0, 256,
+                 {
+                                        0x00000000UL, 0x00000000UL, 0x00000000UL, 0xFF3E63DDUL, 0xFF3E63DDUL, 0x00000000UL, 0x00000000UL, 0x00000000UL,
+                                        0x00000000UL, 0x00000000UL, 0xFF3E63DDUL, 0xFF3E63DDUL, 0xFF3E63DDUL, 0xFF3E63DDUL, 0x00000000UL, 0x00000000UL,
+                                        0x00000000UL, 0xFF3E63DDUL, 0xFF3E63DDUL, 0xFF3E63DDUL, 0xFF3E63DDUL, 0xFF3E63DDUL, 0xFF3E63DDUL, 0x00000000UL,
+                                        0xFF3E63DDUL, 0xFF3E63DDUL, 0xFF3E63DDUL, 0xFF3E63DDUL, 0xFF3E63DDUL, 0xFF3E63DDUL, 0xFF3E63DDUL, 0xFF3E63DDUL,
+                                        0xFF3E63DDUL, 0xFF3E63DDUL, 0xFF3E63DDUL, 0xFF3E63DDUL, 0xFF3E63DDUL, 0xFF3E63DDUL, 0xFF3E63DDUL, 0xFF3E63DDUL,
+                                        0x00000000UL, 0xFF3E63DDUL, 0xFF3E63DDUL, 0xFF3E63DDUL, 0xFF3E63DDUL, 0xFF3E63DDUL, 0xFF3E63DDUL, 0x00000000UL,
+                                        0x00000000UL, 0x00000000UL, 0xFF3E63DDUL, 0xFF3E63DDUL, 0xFF3E63DDUL, 0xFF3E63DDUL, 0x00000000UL, 0x00000000UL,
+                                        0x00000000UL, 0x00000000UL, 0x00000000UL, 0xFF3E63DDUL, 0xFF3E63DDUL, 0x00000000UL, 0x00000000UL, 0x00000000UL}};
 static const UP_MenuItem g_probe_items[] = {{"Probe", "K", 0, 0}, {NULL, NULL, 0, 0}}; /* Amiga+K */
 /* CASE 13 (row 516): the ObjStrHook copies the picked row of the popup list into the string */
 static ULONG probe_row(struct Hook* hook, Object* obj, UP_ListCell* cell) {
@@ -257,6 +272,19 @@ static Object* make(int index) {
         return MUI_NewObject(path, MUIA_Rectangle_HBar, (ULONG)TRUE, TAG_DONE);
     case 43:
         return MUI_NewObject(path, MUIA_Floattext_Text, (ULONG) "Floattext: read-only text that wraps at the word.", TAG_DONE);
+    case 44: /* Bitmap and Bodychunk: the CASE 11 body under the MUI ids */
+    case 45:
+        return MUI_NewObject(path, MUIA_Bodychunk_Body, (ULONG)g_probe_body, MUIA_Bodychunk_Compression, 1UL, MUIA_Bodychunk_Depth, 2UL, MUIA_Bitmap_Width, 16UL,
+                             MUIA_Bitmap_Height, 8UL, MUIA_Bitmap_SourceColors, (ULONG)g_probe_colors, MUIA_Bitmap_Transparent, index == 44 ? 0UL : (ULONG)-1,
+                             MUIA_Bodychunk_Masking, index == 44 ? 2UL : 0UL, TAG_DONE);
+    case 46: /* Dtpic: no file, the outline box */
+        return MUI_NewObject(path, TAG_DONE);
+    case 47:
+        return MUI_NewObject(path, MUIA_Pixmap_Data, (ULONG)g_probe_pixmap, MUIA_Pixmap_Format, (ULONG)MUIV_Pixmap_Format_RGB24, MUIA_Pixmap_Width, 16UL,
+                             MUIA_Pixmap_Height, 8UL, MUIA_Pixmap_Compression, (ULONG)MUIV_Pixmap_Compression_RLE, MUIA_Pixmap_CompressedSize,
+                             (ULONG)sizeof g_probe_pixmap, TAG_DONE);
+    case 48:
+        return MUI_NewObject(path, MUIA_Rawimage_Data, (ULONG)&g_probe_raw, TAG_DONE);
     default:
         g_row_hook.h_Entry = (__typeof__(g_row_hook.h_Entry))(void (*)(void))HookEntry;
         g_row_hook.h_SubEntry = (__typeof__(g_row_hook.h_SubEntry))(void (*)(void))demo_cell;
@@ -293,7 +321,7 @@ static int demo_body(int argc, char** argv) {
     int auto_close = argc > 1 && argv[1] != NULL && strcmp(argv[1], "AUTO") == 0;
     int i, ok = 0, ticks = 0;
     int tier = demo_tier();
-    int mode = argc > 2 && argv[1] != NULL && strcmp(argv[1], "CASE") == 0 ? atoi(argv[2]) : 0; /* RIGCHECK: 1 menustrip, 2 imagedisplay, 3 textarea, 4 Popasl/Popscreen/Popobject, 5 Framedisplay/Popimage/Popframe/Imageadjust/Frameadjust, 6 Pendisplay/Poppen/Penadjust, 7 Dirlist, 8 Volumelist, 9 Scrmodelist, 10 Floattext, 11 Image ByteRun1 body + Amiga+K menu (557), 12 bare Cycle (716), 13 Popobject ObjStrHook (516) */
+    int mode = argc > 2 && argv[1] != NULL && strcmp(argv[1], "CASE") == 0 ? atoi(argv[2]) : 0; /* RIGCHECK: 1 menustrip, 2 imagedisplay, 3 textarea, 4 Popasl/Popscreen/Popobject, 5 Framedisplay/Popimage/Popframe/Imageadjust/Frameadjust, 6 Pendisplay/Poppen/Penadjust, 7 Dirlist, 8 Volumelist, 9 Scrmodelist, 10 Floattext, 11 Image ByteRun1 body + Amiga+K menu (557), 12 bare Cycle (716), 13 Popobject ObjStrHook (516), 14 Bitmap/Bodychunk/Dtpic/Pixmap/Rawimage (MUI gap B1) */
 
     memset(obj, 0, sizeof obj);
     MUIMasterBase = OpenLibrary((CONST_STRPTR) "muimaster.library", 19);
@@ -403,6 +431,8 @@ static int demo_body(int argc, char** argv) {
                     if (a != NULL && pl != NULL) {
                         DoMethod(pl, MUIM_Notify, UPA_List_Picked, MUIV_EveryTime, (ULONG)a, 2UL, MUIM_Popstring_Close, (ULONG)TRUE);
                     }
+                } else if (mode == 14) { /* Bitmap (transparent colour 0), Bodychunk (opaque), Pixmap (four grey bands), Rawimage (blue diamond), Dtpic (empty outline) */
+                    a = obj[44], b = obj[45], c = obj[47], d = obj[48], e = obj[46];
                 } else {
                     a = label("Right mouse button: menu bar", UPV_Text_Tone_Normal);
                     b = obj[40];

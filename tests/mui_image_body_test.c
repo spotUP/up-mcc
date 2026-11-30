@@ -32,6 +32,25 @@ int main(void) {
         CHECK(mui_aa_rgb32_entry(probe, 0) == 0x000000u && mui_aa_rgb32_entry(probe, 1) == 0xFF2020u);
         CHECK(mui_aa_rgb32_entry(probe, 2) == 0x20FF20u && mui_aa_rgb32_entry(probe, 3) == 0x20FFFFu);
     }
+    { /* UP-Pixmap: the three formats, raw and RLE, and the refusals */
+        static const unsigned long clut[] = {0x000000, 0x3E63DD, 0xFFFFFF};
+        static const unsigned char c8[] = {1, 2, 0, 1}, rgb[] = {1, 2, 3, 4, 5, 6}, argb[] = {0x7F, 1, 2, 3, 0x80, 4, 5, 6};
+        static const unsigned char rle[] = {0x82, 1, 1, 2, 0}; /* repeat 1 four times, then two literals: 1,1,1,1,2,0 */
+        static const unsigned char rle_short[] = {0x82, 1, 0x01, 2}; /* the literal run wants two bytes, one is there */
+        uint32_t o[6];
+        CHECK(mui_aa_pixmap_decode(c8, 4, 0, 0, 2, 2, clut, o) == 1 && o[0] == 0xFF3E63DDu && o[1] == 0xFFFFFFFFu && o[2] == 0xFF000000u);
+        CHECK(mui_aa_pixmap_decode(rgb, 6, 0, 1, 2, 1, NULL, o) == 1 && o[0] == 0xFF010203u && o[1] == 0xFF040506u);
+        CHECK(mui_aa_pixmap_decode(argb, 8, 0, 2, 1, 2, NULL, o) == 1 && o[0] == 0x7F010203u && o[1] == 0x80040506u);
+        CHECK(mui_aa_pixmap_decode(rle, 5, 1, 0, 3, 2, clut, o) == 1 && o[3] == 0xFF3E63DDu && o[4] == 0xFFFFFFFFu && o[5] == 0xFF000000u);
+        CHECK(mui_aa_pixmap_decode(rle, 5, 1, 1, 2, 1, NULL, o) == 1 && o[0] == 0xFF010101u && o[1] == 0xFF010200u); /* RLE into RGB24 */
+        CHECK(mui_aa_pixmap_decode(rle_short, 4, 1, 0, 3, 2, clut, o) == 0);
+        CHECK(mui_aa_pixmap_decode(rle, 4, 1, 0, 3, 2, clut, o) == 0); /* the data ends inside a run */
+        CHECK(mui_aa_pixmap_decode(rle, 5, 1, 0, 2, 2, clut, o) == 0); /* more data than pixels */
+        CHECK(mui_aa_pixmap_decode(c8, 4, 0, 0, 2, 2, NULL, o) == 0);  /* CLUT8 without a CLUT */
+        CHECK(mui_aa_pixmap_decode(c8, 4, 2, 0, 2, 2, clut, o) == 0);  /* BZip2: no decoder */
+        CHECK(mui_aa_pixmap_decode(c8, 3, 0, 0, 2, 2, clut, o) == 0);  /* short raw data */
+        CHECK(mui_aa_pixmap_decode(c8, 4, 0, 0, 0, 2, clut, o) == 0);
+    }
     if (fails == 0) {
         printf("mui_image_body_test OK\n");
     }

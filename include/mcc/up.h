@@ -218,6 +218,39 @@ enum { UPV_Text_Align_Left, UPV_Text_Align_Centre, UPV_Text_Align_Right };
 #define UPA_Image_Compression UP_TAG(UP_CLS_IMAGE, 0x0D)    /* IS LONG: 0 none, 1 ByteRun1 (cmpByteRun1) */
 #define UPA_Image_Depth UP_TAG(UP_CLS_IMAGE, 0x0E)          /* IS LONG: planes in the body, 1..8 */
 #define UPA_Image_Masking UP_TAG(UP_CLS_IMAGE, 0x0F)        /* IS LONG: 0 none, 1 a mask plane follows each row's planes (mskHasMask, used as the mask), 2 UPA_Image_Transparent */
+/* MUI gap B1: UP-Bitmap, UP-Bodychunk, UP-Dtpic, UP-Pixmap and UP-Rawimage are UP-Image under the MUI class names (one source, one .mcc
+ * each, no own class index). Every one of them takes the UPA_Image_ tags above and the MUI ids: MUIA_Bitmap_* and MUIA_Bodychunk_* (MUI 3.8
+ * mui.h) on the same fields, MUIA_Dtpic_Name as UPA_Image_File, and the OpenMUI Pixmap/Rawimage ids below (MUIA_Pixmap_Width/Height are
+ * UPA_Image_Width/Height). The MUI 3.8 mui.h names none of the ids below; the values are OpenMUI's. */
+#ifndef MUIA_Dtpic_Name
+#define MUIA_Dtpic_Name 0x80423d72UL /* IS STRPTR: picture file loaded through picture.datatype (= UPA_Image_File) */
+#endif
+#ifndef MUIA_Pixmap_Data
+#define MUIA_Pixmap_Data 0x80429ea0UL           /* IS APTR: pixel data (Format, maybe Compression); NOT copied, must stay valid */
+#define MUIA_Pixmap_Format 0x8042ab14UL         /* IS LONG: MUIV_Pixmap_Format_CLUT8 / _RGB24 / _ARGB32 (bytes A,R,G,B) */
+#define MUIA_Pixmap_Width 0x8042ccb8UL          /* IS LONG: pixels per row */
+#define MUIA_Pixmap_Height 0x804288beUL         /* IS LONG: rows */
+#define MUIA_Pixmap_CLUT 0x8042042aUL           /* IS ULONG*: 256 0x00RRGGBB entries for CLUT8; must stay valid */
+#define MUIA_Pixmap_Alpha 0x80421fefUL          /* IS LONG: accepted and ignored (an ARGB32 alpha of 0x80 or more is opaque, less is transparent) */
+#define MUIA_Pixmap_Compression 0x8042ce74UL    /* IS LONG: MUIV_Pixmap_Compression_None / _RLE; BZip2 and Z leave the box empty */
+#define MUIA_Pixmap_CompressedSize 0x8042e7e4UL /* IS ULONG: bytes of compressed Data */
+#define MUIV_Pixmap_Format_CLUT8 0
+#define MUIV_Pixmap_Format_RGB24 1
+#define MUIV_Pixmap_Format_ARGB32 2
+#define MUIV_Pixmap_Compression_None 0
+#define MUIV_Pixmap_Compression_RLE 1
+#define MUIV_Pixmap_Compression_BZip2 2
+#define MUIV_Pixmap_Compression_Z 3
+#endif
+#ifndef MUIA_Rawimage_Data
+#define MUIA_Rawimage_Data 0xfed10014UL /* IS struct MUI_RawimageData*: ARGB or RGB pixels with their size; NOT copied, must stay valid */
+struct MUI_RawimageData {
+    ULONG ri_Width, ri_Height;
+    ULONG ri_Format; /* 0 ARGB, 1 RGB, or MAKE_ID('R','L','E',f) / ('B','Z','2',f) / ('Z',0,0,f) / ('L','Z','M',f) with f 0 ARGB, 1 RGB */
+    ULONG ri_Size;   /* bytes of compressed ri_Data */
+    ULONG ri_Data[1];
+};
+#endif
 
 /* UP-Menu (MUIC_Menustrip-like, one menu): a UP-Button caption that opens a dark popup list of items under it. Several UP-Menu objects side by
  * side in a horizontal group make a menu strip. One popup window, created at the first open and reused (as UP-Poplist). */
@@ -479,6 +512,11 @@ Object* UP_NewScale(const struct TagItem* tags);
 Object* UP_NewColorfield(const struct TagItem* tags);
 Object* UP_NewPalette(const struct TagItem* tags);
 Object* UP_NewImage(const struct TagItem* tags);
+Object* UP_NewBitmap(const struct TagItem* tags);
+Object* UP_NewBodychunk(const struct TagItem* tags);
+Object* UP_NewDtpic(const struct TagItem* tags);
+Object* UP_NewPixmap(const struct TagItem* tags);
+Object* UP_NewRawimage(const struct TagItem* tags);
 Object* UP_NewMenu(const struct TagItem* tags);
 Object* UP_NewTextArea(const struct TagItem* tags);
 Object* UP_NewPanel(const struct TagItem* tags);

@@ -3168,6 +3168,112 @@
 *
 ******/
 
+/****** UP-Bitmap.mcc/MUIA_Bitmap_Bitmap ******
+*
+*   NAME
+*       MUIA_Bitmap_Bitmap -- attribute of UP-Bitmap.mcc
+*
+*   FUNCTION
+*       struct BitMap*: caller bitmap shown, NOT copied. UP-Bitmap.mcc is UP-Image.mcc under the MUI name: it takes every
+*       MUIA_Bitmap_* id (Width, Height, SourceColors, MappingTable, Precision, Transparent, UseFriend, RemappedBitmap) on the
+*       UPA_Image_* fields, and the UPA_Image_* tags themselves.
+*
+*   INPUTS
+*       MUIA_Bitmap_Bitmap - access ISG. Tag value from <mcc/up.h> or <libraries/mui.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Image.mcc, UPA_Image_Bitmap
+*
+******/
+
+/****** UP-Bodychunk.mcc/MUIA_Bodychunk_Body ******
+*
+*   NAME
+*       MUIA_Bodychunk_Body -- attribute of UP-Bodychunk.mcc
+*
+*   FUNCTION
+*       UBYTE*: ILBM BODY data, unpacked at Setup; must stay valid. UP-Bodychunk.mcc is UP-Image.mcc under the MUI name:
+*       MUIA_Bodychunk_Compression, _Depth and _Masking and every MUIA_Bitmap_* id work as on UP-Bitmap.mcc.
+*
+*   INPUTS
+*       MUIA_Bodychunk_Body - access ISG. Tag value from <mcc/up.h> or <libraries/mui.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Image.mcc, UPA_Image_Body
+*
+******/
+
+/****** UP-Dtpic.mcc/MUIA_Dtpic_Name ******
+*
+*   NAME
+*       MUIA_Dtpic_Name -- attribute of UP-Dtpic.mcc
+*
+*   FUNCTION
+*       STRPTR: picture file loaded through picture.datatype at Setup (copied, at most 255 characters). UP-Dtpic.mcc is
+*       UP-Image.mcc under the MUI name; MUIA_Dtpic_Name is UPA_Image_File.
+*
+*   INPUTS
+*       MUIA_Dtpic_Name - access ISG. Tag value from <mcc/up.h> or <libraries/mui.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Image.mcc, UPA_Image_File
+*
+******/
+
+/****** UP-Pixmap.mcc/MUIA_Pixmap_Data ******
+*
+*   NAME
+*       MUIA_Pixmap_Data -- attribute of UP-Pixmap.mcc
+*
+*   FUNCTION
+*       APTR: pixel data, NOT copied. MUIA_Pixmap_Format is MUIV_Pixmap_Format_CLUT8 (one byte an index into MUIA_Pixmap_CLUT,
+*       ULONG 0x00RRGGBB entries), _RGB24 or _ARGB32 (bytes A,R,G,B); MUIA_Pixmap_Width and _Height give the size.
+*       MUIA_Pixmap_Compression MUIV_Pixmap_Compression_None or _RLE (byte runs: 0..127 = that many plus one literal bytes,
+*       128..255 = the next byte repeated (n & 127) + 2 times) with MUIA_Pixmap_CompressedSize bytes; BZip2 and Z leave the
+*       box empty. The pixels are drawn as exact RGB; an ARGB alpha of 0x80 or more is drawn, less is transparent.
+*       MUIA_Pixmap_Alpha is accepted and ignored.
+*
+*   INPUTS
+*       MUIA_Pixmap_Data - access ISG. Tag value from <mcc/up.h> or <libraries/mui.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Image.mcc, UP-Rawimage.mcc
+*
+******/
+
+/****** UP-Rawimage.mcc/MUIA_Rawimage_Data ******
+*
+*   NAME
+*       MUIA_Rawimage_Data -- attribute of UP-Rawimage.mcc
+*
+*   FUNCTION
+*       struct MUI_RawimageData*: ri_Width, ri_Height, ri_Format, ri_Size, then the pixels; NOT copied. ri_Format 0 raw
+*       ARGB, 1 raw RGB; MAKE_ID('R','L','E', f) RLE as in UP-Pixmap.mcc with f 0 ARGB, 1 RGB and ri_Size packed bytes.
+*       BZip2, zlib and LZMA data leave the box empty.
+*
+*   INPUTS
+*       MUIA_Rawimage_Data - access IS. Tag value from <mcc/up.h> or <libraries/mui.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Pixmap.mcc, UP-Image.mcc
+*
+******/
+
 /****** UP-Menu.mcc/UPA_Menu_Title ******
 *
 *   NAME
