@@ -297,6 +297,28 @@ typedef struct UP_MenuItem {
 #define UPA_TextArea_Error UP_TAG(UP_CLS_TEXTAREA, 0x04) /* SG BOOL: outline in the ERROR colour (a validation error names this field); a user edit clears it */
 /* UP-Textarea and MUIA_Font: a MUIA_Font given at OM_NEW (an open struct TextFont *, e.g. topaz 8 for NFO art) draws the text in that bitmap font instead of the TTF. */
 #define UPM_TextArea_Redraw UP_TAG(UP_CLS_TEXTAREA, 0x10)      /* method: the window's active object changed, repaint. Internal */
+/* Gap B5: the TextEditor.mcc subset UP-TextArea answers (ids from TextEditor_mcc.h of github.com/amiga-mui/texteditor): Contents (ISG, the
+ * text; get returns the live buffer, not a copy), CursorX / CursorY (G, column and line in real lines), ReadOnly (ISG: keys move the caret
+ * and copy only), HasChanged (SGN: a user edit since it was set FALSE), ClearText, ExportText (a copy to FreeVec) and InsertText
+ * (Cursor, Top, Bottom). Styles, colours, undo, Quiet, Search, MarkText and the other methods are not supported. */
+#ifndef MUIA_TextEditor_Contents
+#define MUIA_TextEditor_Contents 0xad000002UL
+#define MUIA_TextEditor_CursorX 0xad000004UL
+#define MUIA_TextEditor_CursorY 0xad000005UL
+#define MUIA_TextEditor_HasChanged 0xad00000cUL
+#define MUIA_TextEditor_ReadOnly 0xad000019UL
+#define MUIM_TextEditor_ClearText 0xad000024UL
+#define MUIM_TextEditor_ExportText 0xad000025UL
+#define MUIM_TextEditor_InsertText 0xad000026UL
+#define MUIV_TextEditor_InsertText_Cursor 0x00000000UL
+#define MUIV_TextEditor_InsertText_Top 0x00000001UL
+#define MUIV_TextEditor_InsertText_Bottom 0x00000002UL
+struct MUIP_TextEditor_InsertText {
+    ULONG MethodID;
+    STRPTR text;
+    LONG pos;
+};
+#endif
 
 /* UP-Rectangle: MUIC_Rectangle (spacer, divider bar, bar title). It takes the MUI tags MUIA_Rectangle_HBar, _VBar and _BarTitle (I, readable with get); no UPA_ tags of its own. */
 
@@ -427,8 +449,7 @@ enum { UPV_Button_Align_Left, UPV_Button_Align_Centre, UPV_Button_Align_Right };
 #define UPA_Field_Error UP_TAG(UP_CLS_FIELD, 0x07)     /* SG BOOL: outline in the ERROR colour (a validation error names this field); a user edit clears it */
 #define UPM_Field_Edited UP_TAG(UP_CLS_FIELD, 0x08)    /* method: clears UPA_Field_Error and repaints (an edit does the same itself). Internal */
 #define UPA_Field_Key UP_TAG(UP_CLS_FIELD, 0x09)        /* G LONG: raw code of the last Up (0x4C), Down (0x4D), Esc (0x45) or Tab (0x42) pressed in the active field; notifies on every press; Up, Down and Shift+Tab then reach the window, Tab cycles to the next object */
-/* Gap B5: the BetterString.mcc options UP-Field answers (ids as BetterString_mcc.h publishes them; from the MCC docs, not checked
- * against the header byte for byte). Columns (I: default width in characters), NoInput (ISG: read only, the caret still moves),
+/* Gap B5: the BetterString.mcc options UP-Field answers (ids checked against BetterString_mcc.h of github.com/amiga-mui/betterstring). Columns (I: default width in characters), NoInput (ISG: read only, the caret still moves),
  * SelectSize (SG: selection length from the caret, negative to the left), Insert (text, MUIV_BetterString_Insert_* position) and
  * ClearSelected. StayActive, KeyUpFocus, KeyDownFocus, InactiveContents, NoShortcuts and SelectOnActive are not supported. */
 #ifndef MUIA_BetterString_SelectSize

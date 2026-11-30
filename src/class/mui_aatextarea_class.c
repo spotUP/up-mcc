@@ -54,6 +54,8 @@ typedef struct ta_data {
     aatip_slot tip;
     int error; /* UPA_TextArea_Error: ERROR outline until the next edit */
     int own_font; /* MUIA_Font given at OM_NEW: the text draws in that bitmap font (the PLAIN backend), not the TTF */
+    int readonly; /* MUIA_TextEditor_ReadOnly: keys move the caret and copy, never edit */
+    int changed;  /* MUIA_TextEditor_HasChanged: a user edit since it was last set FALSE */
 } ta_data;
 
 typedef struct ta_geom {
@@ -187,6 +189,10 @@ static void ta_edited(Object* obj, ta_data* d) {
     d->pref_x = -1;
     ta_redraw(obj);
     set(obj, UPA_TextArea_Text, (ULONG)(uintptr_t)d->buf);
+    if (!d->changed) {
+        d->changed = 1;
+        set(obj, MUIA_TextEditor_HasChanged, TRUE);
+    }
 }
 
 static int ta_selection(const ta_data* d, int* lo, int* hi) {
@@ -217,12 +223,12 @@ static int ta_clipboard_key(Object* obj, ta_data* d, int code, int qual) {
     if (key == 'c' || key == 'x') {
         if (ta_selection(d, &lo, &hi)) {
             aaedit_clip_put(d->buf + lo, hi - lo);
-            if (key == 'x') {
+            if (key == 'x' && !d->readonly) {
                 edited = ta_put(d, "", 0);
             }
         }
     } else if (key == 'v') {
-        char* t = (char*)AllocVec((ULONG)d->cap, MEMF_ANY);
+        char* t = d->readonly ? NULL : (char*)AllocVec((ULONG)d->cap, MEMF_ANY);
         if (t != NULL) {
             int n = aaedit_clip_get(t, d->cap);
             if (n > 0) {
@@ -531,6 +537,9 @@ static ULONG ta_handle(struct IClass* cl, Object* obj, struct MUIP_HandleEvent* 
         if (im->Qualifier & (IEQUALIFIER_LCOMMAND | IEQUALIFIER_RCOMMAND)) {
             return 0; /* other Amiga-key shortcuts stay with the window */
         }
+        if (d->readonly && code != 0x09) {
+            return code == 0x08 || code == 0x7F || code == 0x0D || code >= 0x20 ? MUI_EventHandlerRC_Eat : 0;
+        }
         has_sel = ta_selection(d, &lo, &hi);
         if (code == 0x08 || code == 0x7F) { /* Backspace, Delete: a selection goes whole, else one byte */
             if (has_sel) {
@@ -589,7 +598,8 @@ static ULONG ta_new(struct IClass* cl, Object* obj, struct opSet* msg) {
         return 0;
     }
     d->placeholder = (const char*)GetTagData(UPA_TextArea_Placeholder, 0, tags);
-    ta_set_text(d, (const char*)GetTagData(UPA_TextArea_Text, 0, tags));
+    d->readonly = GetTagData(MUIA_TextEditor_ReadOnly, FALSE, tags) != 0;
+    ta_set_text(d, (const char*)GetTagData(UPA_TextArea_Text, GetTagData(MUIA_TextEditor_Contents, 0, tags), tags));
     return (ULONG)obj;
 }
 
@@ -602,7 +612,17 @@ static ULONG ta_dispose(struct IClass* cl, Object* obj, Msg msg) {
 
 static ULONG ta_set(struct IClass* cl, Object* obj, struct opSet* msg) {
     ta_data* d = INST_DATA(cl, obj);
-    struct TagItem* tag = FindTagItem(UPA_TextArea_Text, msg->ops_AttrList);
+    struct TagItem* tag = FindTagItem(MUIA_TextEditor_Contents, msg->ops_AttrList);
+    if (tag != NULL && ta_set_text(d, (const char*)tag->ti_Data)) {
+        ta_redraw(obj);
+    }
+    if ((tag = FindTagItem(MUIA_TextEditor_ReadOnly, msg->ops_AttrList)) != NULL) {
+        d->readonly = tag->ti_Data != 0;
+    }
+    if ((tag = FindTagItem(MUIA_TextEditor_HasChanged, msg->ops_AttrList)) != NULL) {
+        d->changed = tag->ti_Data != 0;
+    }
+    tag = FindTagItem(UPA_TextArea_Text, msg->ops_AttrList);
     if (tag != NULL) {
         if (ta_set_text(d, (const char*)tag->ti_Data)) {
             ta_redraw(obj);
@@ -625,6 +645,25 @@ static ULONG ta_get(struct IClass* cl, Object* obj, struct opGet* msg) {
     }
     if (msg->opg_AttrID == UPA_TextArea_Error) {
         *msg->opg_Storage = (ULONG)d->error;
+        return TRUE;
+    }
+    if (msg->opg_AttrID == MUIA_TextEditor_Contents) { /* TextEditor gives a copy here; this is the live buffer, valid until the next edit */
+        *msg->opg_Storage = (ULONG)(uintptr_t)d->buf;
+        return TRUE;
+    }
+    if (msg->opg_AttrID == MUIA_TextEditor_CursorX || msg->opg_AttrID == MUIA_TextEditor_CursorY) { /* in real lines, not wrapped ones */
+        int i, y = 0, x0 = 0;
+        for (i = 0; i < d->caret; i++) {
+            if (d->buf[i] == '\n') {
+                y++;
+                x0 = i + 1;
+            }
+        }
+        *msg->opg_Storage = (ULONG)(msg->opg_AttrID == MUIA_TextEditor_CursorY ? y : d->caret - x0);
+        return TRUE;
+    }
+    if (msg->opg_AttrID == MUIA_TextEditor_ReadOnly || msg->opg_AttrID == MUIA_TextEditor_HasChanged) {
+        *msg->opg_Storage = (ULONG)(msg->opg_AttrID == MUIA_TextEditor_ReadOnly ? d->readonly : d->changed);
         return TRUE;
     }
     if (msg->opg_AttrID == UPA_TextArea_MaxLen) {
@@ -679,6 +718,31 @@ static ULONG __attribute__((used)) ta_dispatch_c(struct IClass* cl, Object* obj,
     case UPM_TextArea_Redraw:
         aa_redraw(obj, MADF_DRAWOBJECT);
         return 0;
+    case MUIM_TextEditor_ClearText: {
+        ta_data* d = INST_DATA(cl, obj);
+        ta_set_text(d, "");
+        ta_edited(obj, d);
+        return TRUE;
+    }
+    case MUIM_TextEditor_ExportText: { /* a copy the caller frees with FreeVec, as TextEditor's */
+        ta_data* d = INST_DATA(cl, obj);
+        char* t = (char*)AllocVec((ULONG)d->len + 1, MEMF_ANY);
+        if (t != NULL) {
+            memcpy(t, d->buf, (size_t)d->len + 1);
+        }
+        return (ULONG)(uintptr_t)t;
+    }
+    case MUIM_TextEditor_InsertText: {
+        ta_data* d = INST_DATA(cl, obj);
+        struct MUIP_TextEditor_InsertText* m = (struct MUIP_TextEditor_InsertText*)msg;
+        if (m->pos != MUIV_TextEditor_InsertText_Cursor) {
+            d->caret = d->anchor = m->pos == MUIV_TextEditor_InsertText_Top ? 0 : d->len;
+        }
+        if (m->text != NULL && ta_put(d, (const char*)m->text, (int)strlen((const char*)m->text))) {
+            ta_edited(obj, d);
+        }
+        return TRUE;
+    }
     }
     return DoSuperMethodA(cl, obj, msg);
 }
