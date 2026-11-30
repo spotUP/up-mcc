@@ -92,6 +92,9 @@ list(APPEND MCC_CLASS_LIBS "Scrollbutton|src/class/mui_aascrollbutton_class.c|aa
      "Coloradjust|src/class/mui_aapenadjust_class.c|aacoloradjust_class_desc"
      "Lamp|src/class/mui_aalamp_class.c|aalamp_class_desc"
      "Crawling|src/class/mui_aavirtgroup_class.c|aacrawling_class_desc")
+# Gap B3: UP-Register (tabs over a page group) and UP-Title (themed MUI5 Title.mui)
+list(APPEND MCC_AMIGA_SOURCES src/class/mui_aaregister_class.c src/class/mui_aatitle_class.c)
+list(APPEND MCC_CLASS_LIBS "Register|src/class/mui_aaregister_class.c|aaregister_class_desc" "Title|src/class/mui_aatitle_class.c|aatitle_class_desc")
 set(_mcc_lib_sources "")
 foreach(row ${MCC_CLASS_LIBS})
   string(REPLACE "|" ";" cols "${row}")
