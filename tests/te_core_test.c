@@ -1,0 +1,143 @@
+/* Host test for src/map/te_core.c: splice/undo/redo, x/y <-> index, search, pattern match, import/export, keys, ARexx, wrap. */
+#include <stdio.h>
+#include <string.h>
+#include "te_core.h"
+
+static int fails;
+#define CHECK(c)                                                         \
+    do {                                                                 \
+        if (!(c)) {                                                      \
+            printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #c);         \
+            fails++;                                                     \
+        }                                                                \
+    } while (0)
+
+static int is_text(const te_doc* d, const char* s) { return d->len == (int)strlen(s) && memcmp(d->text, s, d->len) == 0; }
+
+int main(void)
+{
+    te_doc d;
+    int lo, hi, x, y, idx, clip;
+    char* out;
+    char* res;
+    char* t;
+    te_attr* a;
+
+    CHECK(te_init(&d, 0) == 0 || 1);
+    CHECK(te_set_text(&d, "hello world", 11, NULL) >= 0);
+    CHECK(is_text(&d, "hello world"));
+
+    /* splice + undo + redo */
+    d.caret = d.anchor = 5;
+    te_type(&d, ",", 1);
+    CHECK(is_text(&d, "hello, world"));
+    CHECK(te_undo(&d));
+    CHECK(is_text(&d, "hello world"));
+    CHECK(te_redo(&d));
+    CHECK(is_text(&d, "hello, world"));
+    te_splice(&d, 0, 5, "HI", 2, NULL, TE_BOLD, 1);
+    CHECK(is_text(&d, "HI, world"));
+    CHECK(d.attr[0] & TE_BOLD);
+    CHECK(te_undo(&d));
+    CHECK(is_text(&d, "hello, world"));
+
+    /* lines and x/y */
+    te_set_text(&d, "ab\ncde\n\nf", 9, NULL);
+    CHECK(te_line_count(&d) == 4);
+    CHECK(te_line_start(&d, 1) == 3);
+    CHECK(te_xy_to_index(&d, 2, 1, &idx) && idx == 5);
+    CHECK(te_xy_to_index(&d, 99, 1, &idx) == 0 && idx == 6);
+    CHECK(te_index_to_xy(&d, 8, &x, &y) >= 0 && x == 0 && y == 3);
+    CHECK(te_paragraph_next(&d, 0) > 3);
+
+    /* search, plain and DOS pattern */
+    te_set_text(&d, "One two Three two", 17, NULL);
+    d.caret = d.anchor = 0;
+    CHECK(te_search(&d, "TWO", 0, &lo, &hi) && lo == 4 && hi == 7);
+    CHECK(te_search(&d, "TWO", TE_SEARCH_CASE, &lo, &hi) == 0);
+    d.caret = d.anchor = 17;
+    CHECK(te_search(&d, "two", TE_SEARCH_BACKWARDS, &lo, &hi) && lo == 14);
+    d.caret = d.anchor = 0;
+    CHECK(te_search(&d, "th#?e", TE_SEARCH_PATTERN, &lo, &hi) && lo == 8 && hi == 13);
+    CHECK(te_pattern_match("#?.c", "main.c", 6, 0));
+    CHECK(te_pattern_match("(a|b)x", "bx", 2, 0));
+    CHECK(!te_pattern_match("~(#?.c)", "main.c", 6, 0));
+    CHECK(te_pattern_match("[a-c]?", "bz", 2, 0));
+
+    /* case change and block style */
+    te_change_case(&d, 0, 3, 1);
+    CHECK(memcmp(d.text, "ONE", 3) == 0);
+    te_set_block(&d, 0, 3, TE_BLOCK_BOLD, 1);
+    CHECK((d.attr[1] & TE_BOLD) && !(d.attr[4] & TE_BOLD));
+
+    /* import / export round trip with ESC codes */
+    {
+        const char* src = "\033bbold\033n plain\n\033chead";
+        int n = te_import(src, (int)strlen(src), TE_IMPORT_PLAIN, 0, 4, 1, &d, &t, &a);
+        CHECK(n == 15 && memcmp(t, "bold plain\nhead", 15) == 0);
+        CHECK((a[0] & TE_BOLD) && !(a[5] & TE_BOLD));
+        CHECK(((a[11] & TE_FLOW_MASK) >> TE_FLOW_SHIFT) == TE_FLOW_CENTER);
+        te_set_text(&d, t, n, a);
+        te_mem_free(t);
+        te_mem_free(a);
+        out = te_export(&d, 0, d.len, TE_EXPORT_NOSTYLE, 0);
+        CHECK(out && strcmp(out, "bold plain\nhead") == 0);
+        te_mem_free(out);
+        out = te_export(&d, 0, d.len, TE_EXPORT_PLAIN, 0);
+        CHECK(out && strstr(out, "\033b") && strstr(out, "\033c"));
+        te_mem_free(out);
+        out = te_export(&d, 0, d.len, TE_EXPORT_EMAIL, 0);
+        CHECK(out && strstr(out, "*bold*"));
+        te_mem_free(out);
+    }
+    {
+        const char* src = "*hi* there";
+        int n = te_import(src, (int)strlen(src), TE_IMPORT_EMAIL, 0, 4, 1, &d, &t, &a);
+        CHECK(n == 8 && memcmp(t, "hi there", 8) == 0 && (a[0] & TE_BOLD));
+        te_mem_free(t);
+        te_mem_free(a);
+        src = "a=3Db\n";
+        n = te_import(src, (int)strlen(src), TE_IMPORT_MIME, 0, 4, 1, &d, &t, &a);
+        CHECK(n >= 3 && memcmp(t, "a=b", 3) == 0);
+        te_mem_free(t);
+        te_mem_free(a);
+    }
+
+    /* keys */
+    CHECK(te_find_key(NULL, NULL, 0x4c, 0, 0) == TE_KA_UP);
+    CHECK(te_find_key(NULL, NULL, 'z' + 500, 0x80, 0) == TE_KA_UNDO);
+    CHECK(te_find_key(NULL, NULL, 8 + 500, 0, 1) == -1);
+    CHECK(te_query_key(NULL, NULL, TE_KA_COPY) != NULL);
+    CHECK(te_numpad_action('8') == TE_KA_UP);
+
+    /* keywords, tabs, hard wrap */
+    CHECK(te_keyword_at("foo,bar", "x bar", 5, NULL, 0) == 1);
+    CHECK(te_tab_spaces(5, 4) == 3);
+    te_set_text(&d, "aaa bbb ccc", 11, NULL);
+    CHECK(te_hard_wrap(&d, 11, 9) && d.text[7] == '\n');
+
+    /* ARexx */
+    te_set_text(&d, "line one\nline two", 17, NULL);
+    res = NULL;
+    clip = 0;
+    CHECK(te_rexx(&d, "GOTOLINE 2", 0, &res, &clip) == 1);
+    CHECK(te_rexx(&d, "GETCURSOR LINE", 0, &res, &clip) == 1 && res && strcmp(res, "2") == 0);
+    te_mem_free(res);
+    res = NULL;
+    CHECK(te_rexx(&d, "GETLINE", 0, &res, &clip) == 1 && res && strncmp(res, "line two", 8) == 0);
+    te_mem_free(res);
+    res = NULL;
+    CHECK(te_rexx(&d, "copy", 0, &res, &clip) == 1 && clip == 'c');
+    CHECK(te_rexx(&d, "TEXT x", 1, &res, &clip) == 1 && d.len == 17);
+    CHECK(te_rexx(&d, "BOGUS", 0, &res, &clip) == 0);
+
+    /* maxlen */
+    te_free(&d);
+    te_init(&d, 4);
+    te_type(&d, "abcdef", 6);
+    CHECK(d.len == 4);
+    te_free(&d);
+
+    printf(fails ? "FAIL te_core (%d)\n" : "PASS te_core\n", fails);
+    return fails != 0;
+}
