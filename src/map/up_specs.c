@@ -51,6 +51,26 @@ void up_imspec_format(int kind, const char* value, char* out) {
     out[2 + n] = '\0';
 }
 
+int up_imspec_number(const char* tail) {
+    int n = 0, i;
+    for (i = 0; tail != NULL && tail[i] >= '0' && tail[i] <= '9' && i < 5; i++) {
+        n = n * 10 + (tail[i] - '0');
+    }
+    return tail == NULL || i == 0 || tail[i] != '\0' ? -1 : n;
+}
+
+void up_imspec_format_number(int kind, int n, char* out) {
+    char v[12];
+    int i = (int)sizeof v - 1;
+    v[i] = '\0';
+    n = n < 0 ? 0 : n;
+    do {
+        v[--i] = (char)('0' + n % 10);
+        n /= 10;
+    } while (n > 0 && i > 0);
+    up_imspec_format(kind, v + i, out);
+}
+
 void up_frspec_parse(const char* spec, int v[6]) {
     int i, end = 0;
     for (i = 0; i < 6; i++) {

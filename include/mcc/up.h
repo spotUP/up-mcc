@@ -595,6 +595,7 @@ Object* UP_NewMenustrip(const struct TagItem* tags);
 #endif
 #define UPM_Imageadjust_Changed UP_TAG(UP_CLS_IMAGEDISPLAY, 0x10) /* method: a child changed. Internal */
 #define UPM_Popimage_Changed UP_TAG(UP_CLS_IMAGEDISPLAY, 0x11)    /* method: the popup's spec changed. Internal */
+#define UPM_Imageadjust_Pick UP_TAG(UP_CLS_IMAGEDISPLAY, 0x12)    /* method: page (0 pattern, 1 vector), index; a grid image was selected. Internal */
 #define UPM_Frameadjust_Changed UP_TAG(UP_CLS_FRAMEDISPLAY, 0x10) /* method: a child changed. Internal */
 #define UPM_Popframe_Changed UP_TAG(UP_CLS_FRAMEDISPLAY, 0x11)    /* method: the popup's spec changed. Internal */
 #define MUIC_UP_Imagedisplay "UP-Imagedisplay.mcc"
