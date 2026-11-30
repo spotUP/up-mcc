@@ -57,6 +57,8 @@ typedef struct aafield_data {
     int esc_close; /* I1360: Esc in the active field requests the window close */
     int error;     /* UPA_Field_Error: ERROR outline until the next edit */
     LONG key;      /* UPA_Field_Key: last Up, Down, Esc or Tab raw code */
+    int columns;   /* MUIA_BetterString_Columns: default width in characters, 0 = MUI default */
+    int no_input;  /* MUIA_BetterString_NoInput: typing, pasting and cutting refused */
     struct MUI_EventHandlerNode ehn;
     aatip_slot tip;
 } aafield_data;
@@ -322,6 +324,9 @@ static ULONG aafield_askminmax(struct IClass* cl, Object* obj, struct MUIP_AskMi
     mm->MinWidth += pw + 4 * px;
     mm->DefWidth += pw + 16 * px;
     mm->MaxWidth = MUI_MAXMAX;
+    if (d->columns > 0) {
+        mm->DefWidth = mm->DefWidth - 16 * px + d->columns * px;
+    }
     if (d->placeholder != NULL) { /* the placeholder is the field's label: a row may not squeeze it into "..." */
         int ph = mui_aa_field_min_width(&d->m, aa_text_width(&d->aa, obj, d->placeholder));
         if (mm->MinWidth < ph) {
@@ -544,6 +549,9 @@ static ULONG aafield_handle(struct IClass* cl, Object* obj, struct MUIP_HandleEv
     }
     if (code != 0x1B) {
         char c = (char)code;
+        if (d->no_input && code != 0x0D && code != 0x09) { /* shortcut: copy is refused too; upgrade if read-only copy is needed */
+            return (im->Qualifier & CMD_QUALS) ? 0 : MUI_EventHandlerRC_Eat;
+        }
         if (aafield_clipboard_key(obj, d, code, im->Qualifier)) {
             return MUI_EventHandlerRC_Eat;
         }
@@ -621,6 +629,12 @@ static ULONG aafield_set(struct IClass* cl, Object* obj, struct opSet* msg) {
             int p = (int)tag->ti_Data;
             d->caret = d->anchor = p < 0 ? 0 : p > d->len ? d->len : p;
             aafield_redraw(obj);
+        } else if (tag->ti_Tag == MUIA_BetterString_NoInput) {
+            d->no_input = tag->ti_Data != 0;
+        } else if (tag->ti_Tag == MUIA_BetterString_SelectSize) {
+            int a = d->caret + (int)(LONG)tag->ti_Data;
+            d->anchor = a < 0 ? 0 : a > d->len ? d->len : a;
+            aafield_redraw(obj);
         } else if (tag->ti_Tag == UPA_Field_EscClose) {
             d->esc_close = tag->ti_Data != 0;
         } else if (tag->ti_Tag == UPA_Field_Error && d->error != (tag->ti_Data != 0)) {
@@ -676,6 +690,15 @@ static ULONG aafield_get(struct IClass* cl, Object* obj, struct opGet* msg) {
         break;
     case UPA_Field_Error:
         v = (ULONG)d->error;
+        break;
+    case MUIA_BetterString_NoInput:
+        v = (ULONG)d->no_input;
+        break;
+    case MUIA_BetterString_SelectSize:
+        v = (ULONG)(LONG)(d->anchor - d->caret);
+        break;
+    case MUIA_BetterString_Columns:
+        v = (ULONG)d->columns;
         break;
     default:
         if (aatip_get(msg, &d->tip)) {
@@ -778,6 +801,30 @@ static ULONG __attribute__((used)) aafield_dispatch_c(struct IClass* cl, Object*
         return aafield_askminmax(cl, obj, (struct MUIP_AskMinMax*)msg);
     case MUIM_Draw:
         return aafield_draw(cl, obj, (struct MUIP_Draw*)msg);
+    case MUIM_BetterString_Insert: { /* (STRPTR text, LONG pos): inserted as given, no Accept filter, as BetterString */
+        aafield_data* d = INST_DATA(cl, obj);
+        const char* t = ((const char**)msg)[1];
+        ULONG pos = ((ULONG*)msg)[2];
+        if (t == NULL) {
+            return 0;
+        }
+        if (pos != MUIV_BetterString_Insert_BufferPos) {
+            d->caret = pos == MUIV_BetterString_Insert_EndOfString ? d->len : (int)pos > d->len ? d->len : (int)pos;
+        }
+        d->anchor = d->caret;
+        if (aafield_put(d, t, (int)strlen(t))) {
+            aafield_edited(obj, d);
+        }
+        return 0;
+    }
+    case MUIM_BetterString_ClearSelected: {
+        aafield_data* d = INST_DATA(cl, obj);
+        int lo, hi;
+        if (aafield_selection(d, &lo, &hi) && aafield_put(d, "", 0)) {
+            aafield_edited(obj, d);
+        }
+        return 0;
+    }
     case UPM_Field_Edited:
         ((aafield_data*)INST_DATA(cl, obj))->error = 0;
         /* fall through: the outline repaints */

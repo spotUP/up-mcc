@@ -95,6 +95,17 @@ list(APPEND MCC_CLASS_LIBS "Scrollbutton|src/class/mui_aascrollbutton_class.c|aa
 # Gap B3: UP-Register (tabs over a page group) and UP-Title (themed MUI5 Title.mui)
 list(APPEND MCC_AMIGA_SOURCES src/class/mui_aaregister_class.c src/class/mui_aatitle_class.c)
 list(APPEND MCC_CLASS_LIBS "Register|src/class/mui_aaregister_class.c|aaregister_class_desc" "Title|src/class/mui_aatitle_class.c|aatitle_class_desc")
+# Gap B6: UP-Window and UP-Application, thin MUIC_Window / MUIC_Application subclasses with themed defaults
+list(APPEND MCC_AMIGA_SOURCES src/class/mui_aawindow_class.c)
+list(APPEND MCC_CLASS_LIBS "Window|src/class/mui_aawindow_class.c|aawindow_class_desc"
+     "Application|src/class/mui_aawindow_class.c|aaapplication_class_desc")
+# Gap B5 first slice: Flexgroup (flow layout), Iconimage (icon.library), Qrcode (src/map/up_qr.c), Graph (bar graph)
+list(APPEND MCC_MAP_SOURCES src/map/up_qr.c)
+list(APPEND MCC_AMIGA_SOURCES src/class/mui_aaflexgroup_class.c src/class/mui_aaiconimage_class.c src/class/mui_aaqrcode_class.c
+     src/class/mui_aagraph_class.c)
+list(APPEND MCC_CLASS_LIBS "Flexgroup|src/class/mui_aaflexgroup_class.c|aaflexgroup_class_desc"
+     "Iconimage|src/class/mui_aaiconimage_class.c|aaiconimage_class_desc" "Qrcode|src/class/mui_aaqrcode_class.c|aaqrcode_class_desc"
+     "Graph|src/class/mui_aagraph_class.c|aagraph_class_desc")
 set(_mcc_lib_sources "")
 foreach(row ${MCC_CLASS_LIBS})
   string(REPLACE "|" ";" cols "${row}")
@@ -297,6 +308,8 @@ add_dependencies(up_mcc_classes up_mcc_Pendisplay up_mcc_Poppen up_mcc_Penadjust
 add_dependencies(up_mcc_classes up_mcc_Imagedisplay up_mcc_Framedisplay up_mcc_Popimage up_mcc_Popframe up_mcc_Imageadjust up_mcc_Frameadjust) # MUI gap E
 add_dependencies(up_mcc_classes up_mcc_Scrollbutton up_mcc_Coloradjust up_mcc_Lamp up_mcc_Crawling) # MUI gaps B2 + B4
 add_dependencies(up_mcc_classes up_mcc_Menustrip)
+add_dependencies(up_mcc_classes up_mcc_Window up_mcc_Application) # MUI gap B6
+add_dependencies(up_mcc_classes up_mcc_Flexgroup up_mcc_Iconimage up_mcc_Qrcode up_mcc_Graph) # MUI gap B5
 add_dependencies(up_mcc_classes up_mcc_Bitmap up_mcc_Bodychunk up_mcc_Dtpic up_mcc_Pixmap up_mcc_Rawimage) # MUI gap B1
 
 # I685k: UP-Demo (demo/updemo.c). Headers: the release set staged here (include/mcc/*.h plus the one header up.h needs,

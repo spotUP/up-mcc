@@ -110,6 +110,7 @@ static ULONG probe_objstr(struct Hook* hook, Object* list, Object* str) {
     return 0;
 }
 static struct Hook g_probe_row_hook, g_probe_objstr_hook;
+static const LONG g_graph_values[] = {3, 7, 2, 9, 5, 6, 1, 8}; /* CASE 17 */
 static ULONG g_palette[] = {0xE5484D, 0xF5A524, 0x46A758, 0x3E63DD, 0x8E4EC6, 0x889096};
 static const char* const g_artists[] = {"Virgill", "Jogeir Liljedahl", "Purple Motion", "Zabutom", "Dubmood", "Chipzel"};
 static const char* const g_times[] = {"3:42", "4:05", "2:58", "5:21", "3:09", "4:47"};
@@ -322,7 +323,7 @@ static int demo_body(int argc, char** argv) {
     int auto_close = argc > 1 && argv[1] != NULL && strcmp(argv[1], "AUTO") == 0;
     int i, ok = 0, ticks = 0;
     int tier = demo_tier();
-    int mode = argc > 2 && argv[1] != NULL && strcmp(argv[1], "CASE") == 0 ? atoi(argv[2]) : 0; /* RIGCHECK: 1 menustrip, 2 imagedisplay, 3 textarea, 4 Popasl/Popscreen/Popobject, 5 Framedisplay/Popimage/Popframe/Imageadjust/Frameadjust, 6 Pendisplay/Poppen/Penadjust, 7 Dirlist, 8 Volumelist, 9 Scrmodelist, 10 Floattext, 11 Image ByteRun1 body + Amiga+K menu (557), 12 bare Cycle (716), 13 Popobject ObjStrHook (516), 14 Bitmap/Bodychunk/Dtpic/Pixmap/Rawimage (MUI gap B1), 15 Scrollbutton/Coloradjust/Lamp/Crawling (MUI gaps B2 + B4), 16 Register + Title (gap B3) */
+    int mode = argc > 2 && argv[1] != NULL && strcmp(argv[1], "CASE") == 0 ? atoi(argv[2]) : 0; /* RIGCHECK: 1 menustrip, 2 imagedisplay, 3 textarea, 4 Popasl/Popscreen/Popobject, 5 Framedisplay/Popimage/Popframe/Imageadjust/Frameadjust, 6 Pendisplay/Poppen/Penadjust, 7 Dirlist, 8 Volumelist, 9 Scrmodelist, 10 Floattext, 11 Image ByteRun1 body + Amiga+K menu (557), 12 bare Cycle (716), 13 Popobject ObjStrHook (516), 14 Bitmap/Bodychunk/Dtpic/Pixmap/Rawimage (MUI gap B1), 15 Scrollbutton/Coloradjust/Lamp/Crawling (MUI gaps B2 + B4), 16 Register + Title (gap B3), 17 Flexgroup/Qrcode/Graph/Iconimage + Field BetterString options (gap B5), 18 UP-Window + UP-Application (gap B6) */
 
     memset(obj, 0, sizeof obj);
     MUIMasterBase = OpenLibrary((CONST_STRPTR) "muimaster.library", 19);
@@ -449,6 +450,17 @@ static int demo_body(int argc, char** argv) {
                     b = MUI_NewObject((char*)"UP-Title.mcc", MUIA_Title_Clickable, (ULONG)TRUE, MUIA_Group_Child, (ULONG)label("One", UPV_Text_Tone_Normal),
                                       MUIA_Group_Child, (ULONG)label("Two", UPV_Text_Tone_Normal), TAG_DONE);
                     if (b == NULL) b = label("UP-Title: Title.mui missing", UPV_Text_Tone_Muted);
+                } else if (mode == 17) { /* gap B5: labels flow onto new rows, QR of a URL, eight bars, the SYS: disk icon, a 12-column read-only field */
+                    a = MUI_NewObject((char*)"UP-Flexgroup.mcc", UPA_Flexgroup_Spacing, 6UL, MUIA_Group_Child, (ULONG)label("Flexgroup", UPV_Text_Tone_Normal),
+                                      MUIA_Group_Child, (ULONG)label("wraps", UPV_Text_Tone_Muted), MUIA_Group_Child, (ULONG)label("its children", UPV_Text_Tone_Normal),
+                                      MUIA_Group_Child, (ULONG)label("onto rows", UPV_Text_Tone_Muted), TAG_DONE);
+                    b = MUI_NewObject((char*)"UP-Qrcode.mcc", UPA_Qrcode_Text, (ULONG) "https://aminet.net/", TAG_DONE);
+                    c = MUI_NewObject((char*)"UP-Graph.mcc", UPA_Graph_Values, (ULONG)g_graph_values, UPA_Graph_Count, 8UL, TAG_DONE);
+                    d = MUI_NewObject((char*)"UP-Iconimage.mcc", UPA_Iconimage_File, (ULONG) "SYS:Disk", TAG_DONE);
+                    e = MUI_NewObject((char*)"UP-Field.mcc", MUIA_BetterString_Columns, 12UL, MUIA_BetterString_NoInput, (ULONG)TRUE, TAG_DONE);
+                    if (e != NULL) DoMethod(e, MUIM_BetterString_Insert, (ULONG) "read only", (ULONG)MUIV_BetterString_Insert_EndOfString);
+                } else if (mode == 18) { /* gap B6: this window and the application are UP-Window.mcc and UP-Application.mcc */
+                    a = label("UP-Window + UP-Application: themed window background", UPV_Text_Tone_Normal);
                 } else {
                     a = label("Right mouse button: menu bar", UPV_Text_Tone_Normal);
                     b = obj[40];
@@ -496,11 +508,11 @@ static int demo_body(int argc, char** argv) {
             content = root;
         }
         win = root == NULL ? NULL
-                           : MUI_NewObject((char*)MUIC_Window, MUIA_Window_Title, (ULONG) "UP-Demo", MUIA_Window_ID, 0x55504431, MUIA_Window_Width, (ULONG)MUIV_Window_Width_Screen(100),
+                           : MUI_NewObject((char*)(mode == 18 ? "UP-Window.mcc" : MUIC_Window), MUIA_Window_Title, (ULONG) "UP-Demo", MUIA_Window_ID, 0x55504431, MUIA_Window_Width, (ULONG)MUIV_Window_Width_Screen(100),
                                            MUIA_Window_Height, (ULONG)MUIV_Window_Height_Screen(100),
                                            MUIA_Window_RootObject, (ULONG)root, TAG_DONE);
         if (win != NULL) {
-            app = MUI_NewObject((char*)MUIC_Application, MUIA_Application_Title, (ULONG) "UP-Demo", MUIA_Application_Base,
+            app = MUI_NewObject((char*)(mode == 18 ? "UP-Application.mcc" : MUIC_Application), MUIA_Application_Title, (ULONG) "UP-Demo", MUIA_Application_Base,
                                 (ULONG) "UPDEMO", MUIA_Application_Window, (ULONG)win, TAG_DONE);
         }
         if (app == NULL) {

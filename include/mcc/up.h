@@ -427,6 +427,20 @@ enum { UPV_Button_Align_Left, UPV_Button_Align_Centre, UPV_Button_Align_Right };
 #define UPA_Field_Error UP_TAG(UP_CLS_FIELD, 0x07)     /* SG BOOL: outline in the ERROR colour (a validation error names this field); a user edit clears it */
 #define UPM_Field_Edited UP_TAG(UP_CLS_FIELD, 0x08)    /* method: clears UPA_Field_Error and repaints (an edit does the same itself). Internal */
 #define UPA_Field_Key UP_TAG(UP_CLS_FIELD, 0x09)        /* G LONG: raw code of the last Up (0x4C), Down (0x4D), Esc (0x45) or Tab (0x42) pressed in the active field; notifies on every press; Up, Down and Shift+Tab then reach the window, Tab cycles to the next object */
+/* Gap B5: the BetterString.mcc options UP-Field answers (ids as BetterString_mcc.h publishes them; from the MCC docs, not checked
+ * against the header byte for byte). Columns (I: default width in characters), NoInput (ISG: read only, the caret still moves),
+ * SelectSize (SG: selection length from the caret, negative to the left), Insert (text, MUIV_BetterString_Insert_* position) and
+ * ClearSelected. StayActive, KeyUpFocus, KeyDownFocus, InactiveContents, NoShortcuts and SelectOnActive are not supported. */
+#ifndef MUIA_BetterString_SelectSize
+#define MUIA_BetterString_SelectSize 0xad001001UL
+#define MUIM_BetterString_Insert 0xad001002UL
+#define MUIM_BetterString_ClearSelected 0xad001004UL
+#define MUIA_BetterString_Columns 0xad001005UL
+#define MUIA_BetterString_NoInput 0xad001007UL
+#define MUIV_BetterString_Insert_StartOfString 0x00000000UL
+#define MUIV_BetterString_Insert_EndOfString 0xfffffffeUL
+#define MUIV_BetterString_Insert_BufferPos 0xffffffffUL
+#endif
 /* the string length limit is MUIA_String_MaxLen */
 
 /* UP-Panel */
@@ -696,6 +710,43 @@ Object* UP_NewCrawling(const struct TagItem* tags);
 #if (defined(__amigaos__) || defined(AMIGA)) && (defined(UP_MCC_LIBRARY) || defined(UP_MCC_STATIC_CTORS))
 Object* UP_NewRegister(const struct TagItem* tags);
 Object* UP_NewTitle(const struct TagItem* tags);
+#endif
+
+/* ---- Gap B6: UP-Window (MUIC_Window) and UP-Application (MUIC_Application), thin subclasses that only add theme defaults: the
+ * window root object gets the theme window background (MUI_TH_WINDOW). Every MUIA_Window_ / MUIA_Application_ attribute is MUI's.
+ * UPA_Window_Themed / UPA_Application_Themed (IS, BOOL, default TRUE) turn it off. Class indices 0x40 and 0x41. ---- */
+#define UP_CLS_WINDOW 0x40
+#define UP_CLS_APPLICATION 0x41
+#define UPA_Window_Themed UP_TAG(UP_CLS_WINDOW, 0x01)           /* ISG BOOL */
+#define UPA_Application_Themed UP_TAG(UP_CLS_APPLICATION, 0x01) /* ISG BOOL */
+#define MUIC_UP_Window "UP-Window.mcc"
+#define MUIC_UP_Application "UP-Application.mcc"
+
+/* ---- Gap B5 first slice: UP-Flexgroup (0x42, MUIC_Group, flow layout), UP-Iconimage (0x43, a Workbench icon), UP-Qrcode (0x44,
+ * byte mode, level L, versions 1..5) and UP-Graph (0x45, a bar chart). ---- */
+#define UP_CLS_FLEXGROUP 0x42
+#define UP_CLS_ICONIMAGE 0x43
+#define UP_CLS_QRCODE 0x44
+#define UP_CLS_GRAPH 0x45
+#define UPA_Flexgroup_Spacing UP_TAG(UP_CLS_FLEXGROUP, 0x01)     /* ISG ULONG px between children and rows, default 4 */
+#define UPA_Iconimage_File UP_TAG(UP_CLS_ICONIMAGE, 0x01)        /* IS. char*: icon path without ".info" (GetDiskObject) */
+#define UPA_Iconimage_DiskObject UP_TAG(UP_CLS_ICONIMAGE, 0x02)  /* ISG struct DiskObject*: owned by the application */
+#define UPA_Qrcode_Text UP_TAG(UP_CLS_QRCODE, 0x01)              /* ISG char*: copied, at most 106 bytes, longer draws nothing */
+#define UPA_Graph_Values UP_TAG(UP_CLS_GRAPH, 0x01)              /* ISG LONG*: Count values, owned by the application */
+#define UPA_Graph_Count UP_TAG(UP_CLS_GRAPH, 0x02)               /* ISG ULONG */
+#define UPA_Graph_Min UP_TAG(UP_CLS_GRAPH, 0x03)                 /* ISG LONG: scale bottom; Min and Max both 0 scale to the values */
+#define UPA_Graph_Max UP_TAG(UP_CLS_GRAPH, 0x04)                 /* ISG LONG: scale top */
+#define MUIC_UP_Flexgroup "UP-Flexgroup.mcc"
+#define MUIC_UP_Iconimage "UP-Iconimage.mcc"
+#define MUIC_UP_Qrcode "UP-Qrcode.mcc"
+#define MUIC_UP_Graph "UP-Graph.mcc"
+#if (defined(__amigaos__) || defined(AMIGA)) && (defined(UP_MCC_LIBRARY) || defined(UP_MCC_STATIC_CTORS))
+Object* UP_NewWindow(const struct TagItem* tags);
+Object* UP_NewApplication(const struct TagItem* tags);
+Object* UP_NewFlexgroup(const struct TagItem* tags);
+Object* UP_NewIconimage(const struct TagItem* tags);
+Object* UP_NewQrcode(const struct TagItem* tags);
+Object* UP_NewGraph(const struct TagItem* tags);
 #endif
 
 /* MUI gap E: UP-Imagedisplay, UP-Popimage, UP-Imageadjust (0x22) and UP-Framedisplay, UP-Popframe, UP-Frameadjust (0x23), the MUI 3.8
