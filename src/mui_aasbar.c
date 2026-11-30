@@ -23,7 +23,11 @@ LONG aa_bar(aa_ctx* c, struct RastPort* rp, struct up_bar* b) {
     case UP_BAR_PAINT:
         mui_aa_scroller_rgb(c->tok, b->state, &track, &thumb);
         aa_round_fill(c, rp, b->x, b->y, b->w, b->h, 0, track);
-        if (mui_aa_scroller_geom(&m, b->h, b->first, b->visible, b->entries, &ty, &th)) {
+        if (b->w > b->h) { /* horizontal: the thumb runs along x */
+            if (mui_aa_scroller_geom(&m, b->w, b->first, b->visible, b->entries, &ty, &th)) {
+                aa_round_fill(c, rp, b->x + ty, b->y, th, b->h, m.radius, thumb);
+            }
+        } else if (mui_aa_scroller_geom(&m, b->h, b->first, b->visible, b->entries, &ty, &th)) {
             aa_round_fill(c, rp, b->x, b->y + ty, b->w, th, m.radius, thumb);
         }
         return 0;
