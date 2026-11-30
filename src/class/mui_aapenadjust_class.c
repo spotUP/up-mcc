@@ -265,6 +265,16 @@ static ULONG pa_new(struct IClass* cl, Object* obj, struct opSet* msg) {
         memcpy(d->rgb, (const ULONG*)ti->ti_Data, sizeof d->rgb);
         pa_guns(obj, d);
     }
+    /* the single guns at OM_NEW, as at OM_SET: without this a Coloradjust made with Red/Green/Blue opens with its sliders at 0 */
+    n = 0;
+    for (i = 0; i < 3; i++) {
+        if ((ti = FindTagItem(i == 0 ? MUIA_Coloradjust_Red : i == 1 ? MUIA_Coloradjust_Green : MUIA_Coloradjust_Blue, msg->ops_AttrList)) != NULL) {
+            d->rgb[i] = ti->ti_Data, n = 1;
+        }
+    }
+    if (n) {
+        pa_guns(obj, d);
+    }
     return (ULONG)obj;
 }
 
