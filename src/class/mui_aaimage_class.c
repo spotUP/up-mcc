@@ -3,7 +3,10 @@
  * Without datatypes.library, picture.datatype or a readable file the box shows only its outline.
  * MUIC_Bitmap / MUIC_Bodychunk: a body is unpacked into an own planar bitmap (mui_aa_body_unpack); a caller bitmap or a body with
  * SourceColors or a MappingTable is copied pixel by pixel through the pen table into a remapped bitmap; a transparent colour or a body
- * mask plane becomes a chip-RAM mask for BltMaskBitMapRastPort. All of it is built at Setup and freed at Cleanup. */
+ * mask plane becomes a chip-RAM mask for BltMaskBitMapRastPort. All of it is built at Setup and freed at Cleanup.
+ * MUIC_Pixmap / MUIC_Rawimage (MUI gap B1): CLUT8, RGB24 or ARGB32 pixel data (raw or RLE) is decoded by mui_aa_pixmap_decode and filled
+ * as exact RGB into a friend bitmap of the screen; ARGB alpha becomes the mask. UP-Bitmap, UP-Bodychunk, UP-Dtpic, UP-Pixmap and UP-Rawimage
+ * are this class under the MUI names (one dispatcher, own class descs). */
 #include "mui_aaimage_class.h"
 #include "mui_aa_class.h"
 
@@ -49,12 +52,16 @@ typedef struct aaimage_data {
     UBYTE* mask;                      /* mask of the drawn bitmap, owned, chip RAM */
     struct ColorMap* cm;              /* where the pens in got came from */
     int bw, bh, prec, transp, use_friend, comp, depth, masking, mbpr;
+    const UBYTE* pdata;               /* MUIA_Pixmap_Data / MUIA_Rawimage_Data pixels, not owned */
+    const ULONG* pclut;               /* MUIA_Pixmap_CLUT, not owned */
+    ULONG psize;                      /* bytes in pdata (MUIA_Pixmap_CompressedSize; w*h*bpp when raw) */
+    int pformat, pcomp;               /* MUIV_Pixmap_Format_*, MUIV_Pixmap_Compression_* */
     ULONG got[8];                     /* bit i = pens[i] was obtained and is released at Cleanup */
     UBYTE pens[256];
     aa_ctx aa;
 } aaimage_data;
 
-static struct MUI_CustomClass* g_image_class;
+static struct MUI_CustomClass *g_image_class, *g_bitmap_class, *g_bodychunk_class, *g_dtpic_class, *g_pixmap_class, *g_rawimage_class;
 
 static struct BitMap* aaimage_src(aaimage_data* d) {
     return d->remap_bm != NULL ? d->remap_bm : d->user_bm != NULL ? d->user_bm : d->body_bm != NULL ? d->body_bm : d->dt_bm;
@@ -106,11 +113,58 @@ static void aaimage_size(aaimage_data* d) {
     }
 }
 
+/* Pixmap / Rawimage data as exact RGB into a friend bitmap of the screen, ARGB alpha as the mask. A failed step leaves the box empty. */
+static void aaimage_pixmap(aaimage_data* d, struct BitMap* fr, int fd) {
+    int w = d->bw, h = d->bh, x, y, i;
+    uint32_t* px;
+    struct RastPort drp;
+    ULONG raw = (ULONG)w * (ULONG)h * (d->pformat == MUIV_Pixmap_Format_CLUT8 ? 1 : d->pformat == MUIV_Pixmap_Format_RGB24 ? 3 : 4);
+    if (w < 1 || h < 1 || w > 32767 || h > 32767 || (px = AllocVec((ULONG)w * (ULONG)h * 4, MEMF_ANY)) == NULL) {
+        return;
+    }
+    if (!mui_aa_pixmap_decode(d->pdata, d->pcomp == MUIV_Pixmap_Compression_None && d->psize == 0 ? raw : d->psize, d->pcomp, d->pformat, w, h,
+                              (const unsigned long*)d->pclut, px) ||
+        /* 64 px wide at least: a displayable planar row is padded to 64 bits, so its BytesPerRow then equals the word-aligned mask row
+         * BltMaskBitMapRastPort reads; an 8 px Rawimage had 8 vs 2 bytes and drew only mask rows 0 and 1 (rig 5, 2026-11-30).
+         * aaimage_size clips the drawn width back to d->bw. */
+        (d->remap_bm = AllocBitMap((ULONG)((w + 63) & ~63), (ULONG)h, (ULONG)fd, BMF_CLEAR | BMF_MINPLANES, fr)) == NULL) {
+        FreeVec(px);
+        return;
+    }
+    InitRastPort(&drp);
+    drp.BitMap = d->remap_bm;
+    for (y = 0; y < h; y++) {
+        const uint32_t* row = px + (ULONG)y * (ULONG)w;
+        for (x = 0; x < w; x = i) { /* one fill per run of equal colour */
+            for (i = x + 1; i < w && (row[i] & 0xFFFFFFu) == (row[x] & 0xFFFFFFu); i++) {
+            }
+            aa_rect(&d->aa, &drp, x, y, i - 1, y, row[x] & 0xFFFFFFu);
+        }
+    }
+    if (d->pformat == MUIV_Pixmap_Format_ARGB32) {
+        /* shortcut: threshold mask (alpha >= 0x80 drawn), no alpha blending; upgrade when an application needs soft edges */
+        d->mbpr = (GetBitMapAttr(d->remap_bm, BMA_FLAGS) & BMF_STANDARD) ? d->remap_bm->BytesPerRow : ((((w + 63) & ~63) + 15) >> 4) << 1;
+        d->mask = AllocVec((ULONG)(d->mbpr * h), MEMF_CHIP | MEMF_CLEAR);
+        for (y = 0; d->mask != NULL && y < h; y++) {
+            for (x = 0; x < w; x++) {
+                if (px[(ULONG)y * (ULONG)w + (ULONG)x] >= 0x80000000u) {
+                    d->mask[y * d->mbpr + (x >> 3)] |= (UBYTE)(0x80 >> (x & 7));
+                }
+            }
+        }
+    }
+    FreeVec(px);
+}
+
 /* The raw picture: unpack the body, remap through the pen table, build the mask. A failed allocation leaves that step out. */
 static void aaimage_raw(Object* obj, aaimage_data* d) {
     struct BitMap *src = d->user_bm, *fr = _screen(obj)->RastPort.BitMap, *draw;
     struct RastPort srp, drp;
     int w, h, x, y, i, dep, rgb, fd = (int)GetBitMapAttr(fr, BMA_DEPTH);
+    if (src == NULL && d->body == NULL && d->pdata != NULL) {
+        aaimage_pixmap(d, fr, fd);
+        return;
+    }
     if (src == NULL && d->body != NULL && d->bw > 0 && d->bh > 0 && d->depth >= 1 && d->depth <= 8) {
         d->body_bm = src = AllocBitMap((ULONG)d->bw, (ULONG)d->bh, (ULONG)d->depth, BMF_CLEAR, NULL);
     }
@@ -296,6 +350,21 @@ static ULONG aaimage_draw(struct IClass* cl, Object* obj, struct MUIP_Draw* msg)
     return 0;
 }
 
+/* A MUI_RawimageData header as Pixmap fields: ri_Format 0 raw ARGB, 1 raw RGB, else MAKE_ID('R','L','E' / 'B','Z','2' / 'Z',0,0, f) with
+ * f 0 ARGB, 1 RGB and ri_Size the packed bytes. Any other id (LZMA) gets a compression the decoder refuses: an empty box. */
+static void aaimage_rawimage(aaimage_data* d, const struct MUI_RawimageData* ri) {
+    ULONG f = ri != NULL ? ri->ri_Format : 0, id = f & 0xFFFFFF00UL;
+    d->pdata = ri != NULL ? (const UBYTE*)ri->ri_Data : NULL;
+    if (ri == NULL) {
+        return;
+    }
+    d->bw = (int)ri->ri_Width, d->bh = (int)ri->ri_Height;
+    d->pformat = (f & 0xFF) == 1 ? MUIV_Pixmap_Format_RGB24 : MUIV_Pixmap_Format_ARGB32;
+    d->pcomp = id == 0 ? MUIV_Pixmap_Compression_None : id == 0x524C4500UL ? MUIV_Pixmap_Compression_RLE : id == 0x425A3200UL ? MUIV_Pixmap_Compression_BZip2
+               : id == 0x5A000000UL ? MUIV_Pixmap_Compression_Z : 4;
+    d->psize = id == 0 ? ri->ri_Width * ri->ri_Height * ((f & 0xFF) == 1 ? 3 : 4) : ri->ri_Size;
+}
+
 /* Every picture attribute of a tag list into d; TRUE when one was there. */
 static int aaimage_tags(aaimage_data* d, struct TagItem* tags) {
     struct TagItem *state = tags, *ti;
@@ -304,24 +373,46 @@ static int aaimage_tags(aaimage_data* d, struct TagItem* tags) {
         ULONG v = ti->ti_Data;
         switch (ti->ti_Tag) {
         case UPA_Image_File:
+        case MUIA_Dtpic_Name:
             memset(d->file, 0, sizeof d->file);
             if (v != 0) {
                 strncpy(d->file, (const char*)v, sizeof d->file - 1);
             }
             break;
-        case UPA_Image_Bitmap: d->user_bm = (struct BitMap*)v; break;
+        case UPA_Image_Bitmap:
+        case MUIA_Bitmap_Bitmap: d->user_bm = (struct BitMap*)v; break;
         case UPA_Image_Fit: d->fit = v != 0; break;
-        case UPA_Image_Width: d->bw = (int)v; break;
-        case UPA_Image_Height: d->bh = (int)v; break;
-        case UPA_Image_SourceColors: d->colors = (const ULONG*)v; break;
-        case UPA_Image_MappingTable: d->map = (const UBYTE*)v; break;
-        case UPA_Image_Precision: d->prec = (int)v; break;
-        case UPA_Image_Transparent: d->transp = (int)v; break;
-        case UPA_Image_UseFriend: d->use_friend = v != 0; break;
-        case UPA_Image_Body: d->body = (const UBYTE*)v; break;
-        case UPA_Image_Compression: d->comp = (int)v; break;
-        case UPA_Image_Depth: d->depth = (int)v; break;
-        case UPA_Image_Masking: d->masking = (int)v; break;
+        case UPA_Image_Width:
+        case MUIA_Bitmap_Width:
+        case MUIA_Pixmap_Width: d->bw = (int)v; break;
+        case UPA_Image_Height:
+        case MUIA_Bitmap_Height:
+        case MUIA_Pixmap_Height: d->bh = (int)v; break;
+        case UPA_Image_SourceColors:
+        case MUIA_Bitmap_SourceColors: d->colors = (const ULONG*)v; break;
+        case UPA_Image_MappingTable:
+        case MUIA_Bitmap_MappingTable: d->map = (const UBYTE*)v; break;
+        case UPA_Image_Precision:
+        case MUIA_Bitmap_Precision: d->prec = (int)v; break;
+        case UPA_Image_Transparent:
+        case MUIA_Bitmap_Transparent: d->transp = (int)v; break;
+        case UPA_Image_UseFriend:
+        case MUIA_Bitmap_UseFriend: d->use_friend = v != 0; break;
+        case UPA_Image_Body:
+        case MUIA_Bodychunk_Body: d->body = (const UBYTE*)v; break;
+        case UPA_Image_Compression:
+        case MUIA_Bodychunk_Compression: d->comp = (int)v; break;
+        case UPA_Image_Depth:
+        case MUIA_Bodychunk_Depth: d->depth = (int)v; break;
+        case UPA_Image_Masking:
+        case MUIA_Bodychunk_Masking: d->masking = (int)v; break;
+        case MUIA_Pixmap_Data: d->pdata = (const UBYTE*)v; break;
+        case MUIA_Pixmap_Format: d->pformat = (int)v; break;
+        case MUIA_Pixmap_CLUT: d->pclut = (const ULONG*)v; break;
+        case MUIA_Pixmap_Compression: d->pcomp = (int)v; break;
+        case MUIA_Pixmap_CompressedSize: d->psize = v; break;
+        case MUIA_Pixmap_Alpha: break; /* shortcut: global alpha ignored, the picture is drawn opaque; upgrade with alpha blending */
+        case MUIA_Rawimage_Data: aaimage_rawimage(d, (const struct MUI_RawimageData*)v); break;
         default: continue;
         }
         seen = 1;
@@ -361,10 +452,59 @@ static ULONG aaimage_set(struct IClass* cl, Object* obj, struct opSet* msg) {
     return DoSuperMethodA(cl, obj, (Msg)msg);
 }
 
+/* OM_GET of the picture attributes under the UP and MUI ids; FALSE passes the id to the superclass. */
+static int aaimage_get(aaimage_data* d, ULONG id, ULONG* st) {
+    switch (id) {
+    case UPA_Image_RemappedBitmap:
+    case MUIA_Bitmap_RemappedBitmap: *st = (ULONG)(d->remap_bm != NULL ? d->remap_bm : d->body_bm != NULL ? d->body_bm : d->user_bm); break;
+    case UPA_Image_File:
+    case MUIA_Dtpic_Name: *st = (ULONG)(uintptr_t)d->file; break;
+    case UPA_Image_Bitmap:
+    case MUIA_Bitmap_Bitmap: *st = (ULONG)d->user_bm; break;
+    case UPA_Image_Width:
+    case MUIA_Bitmap_Width:
+    case MUIA_Pixmap_Width: *st = (ULONG)(d->bw > 0 ? d->bw : d->sw); break;
+    case UPA_Image_Height:
+    case MUIA_Bitmap_Height:
+    case MUIA_Pixmap_Height: *st = (ULONG)(d->bh > 0 ? d->bh : d->sh); break;
+    case UPA_Image_SourceColors:
+    case MUIA_Bitmap_SourceColors: *st = (ULONG)d->colors; break;
+    case UPA_Image_MappingTable:
+    case MUIA_Bitmap_MappingTable: *st = (ULONG)d->map; break;
+    case UPA_Image_Precision:
+    case MUIA_Bitmap_Precision: *st = (ULONG)d->prec; break;
+    case UPA_Image_Transparent:
+    case MUIA_Bitmap_Transparent: *st = (ULONG)d->transp; break;
+    case UPA_Image_Body:
+    case MUIA_Bodychunk_Body: *st = (ULONG)d->body; break;
+    case UPA_Image_Compression:
+    case MUIA_Bodychunk_Compression: *st = (ULONG)d->comp; break;
+    case UPA_Image_Depth:
+    case MUIA_Bodychunk_Depth: *st = (ULONG)d->depth; break;
+    case UPA_Image_Masking:
+    case MUIA_Bodychunk_Masking: *st = (ULONG)d->masking; break;
+    case MUIA_Pixmap_Data: *st = (ULONG)d->pdata; break;
+    case MUIA_Pixmap_Format: *st = (ULONG)d->pformat; break;
+    case MUIA_Pixmap_CLUT: *st = (ULONG)d->pclut; break;
+    case MUIA_Pixmap_Compression: *st = (ULONG)d->pcomp; break;
+    case MUIA_Pixmap_CompressedSize: *st = d->psize; break;
+    default: return 0;
+    }
+    return 1;
+}
+
 static ULONG __attribute__((used)) aaimage_dispatch_c(struct IClass* cl, Object* obj, Msg msg);
 
 extern ULONG aaimage_dispatch(void);
-const struct aa_class_desc aaimage_class_desc = {MUIC_Area, sizeof(aaimage_data), aaimage_dispatch, &g_image_class};
+/* One desc and constructor per MUI name; all share the dispatcher above. */
+#define IMAGE_CLASS(name, gcls, Ctor) \
+    const struct aa_class_desc name##_class_desc = {MUIC_Area, sizeof(aaimage_data), aaimage_dispatch, &gcls}; \
+    Object* Ctor(const struct TagItem* tags) { \
+        if (gcls == NULL) { \
+            gcls = AA_CLASS_CREATE(&name##_class_desc); \
+        } \
+        return gcls != NULL ? NewObjectA(gcls->mcc_Class, NULL, (struct TagItem*)tags) : NULL; \
+    }
 __asm__(".text\n.even\n.globl _aaimage_dispatch\n_aaimage_dispatch:\n"
         "\tmove.l a1,-(sp)\n\tmove.l a2,-(sp)\n\tmove.l a0,-(sp)\n"
         "\tjbsr _aaimage_dispatch_c\n\tlea 12(sp),sp\n\trts\n");
@@ -376,9 +516,7 @@ static ULONG __attribute__((used)) aaimage_dispatch_c(struct IClass* cl, Object*
     case OM_SET:
         return aaimage_set(cl, obj, (struct opSet*)msg);
     case OM_GET:
-        if (((struct opGet*)msg)->opg_AttrID == UPA_Image_RemappedBitmap) {
-            aaimage_data* d = INST_DATA(cl, obj);
-            *((struct opGet*)msg)->opg_Storage = (ULONG)(d->remap_bm != NULL ? d->remap_bm : d->body_bm != NULL ? d->body_bm : d->user_bm);
+        if (aaimage_get(INST_DATA(cl, obj), ((struct opGet*)msg)->opg_AttrID, ((struct opGet*)msg)->opg_Storage)) {
             return TRUE;
         }
         break;
@@ -394,19 +532,19 @@ static ULONG __attribute__((used)) aaimage_dispatch_c(struct IClass* cl, Object*
     return DoSuperMethodA(cl, obj, msg);
 }
 
-Object* UP_NewImage(const struct TagItem* tags) {
-    if (g_image_class == NULL) {
-        g_image_class = AA_CLASS_CREATE(&aaimage_class_desc);
-    }
-    if (g_image_class == NULL) {
-        return NULL;
-    }
-    return NewObjectA(g_image_class->mcc_Class, NULL, (struct TagItem*)tags);
-}
+IMAGE_CLASS(aaimage, g_image_class, UP_NewImage)
+IMAGE_CLASS(aabitmap, g_bitmap_class, UP_NewBitmap)
+IMAGE_CLASS(aabodychunk, g_bodychunk_class, UP_NewBodychunk)
+IMAGE_CLASS(aadtpic, g_dtpic_class, UP_NewDtpic)
+IMAGE_CLASS(aapixmap, g_pixmap_class, UP_NewPixmap)
+IMAGE_CLASS(aarawimage, g_rawimage_class, UP_NewRawimage)
 
 void mui_aaimage_class_free(void) {
-    if (g_image_class != NULL) {
-        MUI_DeleteCustomClass(g_image_class);
-        g_image_class = NULL;
+    struct MUI_CustomClass** all[] = {&g_image_class, &g_bitmap_class, &g_bodychunk_class, &g_dtpic_class, &g_pixmap_class, &g_rawimage_class};
+    for (unsigned i = 0; i < sizeof all / sizeof all[0]; i++) {
+        if (*all[i] != NULL) {
+            MUI_DeleteCustomClass(*all[i]);
+            *all[i] = NULL;
+        }
     }
 }

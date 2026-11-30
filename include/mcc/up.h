@@ -22,6 +22,7 @@ typedef uint16_t UWORD;
 typedef int16_t WORD;
 typedef uintptr_t UP_Data; /* ti_Data: wide enough for a pointer on the host */
 typedef ULONG Object;
+typedef ULONG Tag; /* ti_Tag */
 #define TAG_DONE 0UL
 #define TAG_IGNORE 1UL
 #define TAG_MORE 2UL
@@ -218,6 +219,39 @@ enum { UPV_Text_Align_Left, UPV_Text_Align_Centre, UPV_Text_Align_Right };
 #define UPA_Image_Compression UP_TAG(UP_CLS_IMAGE, 0x0D)    /* IS LONG: 0 none, 1 ByteRun1 (cmpByteRun1) */
 #define UPA_Image_Depth UP_TAG(UP_CLS_IMAGE, 0x0E)          /* IS LONG: planes in the body, 1..8 */
 #define UPA_Image_Masking UP_TAG(UP_CLS_IMAGE, 0x0F)        /* IS LONG: 0 none, 1 a mask plane follows each row's planes (mskHasMask, used as the mask), 2 UPA_Image_Transparent */
+/* MUI gap B1: UP-Bitmap, UP-Bodychunk, UP-Dtpic, UP-Pixmap and UP-Rawimage are UP-Image under the MUI class names (one source, one .mcc
+ * each, no own class index). Every one of them takes the UPA_Image_ tags above and the MUI ids: MUIA_Bitmap_* and MUIA_Bodychunk_* (MUI 3.8
+ * mui.h) on the same fields, MUIA_Dtpic_Name as UPA_Image_File, and the OpenMUI Pixmap/Rawimage ids below (MUIA_Pixmap_Width/Height are
+ * UPA_Image_Width/Height). The MUI 3.8 mui.h names none of the ids below; the values are OpenMUI's. */
+#ifndef MUIA_Dtpic_Name
+#define MUIA_Dtpic_Name 0x80423d72UL /* IS STRPTR: picture file loaded through picture.datatype (= UPA_Image_File) */
+#endif
+#ifndef MUIA_Pixmap_Data
+#define MUIA_Pixmap_Data 0x80429ea0UL           /* IS APTR: pixel data (Format, maybe Compression); NOT copied, must stay valid */
+#define MUIA_Pixmap_Format 0x8042ab14UL         /* IS LONG: MUIV_Pixmap_Format_CLUT8 / _RGB24 / _ARGB32 (bytes A,R,G,B) */
+#define MUIA_Pixmap_Width 0x8042ccb8UL          /* IS LONG: pixels per row */
+#define MUIA_Pixmap_Height 0x804288beUL         /* IS LONG: rows */
+#define MUIA_Pixmap_CLUT 0x8042042aUL           /* IS ULONG*: 256 0x00RRGGBB entries for CLUT8; must stay valid */
+#define MUIA_Pixmap_Alpha 0x80421fefUL          /* IS LONG: accepted and ignored (an ARGB32 alpha of 0x80 or more is opaque, less is transparent) */
+#define MUIA_Pixmap_Compression 0x8042ce74UL    /* IS LONG: MUIV_Pixmap_Compression_None / _RLE; BZip2 and Z leave the box empty */
+#define MUIA_Pixmap_CompressedSize 0x8042e7e4UL /* IS ULONG: bytes of compressed Data */
+#define MUIV_Pixmap_Format_CLUT8 0
+#define MUIV_Pixmap_Format_RGB24 1
+#define MUIV_Pixmap_Format_ARGB32 2
+#define MUIV_Pixmap_Compression_None 0
+#define MUIV_Pixmap_Compression_RLE 1
+#define MUIV_Pixmap_Compression_BZip2 2
+#define MUIV_Pixmap_Compression_Z 3
+#endif
+#ifndef MUIA_Rawimage_Data
+#define MUIA_Rawimage_Data 0xfed10014UL /* IS struct MUI_RawimageData*: ARGB or RGB pixels with their size; NOT copied, must stay valid */
+struct MUI_RawimageData {
+    ULONG ri_Width, ri_Height;
+    ULONG ri_Format; /* 0 ARGB, 1 RGB, or MAKE_ID('R','L','E',f) / ('B','Z','2',f) / ('Z',0,0,f) / ('L','Z','M',f) with f 0 ARGB, 1 RGB */
+    ULONG ri_Size;   /* bytes of compressed ri_Data */
+    ULONG ri_Data[1];
+};
+#endif
 
 /* UP-Menu (MUIC_Menustrip-like, one menu): a UP-Button caption that opens a dark popup list of items under it. Several UP-Menu objects side by
  * side in a horizontal group make a menu strip. One popup window, created at the first open and reused (as UP-Poplist). */
@@ -257,13 +291,257 @@ typedef struct UP_MenuItem {
  * the argument is a UP_MenuItem* (copied; its strings must outlive the object), Insert's predecessor too (NULL = head); an item is found by
  * its title pointer. Checked and Disabled bits move with the items; exclude masks are positions and do not. */
 
-/* UP-TextArea: a minimal multi-line text editor (word wrap, caret, vertical scroll, Shift and mouse-drag selection, clipboard text via Ctrl or Amiga + C, X, V), with its own UP-Scroller bar on the right (always shown, a thumb while the text is taller than the view; click pages, drag scrolls). Click or the cycle chain focuses it. */
+/* UP-TextArea: the TextEditor.mcc replacement (multi-line editor on the te_core document): styles, pens, flow, separators, undo/redo, search, macros, bookmarks, keybindings, ARexx commands, import/export hooks, spell commands, and every MUIA/MUIM TextEditor id below. Own UP-Scroller bar on the right unless MUIA_TextEditor_Slider names one. Click or the cycle chain focuses it. */
 #define UPA_TextArea_Text UP_TAG(UP_CLS_TEXTAREA, 0x01)        /* ISG STRPTR: the text, copied in on set; get returns the object's own NUL terminated buffer (valid until the next edit). Notifies on every change: notify with MUIV_EveryTime, the pointer stays the same */
-#define UPA_TextArea_MaxLen UP_TAG(UP_CLS_TEXTAREA, 0x02)      /* IG LONG: capacity in bytes, default 1024; longer text is cut */
+#define UPA_TextArea_MaxLen UP_TAG(UP_CLS_TEXTAREA, 0x02)      /* IG LONG: capacity in bytes, default 0 = no limit (the buffer grows); longer text is cut */
 #define UPA_TextArea_Placeholder UP_TAG(UP_CLS_TEXTAREA, 0x03) /* I STRPTR hint while empty and not active; must outlive the object */
 #define UPA_TextArea_Error UP_TAG(UP_CLS_TEXTAREA, 0x04) /* SG BOOL: outline in the ERROR colour (a validation error names this field); a user edit clears it */
 /* UP-Textarea and MUIA_Font: a MUIA_Font given at OM_NEW (an open struct TextFont *, e.g. topaz 8 for NFO art) draws the text in that bitmap font instead of the TTF. */
+#define UPA_TextArea_LookupCmd UP_TAG(UP_CLS_TEXTAREA, 0x05) /* ISG STRPTR: TypeAndSpell / SuggestWord run "<cmd> <word>" (SystemTags); rc 0 = known word, else DisplayBeep. Copied */
+#define UPA_TextArea_SuggestCmd UP_TAG(UP_CLS_TEXTAREA, 0x06) /* ISG STRPTR: SuggestWord runs "<cmd> <word>" into T:; each press replaces the word with the next output line. Copied */
 #define UPM_TextArea_Redraw UP_TAG(UP_CLS_TEXTAREA, 0x10)      /* method: the window's active object changed, repaint. Internal */
+/* TextEditor.mcc ids (TextEditor_mcc.h of github.com/amiga-mui/texteditor, verbatim): UP-TextArea answers every attribute and method
+ * below (te_core.c holds the text maths). ImportHook / ExportHook take a built-in or a struct Hook * (line-node messages, te_core.h).
+ * shortcut: Copy writes plain FTXT and Paste reads styles only from escape codes in the CHRS text (no STYL/COLS chunks), upgrade
+ * when text is pasted from TextEditor.mcc itself. shortcut: NoWrap scrolls sideways by the caret and the wheel, there is no slider
+ * gadget (HorizontalSlider stored), upgrade when a caller asks for the slider. */
+#ifndef MUIA_TextEditor_Contents
+#define TextEditor_Dummy   (0xad000000UL)
+
+#define MUIA_TextEditor_Contents              (TextEditor_Dummy + 0x02)
+#define MUIA_TextEditor_CursorX               (TextEditor_Dummy + 0x04)
+#define MUIA_TextEditor_CursorY               (TextEditor_Dummy + 0x05)
+#define MUIA_TextEditor_DoubleClickHook       (TextEditor_Dummy + 0x06)
+#define MUIA_TextEditor_TypeAndSpell          (TextEditor_Dummy + 0x07)
+#define MUIA_TextEditor_ExportHook            (TextEditor_Dummy + 0x08)
+#define MUIA_TextEditor_ExportWrap            (TextEditor_Dummy + 0x09)
+#define MUIA_TextEditor_FixedFont             (TextEditor_Dummy + 0x0a)
+#define MUIA_TextEditor_Flow                  (TextEditor_Dummy + 0x0b)
+#define MUIA_TextEditor_HasChanged            (TextEditor_Dummy + 0x0c)
+#define MUIA_TextEditor_Prop_DeltaFactor      (TextEditor_Dummy + 0x0d)
+#define MUIA_TextEditor_ImportHook            (TextEditor_Dummy + 0x0e)
+#define MUIA_TextEditor_InsertMode            (TextEditor_Dummy + 0x0f)
+#define MUIA_TextEditor_ImportWrap            (TextEditor_Dummy + 0x10)
+#define MUIA_TextEditor_KeyBindings           (TextEditor_Dummy + 0x11)
+#define MUIA_TextEditor_UndoAvailable         (TextEditor_Dummy + 0x12)
+#define MUIA_TextEditor_RedoAvailable         (TextEditor_Dummy + 0x13)
+#define MUIA_TextEditor_AreaMarked            (TextEditor_Dummy + 0x14)
+#define MUIA_TextEditor_Prop_Entries          (TextEditor_Dummy + 0x15)
+#define MUIA_TextEditor_Prop_Visible          (TextEditor_Dummy + 0x16)
+#define MUIA_TextEditor_Quiet                 (TextEditor_Dummy + 0x17)
+#define MUIA_TextEditor_NumLock               (TextEditor_Dummy + 0x18)
+#define MUIA_TextEditor_ReadOnly              (TextEditor_Dummy + 0x19)
+#define MUIA_TextEditor_Slider                (TextEditor_Dummy + 0x1a)
+#define MUIA_TextEditor_InVirtualGroup        (TextEditor_Dummy + 0x1b)
+#define MUIA_TextEditor_StyleBold             (TextEditor_Dummy + 0x1c)
+#define MUIA_TextEditor_StyleItalic           (TextEditor_Dummy + 0x1d)
+#define MUIA_TextEditor_StyleUnderline        (TextEditor_Dummy + 0x1e)
+#define MUIA_TextEditor_Prop_First            (TextEditor_Dummy + 0x20)
+#define MUIA_TextEditor_WrapBorder            (TextEditor_Dummy + 0x21)
+#define MUIA_TextEditor_Separator             (TextEditor_Dummy + 0x2c)
+#define MUIA_TextEditor_Pen                   (TextEditor_Dummy + 0x2e)
+#define MUIA_TextEditor_ColorMap              (TextEditor_Dummy + 0x2f)
+#define MUIA_TextEditor_MultiColorQuoting     (TextEditor_Dummy + 0x31)
+#define MUIA_TextEditor_Rows                  (TextEditor_Dummy + 0x32)
+#define MUIA_TextEditor_Columns               (TextEditor_Dummy + 0x33)
+#define MUIA_TextEditor_AutoClip              (TextEditor_Dummy + 0x34)
+#define MUIA_TextEditor_CursorPosition        (TextEditor_Dummy + 0x35)
+#define MUIA_TextEditor_KeyUpFocus            (TextEditor_Dummy + 0x36)
+#define MUIA_TextEditor_UndoLevels            (TextEditor_Dummy + 0x38)
+#define MUIA_TextEditor_WrapMode              (TextEditor_Dummy + 0x39)
+#define MUIA_TextEditor_ActiveObjectOnClick   (TextEditor_Dummy + 0x3a)
+#define MUIA_TextEditor_PasteStyles           (TextEditor_Dummy + 0x3b)
+#define MUIA_TextEditor_PasteColors           (TextEditor_Dummy + 0x3c)
+#define MUIA_TextEditor_ConvertTabs           (TextEditor_Dummy + 0x3d)
+#define MUIA_TextEditor_WrapWords             (TextEditor_Dummy + 0x3e)
+#define MUIA_TextEditor_TabSize               (TextEditor_Dummy + 0x3f)
+#define MUIA_TextEditor_Keywords              (TextEditor_Dummy + 0x40)
+#define MUIA_TextEditor_MatchedKeyword        (TextEditor_Dummy + 0x41)
+#define MUIA_TextEditor_CursorIndex           (TextEditor_Dummy + 0x42)
+#define MUIA_TextEditor_RGBMode               (TextEditor_Dummy + 0x45)
+#define MUIA_TextEditor_HorizontalSlider      (TextEditor_Dummy + 0x46)
+#define MUIA_TextEditor_GlobalFlow            (TextEditor_Dummy + 0x4a)
+#define MUIA_TextEditor_ContentsChanged       (TextEditor_Dummy + 0x4b)
+#define MUIA_TextEditor_MetaDataChanged       (TextEditor_Dummy + 0x4c)
+#define MUIA_TextEditor_InactiveContents      (TextEditor_Dummy + 0x4d)
+#define MUIA_TextEditor_FreeHoriz             (TextEditor_Dummy + 0x4f)
+#define MUIA_TextEditor_FreeVert              (TextEditor_Dummy + 0x50)
+
+#define MUIM_TextEditor_HandleError           (TextEditor_Dummy + 0x1f)
+#define MUIM_TextEditor_AddKeyBindings        (TextEditor_Dummy + 0x22)
+#define MUIM_TextEditor_ARexxCmd              (TextEditor_Dummy + 0x23)
+#define MUIM_TextEditor_ClearText             (TextEditor_Dummy + 0x24)
+#define MUIM_TextEditor_ExportText            (TextEditor_Dummy + 0x25)
+#define MUIM_TextEditor_InsertText            (TextEditor_Dummy + 0x26)
+#define MUIM_TextEditor_MacroBegin            (TextEditor_Dummy + 0x27)
+#define MUIM_TextEditor_MacroEnd              (TextEditor_Dummy + 0x28)
+#define MUIM_TextEditor_MacroExecute          (TextEditor_Dummy + 0x29)
+#define MUIM_TextEditor_Replace               (TextEditor_Dummy + 0x2a)
+#define MUIM_TextEditor_Search                (TextEditor_Dummy + 0x2b)
+#define MUIM_TextEditor_MarkText              (TextEditor_Dummy + 0x2c)
+#define MUIM_TextEditor_QueryKeyAction        (TextEditor_Dummy + 0x2d)
+#define MUIM_TextEditor_SetBlock              (TextEditor_Dummy + 0x2e)
+#define MUIM_TextEditor_BlockInfo             (TextEditor_Dummy + 0x30)
+#define MUIM_TextEditor_ExportBlock           (TextEditor_Dummy + 0x37)
+#define MUIM_TextEditor_CursorXYToIndex       (TextEditor_Dummy + 0x43)
+#define MUIM_TextEditor_IndexToCursorXY       (TextEditor_Dummy + 0x44)
+#define MUIM_TextEditor_Redraw                (TextEditor_Dummy + 0x45)
+#define MUIM_TextEditor_TestPos               (TextEditor_Dummy + 0x4e)
+
+struct MUIP_TextEditor_ARexxCmd          { ULONG MethodID; STRPTR command; };
+struct MUIP_TextEditor_BlockInfo         { ULONG MethodID; LONG *startx; LONG *starty; LONG *stopx; LONG *stopy; };
+struct MUIP_TextEditor_ClearText         { ULONG MethodID; };
+struct MUIP_TextEditor_ExportBlock       { ULONG MethodID; ULONG flags; LONG startx; LONG starty; LONG stopx; LONG stopy; };
+struct MUIP_TextEditor_ExportText        { ULONG MethodID; };
+struct MUIP_TextEditor_HandleError       { ULONG MethodID; ULONG errorcode; }; /* See below for error codes */
+struct MUIP_TextEditor_InsertText        { ULONG MethodID; STRPTR text; LONG pos; }; /* See below for positions */
+struct MUIP_TextEditor_Replace           { ULONG MethodID; STRPTR NewString; ULONG Flags; };
+struct MUIP_TextEditor_Search            { ULONG MethodID; STRPTR SearchString; ULONG Flags; };
+struct MUIP_TextEditor_MarkText          { ULONG MethodID; LONG start_crsr_x; LONG start_crsr_y; LONG stop_crsr_x; LONG stop_crsr_y; };
+struct MUIP_TextEditor_QueryKeyAction    { ULONG MethodID; ULONG keyAction; };
+struct MUIP_TextEditor_SetBlock          { ULONG MethodID; LONG startx; LONG starty; LONG stopx; LONG stopy; ULONG operation; ULONG value; };
+struct MUIP_TextEditor_CursorXYToIndex   { ULONG MethodID; LONG x; LONG y; LONG *index; };
+struct MUIP_TextEditor_IndexToCursorXY   { ULONG MethodID; LONG index; LONG *x; LONG *y; };
+struct MUIP_TextEditor_Redraw            { ULONG MethodID; LONG flags; };
+struct MUIP_TextEditor_TestPos           { ULONG MethodID; LONG mx; LONG my; LONG *index; LONG *cursorx; LONG *cursory; };
+
+#define MUIV_TextEditor_ExportHook_Plain       0x00000000UL
+#define MUIV_TextEditor_ExportHook_EMail       0x00000001UL
+#define MUIV_TextEditor_ExportHook_NoStyle     0x00000002UL
+
+#define MUIV_TextEditor_Flow_Left              0x00000000UL
+#define MUIV_TextEditor_Flow_Center            0x00000001UL
+#define MUIV_TextEditor_Flow_Right             0x00000002UL
+#define MUIV_TextEditor_Flow_Justified         0x00000003UL
+
+#define MUIV_TextEditor_ImportHook_Plain       0x00000000UL
+#define MUIV_TextEditor_ImportHook_EMail       0x00000002UL
+#define MUIV_TextEditor_ImportHook_MIME        0x00000003UL
+#define MUIV_TextEditor_ImportHook_MIMEQuoted  0x00000004UL
+
+#define MUIV_TextEditor_InsertText_Cursor      0x00000000UL
+#define MUIV_TextEditor_InsertText_Top         0x00000001UL
+#define MUIV_TextEditor_InsertText_Bottom      0x00000002UL
+
+/* Values for MUIA_TextEditor_WrapMode */
+#define MUIV_TextEditor_WrapMode_NoWrap        0x00000000UL
+#define MUIV_TextEditor_WrapMode_SoftWrap      0x00000001UL
+#define MUIV_TextEditor_WrapMode_HardWrap      0x00000002UL
+
+/* Values for MUIA_TextEditor_TabSize */
+#define MUIV_TextEditor_TabSize_Default        0
+
+/* Values for MUIM_TextEditor_MarkText */
+#define MUIV_TextEditor_MarkText_All           (-1)
+#define MUIV_TextEditor_MarkText_None          (-1)
+
+/* Values for MUIM_TextEditor_SetBlock */
+#define MUIV_TextEditor_SetBlock_Min           (-1)
+#define MUIV_TextEditor_SetBlock_Max           (-2)
+
+/* Flags for MUIM_TextEditor_Search */
+#define MUIF_TextEditor_Search_FromTop         (1 << 0)
+#define MUIF_TextEditor_Search_Next            (1 << 1)
+#define MUIF_TextEditor_Search_CaseSensitive   (1 << 2)
+#define MUIF_TextEditor_Search_DOSPattern      (1 << 3)
+#define MUIF_TextEditor_Search_Backwards       (1 << 4)
+
+/* Flags for MUIM_TextEditor_ExportBlock */
+#define MUIF_TextEditor_ExportBlock_FullLines  (1 << 0)
+#define MUIF_TextEditor_ExportBlock_TakeBlock  (1 << 1)
+
+/* Flags for MUIM_TextEditor_SetBlock */
+#define MUIF_TextEditor_SetBlock_Color           (1 << 0)
+#define MUIF_TextEditor_SetBlock_StyleBold       (1 << 1)
+#define MUIF_TextEditor_SetBlock_StyleItalic     (1 << 2)
+#define MUIF_TextEditor_SetBlock_StyleUnderline  (1 << 3)
+#define MUIF_TextEditor_SetBlock_Flow            (1 << 4)
+
+/* Error codes given as argument to MUIM_TextEditor_HandleError */
+#define Error_ClipboardIsEmpty         0x01
+#define Error_ClipboardIsNotFTXT       0x02
+#define Error_MacroBufferIsFull        0x03
+#define Error_MemoryAllocationFailed   0x04
+#define Error_NoAreaMarked             0x05
+#define Error_NoMacroDefined           0x06
+#define Error_NothingToRedo            0x07
+#define Error_NothingToUndo            0x08
+#define Error_NotEnoughUndoMem         0x09 /* This will cause all the stored undos to be freed */
+#define Error_StringNotFound           0x0a
+#define Error_NoBookmarkInstalled      0x0b
+#define Error_BookmarkHasBeenLost      0x0c
+
+struct ClickMessage
+{
+  STRPTR  LineContents;  /* This field is ReadOnly!!! */
+  ULONG   ClickPosition;
+  ULONG   Qualifier;     /* V15.26+, a possible qualifier that was pressed during the double click */
+};
+
+/* Definitions for Separator type */
+#define LNSB_Top             0 /* Mutual exclude: */
+#define LNSB_Middle          1 /* Placement of    */
+#define LNSB_Bottom          2 /*  the separator  */
+#define LNSB_StrikeThru      3 /* Let separator go thru the textfont */
+#define LNSB_Thick           4 /* Extra thick separator */
+
+#define LNSF_None            0
+#define LNSF_Top             (1<<LNSB_Top)
+#define LNSF_Middle          (1<<LNSB_Middle)
+#define LNSF_Bottom          (1<<LNSB_Bottom)
+#define LNSF_StrikeThru      (1<<LNSB_StrikeThru)
+#define LNSF_Thick           (1<<LNSB_Thick)
+
+/* Keyaction definitions */
+#define MUIV_TextEditor_KeyAction_Up              0x00
+#define MUIV_TextEditor_KeyAction_Down            0x01
+#define MUIV_TextEditor_KeyAction_Left            0x02
+#define MUIV_TextEditor_KeyAction_Right           0x03
+#define MUIV_TextEditor_KeyAction_PageUp          0x04
+#define MUIV_TextEditor_KeyAction_PageDown        0x05
+#define MUIV_TextEditor_KeyAction_StartOfLine     0x06
+#define MUIV_TextEditor_KeyAction_EndOfLine       0x07
+#define MUIV_TextEditor_KeyAction_Top             0x08
+#define MUIV_TextEditor_KeyAction_Bottom          0x09
+#define MUIV_TextEditor_KeyAction_PrevWord        0x0a
+#define MUIV_TextEditor_KeyAction_NextWord        0x0b
+#define MUIV_TextEditor_KeyAction_PrevLine        0x0c
+#define MUIV_TextEditor_KeyAction_NextLine        0x0d
+#define MUIV_TextEditor_KeyAction_PrevSentence    0x0e
+#define MUIV_TextEditor_KeyAction_NextSentence    0x0f
+#define MUIV_TextEditor_KeyAction_SuggestWord     0x10
+#define MUIV_TextEditor_KeyAction_Backspace       0x11
+#define MUIV_TextEditor_KeyAction_Delete          0x12
+#define MUIV_TextEditor_KeyAction_Return          0x13
+#define MUIV_TextEditor_KeyAction_Tab             0x14
+#define MUIV_TextEditor_KeyAction_Cut             0x15
+#define MUIV_TextEditor_KeyAction_Copy            0x16
+#define MUIV_TextEditor_KeyAction_Paste           0x17
+#define MUIV_TextEditor_KeyAction_Undo            0x18
+#define MUIV_TextEditor_KeyAction_Redo            0x19
+#define MUIV_TextEditor_KeyAction_DelBOL          0x1a
+#define MUIV_TextEditor_KeyAction_DelEOL          0x1b
+#define MUIV_TextEditor_KeyAction_DelBOW          0x1c
+#define MUIV_TextEditor_KeyAction_DelEOW          0x1d
+#define MUIV_TextEditor_KeyAction_NextGadget      0x1e
+#define MUIV_TextEditor_KeyAction_GotoBookmark1   0x1f
+#define MUIV_TextEditor_KeyAction_GotoBookmark2   0x20
+#define MUIV_TextEditor_KeyAction_GotoBookmark3   0x21
+#define MUIV_TextEditor_KeyAction_SetBookmark1    0x22
+#define MUIV_TextEditor_KeyAction_SetBookmark2    0x23
+#define MUIV_TextEditor_KeyAction_SetBookmark3    0x24
+#define MUIV_TextEditor_KeyAction_DelLine         0x25
+#define MUIV_TextEditor_KeyAction_SelectAll       0x26
+#define MUIV_TextEditor_KeyAction_SelectNone      0x27
+
+/* result structure for MUIM_TextEditor_QueryKeyAction */
+struct MUIP_TextEditor_Keybinding
+{
+  const UWORD code;       // the RAWKEY code      read only
+  const ULONG qualifier;  // the Qualifier flags  read only
+  const UWORD action;     // the keyaction        read only
+};
+#endif
 
 /* UP-Rectangle: MUIC_Rectangle (spacer, divider bar, bar title). It takes the MUI tags MUIA_Rectangle_HBar, _VBar and _BarTitle (I, readable with get); no UPA_ tags of its own. */
 
@@ -317,7 +595,7 @@ typedef struct UP_Scrmode {
 #define UPA_List_DoubleClick UP_TAG(UP_CLS_LIST, 0x12)  /* G BOOL: set TRUE on every double click or Return (MUIA_Listview_DoubleClick; notifies every time) */
 #define UPA_List_ClickColumn UP_TAG(UP_CLS_LIST, 0x13)  /* G LONG: column of the last click; Return gives UPA_List_DefClickColumn */
 #define UPA_List_DefClickColumn UP_TAG(UP_CLS_LIST, 0x14) /* ISG LONG: ClickColumn of a Return pick (default 0) */
-#define UPA_List_DragType UP_TAG(UP_CLS_LIST, 0x15)     /* ISG LONG UPV_List_DragType_*: accepted and stored only, the list starts no drag */
+#define UPA_List_DragType UP_TAG(UP_CLS_LIST, 0x15)     /* ISG LONG UPV_List_DragType_*: Immediate drags the pressed row (MUIM_DoDrag) */
 #define UPA_List_Input UP_TAG(UP_CLS_LIST, 0x16)        /* ISG BOOL: rows can be hovered and selected (default TRUE); FALSE = UPA_List_NoSelect */
 #define UPM_List_Select UP_TAG(UP_CLS_LIST, 0x17)       /* method UP_ListSelect (MUIM_List_Select): pos row or UPV_List_Select_Active/All; seltype Off/On/Toggle/Ask; *state (may be NULL) = the row's state, for All the selected count. Multi-select lists only (else state 0) */
 #define UPM_List_NextSelected UP_TAG(UP_CLS_LIST, 0x18) /* method UP_ListNextSelected (MUIM_List_NextSelected): *pos from UPV_List_NextSelected_Start to the next selected row, -1 at the end; with none selected the active row once */
@@ -394,6 +672,59 @@ enum { UPV_Button_Align_Left, UPV_Button_Align_Centre, UPV_Button_Align_Right };
 #define UPA_Field_Error UP_TAG(UP_CLS_FIELD, 0x07)     /* SG BOOL: outline in the ERROR colour (a validation error names this field); a user edit clears it */
 #define UPM_Field_Edited UP_TAG(UP_CLS_FIELD, 0x08)    /* method: clears UPA_Field_Error and repaints (an edit does the same itself). Internal */
 #define UPA_Field_Key UP_TAG(UP_CLS_FIELD, 0x09)        /* G LONG: raw code of the last Up (0x4C), Down (0x4D), Esc (0x45) or Tab (0x42) pressed in the active field; notifies on every press; Up, Down and Shift+Tab then reach the window, Tab cycles to the next object */
+/* Gap B5: the BetterString.mcc options UP-Field answers (ids checked against BetterString_mcc.h of github.com/amiga-mui/betterstring). Columns (I: default width in characters), NoInput (ISG: read only, the caret still moves),
+ * SelectSize (SG: selection length from the caret, negative to the left), Insert (text, MUIV_BetterString_Insert_* position) and
+ * ClearSelected, StayActive (ISG: Return never advances, a click outside gives the activation back), KeyUpFocus and KeyDownFocus
+ * (ISG Object*: Up or Down activates it), InactiveContents (ISG STRPTR, not copied: muted text while empty and inactive),
+ * NoShortcuts (ISG: the Amiga-key clipboard and select-all keys go to the window) and SelectOnActive (ISG: activation selects all).
+ * Also NoNotify (ISG: edits and sets stay silent; the last change is announced when it goes back to FALSE), FileNameStart
+ * (buffer, pos: start of the path part, MUIR_BetterString_FileNameStart_Volume while still in a volume name; override it
+ * for other path syntaxes) and DoAction (all 17 MUIV_BetterString_DoAction_* actions, TRUE when one did something), with
+ * the BetterString Amiga-key shortcuts: z Undo, Z Redo, q Revert, g/G toggle case of character/word, i/d increase/decrease
+ * the number, # hex to decimal, $ decimal to hex, Tab/Shift+Tab next/previous file name completion. Undo keeps one step. */
+#ifndef MUIA_BetterString_SelectSize
+#define MUIA_BetterString_SelectSize 0xad001001UL
+#define MUIM_BetterString_Insert 0xad001002UL
+#define MUIM_BetterString_ClearSelected 0xad001004UL
+#define MUIA_BetterString_Columns 0xad001005UL
+#define MUIA_BetterString_NoInput 0xad001007UL
+#endif
+#ifndef MUIA_BetterString_StayActive
+#define MUIA_BetterString_StayActive 0xad001003UL
+#define MUIA_BetterString_KeyUpFocus 0xad001008UL
+#define MUIA_BetterString_KeyDownFocus 0xad001009UL
+#define MUIA_BetterString_InactiveContents 0xad00100aUL
+#define MUIA_BetterString_NoShortcuts 0xad00100cUL
+#define MUIA_BetterString_SelectOnActive 0xad00100dUL
+#endif
+#ifndef MUIA_BetterString_NoNotify
+#define MUIA_BetterString_NoNotify 0xad00100eUL
+#define MUIM_BetterString_FileNameStart 0xad001006UL
+#define MUIM_BetterString_DoAction 0xad00100bUL
+#define MUIR_BetterString_FileNameStart_Volume (-1)
+#define MUIV_BetterString_DoAction_Cut 1
+#define MUIV_BetterString_DoAction_Copy 2
+#define MUIV_BetterString_DoAction_Paste 3
+#define MUIV_BetterString_DoAction_SelectAll 4
+#define MUIV_BetterString_DoAction_SelectNone 5
+#define MUIV_BetterString_DoAction_Undo 6
+#define MUIV_BetterString_DoAction_Redo 7
+#define MUIV_BetterString_DoAction_Revert 8
+#define MUIV_BetterString_DoAction_ToggleCase 9
+#define MUIV_BetterString_DoAction_ToggleCaseWord 10
+#define MUIV_BetterString_DoAction_IncreaseNum 11
+#define MUIV_BetterString_DoAction_DecreaseNum 12
+#define MUIV_BetterString_DoAction_HexToDec 13
+#define MUIV_BetterString_DoAction_DecToHex 14
+#define MUIV_BetterString_DoAction_NextFileComp 15
+#define MUIV_BetterString_DoAction_PrevFileComp 16
+#define MUIV_BetterString_DoAction_Delete 17
+#endif
+#ifndef MUIV_BetterString_Insert_StartOfString
+#define MUIV_BetterString_Insert_StartOfString 0x00000000UL
+#define MUIV_BetterString_Insert_EndOfString 0xfffffffeUL
+#define MUIV_BetterString_Insert_BufferPos 0xffffffffUL
+#endif
 /* the string length limit is MUIA_String_MaxLen */
 
 /* UP-Panel */
@@ -479,6 +810,11 @@ Object* UP_NewScale(const struct TagItem* tags);
 Object* UP_NewColorfield(const struct TagItem* tags);
 Object* UP_NewPalette(const struct TagItem* tags);
 Object* UP_NewImage(const struct TagItem* tags);
+Object* UP_NewBitmap(const struct TagItem* tags);
+Object* UP_NewBodychunk(const struct TagItem* tags);
+Object* UP_NewDtpic(const struct TagItem* tags);
+Object* UP_NewPixmap(const struct TagItem* tags);
+Object* UP_NewRawimage(const struct TagItem* tags);
 Object* UP_NewMenu(const struct TagItem* tags);
 Object* UP_NewTextArea(const struct TagItem* tags);
 Object* UP_NewPanel(const struct TagItem* tags);
@@ -565,7 +901,7 @@ Object* UP_NewPenadjust(const struct TagItem* tags);
  * AddTail / Insert / Remove later (ids of <libraries/mui.h>). The items stay the UP_MenuItem arrays of the menus (UPA_Menu_Entries).
  * The right mouse button over the window opens the bar, so does a tap of the Right Amiga key (then the cursor keys, Return and Esc);
  * Amiga+key shortcuts work while the window is active.
- * Class indices are one byte of the tag (UP_TAG): 0x00..0x27 are taken, 0x28..0xFF are free. */
+ * Class indices are one byte of the tag (UP_TAG): 0x00..0x27 and 0x3B..0x3E are taken, the rest up to 0xFF is free. */
 #define UP_CLS_MENUSTRIP 0x27 /* UP-Menustrip */
 #define UPA_Menustrip_Enabled UP_TAG(UP_CLS_MENUSTRIP, 0x01) /* ISG BOOL: the bar opens and the shortcuts work (MUIA_Menustrip_Enabled), default TRUE */
 #define UPA_Menustrip_Trigger UP_TAG(UP_CLS_MENUSTRIP, 0x02) /* ..G ULONG: the last pick, (menu index << 8) | item index; notifies on every pick (MUIA_Menuitem_Trigger) */
@@ -576,6 +912,413 @@ Object* UP_NewPenadjust(const struct TagItem* tags);
 #define MUIC_UP_Menustrip "UP-Menustrip.mcc"
 #if (defined(__amigaos__) || defined(AMIGA)) && (defined(UP_MCC_LIBRARY) || defined(UP_MCC_STATIC_CTORS))
 Object* UP_NewMenustrip(const struct TagItem* tags);
+#endif
+
+/* MUI gaps B2 + B4 (2026-11-30): UP-Scrollbutton (MUIC_Scrollbutton), UP-Coloradjust (MUIC_Coloradjust by name: UP-Penadjust with
+ * UPA_Penadjust_Coloradjust), UP-Lamp (MUI5 Lamp.mcc, MUIA_Lamp_* ids), UP-Crawling (MUIC_Crawling: a Virtgroup that scrolls its
+ * contents up one pixel per IntuiTick and wraps). */
+#define UP_CLS_SCROLLBUTTON 0x3B
+#define UP_CLS_COLORADJUST 0x3C
+#define UP_CLS_LAMP 0x3D
+#define UP_CLS_CRAWLING 0x3E
+#define UPA_Scrollbutton_Direction UP_TAG(UP_CLS_SCROLLBUTTON, 0x01) /* I.G ULONG: UPV_Scrollbutton_Up/Down/Left/Right, default Up */
+#define UPA_Scrollbutton_Pressed UP_TAG(UP_CLS_SCROLLBUTTON, 0x02)   /* ..G ULONG: counts up on a press and on each repeat while held; notify on it */
+#define UPV_Scrollbutton_Up 0
+#define UPV_Scrollbutton_Down 1
+#define UPV_Scrollbutton_Left 2
+#define UPV_Scrollbutton_Right 3
+#ifndef MUIA_Lamp_Type
+#define MUIA_Lamp_Type 0x85b90001      /* ISG ULONG: MUIV_Lamp_Type_Tiny..Huge, 5..9 px at an 8 px font */
+#define MUIA_Lamp_Color 0x85b90002     /* ISG: a MUIV_Lamp_Color_* preset, or ULONG* to three 32 bit guns */
+#define MUIA_Lamp_ColorType 0x85b90003 /* ..G ULONG: MUIV_Lamp_ColorType_* */
+#define MUIA_Lamp_Red 0x85b90004       /* ISG ULONG: 32 bit gun */
+#define MUIA_Lamp_Green 0x85b90005
+#define MUIA_Lamp_Blue 0x85b90006
+#define MUIA_Lamp_PenSpec 0x85b90007   /* ISG STRPTR: a pen spec text; only the RGB kind sets the colour */
+#define MUIM_Lamp_SetRGB 0x85b90008    /* (red, green, blue) as 32 bit guns */
+#define MUIV_Lamp_Type_Tiny 0
+#define MUIV_Lamp_Type_Small 1
+#define MUIV_Lamp_Type_Medium 2
+#define MUIV_Lamp_Type_Big 3
+#define MUIV_Lamp_Type_Huge 4
+#define MUIV_Lamp_ColorType_UserDefined 0
+#define MUIV_Lamp_ColorType_Color 1
+#define MUIV_Lamp_ColorType_PenSpec 2
+#define MUIV_Lamp_Color_Off 0
+#define MUIV_Lamp_Color_Ok 1
+#define MUIV_Lamp_Color_Warning 2
+#define MUIV_Lamp_Color_Error 3
+#define MUIV_Lamp_Color_FatalError 4
+#define MUIV_Lamp_Color_Processing 5
+#define MUIV_Lamp_Color_Searching 6
+#define MUIV_Lamp_Color_ConnectingUp 7
+#define MUIV_Lamp_Color_ConnectingDown 8
+#define MUIV_Lamp_Color_LoadingData 9
+#define MUIV_Lamp_Color_SendingData 10
+#define MUIV_Lamp_Color_SavingData 11
+#endif
+#define MUIC_UP_Scrollbutton "UP-Scrollbutton.mcc"
+#define MUIC_UP_Coloradjust "UP-Coloradjust.mcc"
+#define MUIC_UP_Lamp "UP-Lamp.mcc"
+#define MUIC_UP_Crawling "UP-Crawling.mcc"
+#if (defined(__amigaos__) || defined(AMIGA)) && (defined(UP_MCC_LIBRARY) || defined(UP_MCC_STATIC_CTORS))
+Object* UP_NewScrollbutton(const struct TagItem* tags);
+Object* UP_NewColoradjust(const struct TagItem* tags);
+Object* UP_NewLamp(const struct TagItem* tags);
+Object* UP_NewCrawling(const struct TagItem* tags);
+#endif
+
+/* ---- Gap B3: UP-Register (MUIC_Register) and UP-Title (MUIC_Title). Both take the MUI attribute ids, no UPA_ tag of their own. ----
+ * UP-Register: a UP-Tabs strip over a UP-Panel that holds a page group. MUIA_Register_Titles (I, NULL-terminated char*[], at most
+ * MUI_AATABS_MAX), MUIA_Register_Frame (I, BOOL: Panel role face, else Surface), MUIA_Group_ActivePage (ISG, notifies, MUIV_ values
+ * accepted), MUIA_Group_Child / OM_ADDMEMBER: one page each, in title order. MUIA_Register_Columns is not supported.
+ * UP-Title: a subclass of MUI's own Title.mui (OpenMUI, MUI 5) with themed tab chips; creation fails where Title.mui is missing (MUI 3.8).
+ * All MUIA_Title_ attributes are Title.mui's. Class indices 0x31 and 0x33 (0x32 kept free for this batch). */
+#define UP_CLS_REGISTER 0x31 /* UP-Register */
+#define UP_CLS_TITLE 0x33    /* UP-Title */
+#ifndef MUIC_Title
+#define MUIC_Title "Title.mui"
+#endif
+#ifndef MUIA_Title_Clickable
+#define MUIA_Title_Clickable 0x80425959UL /* I.. BOOL (Title.mui) */
+#define MUIA_Title_Closable 0x80420402UL  /* I.. BOOL (Title.mui) */
+#define MUIA_Title_Newable 0x80424145UL   /* I.. BOOL (Title.mui) */
+#define MUIA_Title_Sortable 0x804211f1UL  /* I.. BOOL (Title.mui) */
+#define MUIA_Title_Position 0x804273a3UL  /* I.. ULONG (Title.mui) */
+#endif
+#ifndef MUIM_Group_MoveMember
+#define MUIM_Group_MoveMember 0x8042ff4eUL /* MUI 4+: (Object*, LONG position) */
+#endif
+#define MUIC_UP_Register "UP-Register.mcc"
+#define MUIC_UP_Title "UP-Title.mcc"
+#if (defined(__amigaos__) || defined(AMIGA)) && (defined(UP_MCC_LIBRARY) || defined(UP_MCC_STATIC_CTORS))
+Object* UP_NewRegister(const struct TagItem* tags);
+Object* UP_NewTitle(const struct TagItem* tags);
+#endif
+
+/* ---- Gap B6: UP-Window (MUIC_Window) and UP-Application (MUIC_Application), thin subclasses that only add theme defaults: the
+ * window root object gets the theme window background (MUI_TH_WINDOW). Every MUIA_Window_ / MUIA_Application_ attribute is MUI's.
+ * UPA_Window_Themed / UPA_Application_Themed (IS, BOOL, default TRUE) turn it off. Class indices 0x40 and 0x41. ---- */
+#define UP_CLS_WINDOW 0x40
+#define UP_CLS_APPLICATION 0x41
+#define UPA_Window_Themed UP_TAG(UP_CLS_WINDOW, 0x01)           /* ISG BOOL */
+#define UPA_Application_Themed UP_TAG(UP_CLS_APPLICATION, 0x01) /* ISG BOOL */
+#define MUIC_UP_Window "UP-Window.mcc"
+#define MUIC_UP_Application "UP-Application.mcc"
+
+/* ---- Gap B5 first slice: UP-Flexgroup (0x42, MUIC_Group, flow layout), UP-Iconimage (0x43, a Workbench icon), UP-Qrcode (0x44,
+ * byte mode, level L, versions 1..5) and UP-Graph (0x45, a bar chart). ---- */
+#define UP_CLS_FLEXGROUP 0x42
+#define UP_CLS_ICONIMAGE 0x43
+#define UP_CLS_QRCODE 0x44
+#define UP_CLS_GRAPH 0x45
+#define UPA_Flexgroup_Spacing UP_TAG(UP_CLS_FLEXGROUP, 0x01)     /* ISG ULONG px between children and rows, default 4 */
+#define UPM_Flexgroup_Relayout UP_TAG(UP_CLS_FLEXGROUP, 0x02) /* private: queued by a layout whose wrapped height changed */
+#define UPA_Iconimage_File UP_TAG(UP_CLS_ICONIMAGE, 0x01)        /* IS. char*: icon path without ".info" (GetDiskObject) */
+#define UPA_Iconimage_DiskObject UP_TAG(UP_CLS_ICONIMAGE, 0x02)  /* ISG struct DiskObject*: owned by the application */
+#define UPA_Qrcode_Text UP_TAG(UP_CLS_QRCODE, 0x01)              /* ISG char*: copied, versions 1..40, at most 2953 bytes (level L) */
+#define UPA_Qrcode_ECC UP_TAG(UP_CLS_QRCODE, 0x02)               /* ISG LONG: error correction 0 L, 1 M, 2 Q, 3 H (default L) */
+#define UPA_Graph_Values UP_TAG(UP_CLS_GRAPH, 0x01)              /* ISG LONG*: Count values, owned by the application */
+#define UPA_Graph_Count UP_TAG(UP_CLS_GRAPH, 0x02)               /* ISG ULONG */
+#define UPA_Graph_Min UP_TAG(UP_CLS_GRAPH, 0x03)                 /* ISG LONG: scale bottom; Min and Max both 0 scale to the values */
+#define UPA_Graph_Max UP_TAG(UP_CLS_GRAPH, 0x04)                 /* ISG LONG: scale top */
+#define MUIC_UP_Flexgroup "UP-Flexgroup.mcc"
+#define MUIC_UP_Iconimage "UP-Iconimage.mcc"
+#define MUIC_UP_Qrcode "UP-Qrcode.mcc"
+#define MUIC_UP_Graph "UP-Graph.mcc"
+
+/* ---- Gap B5 rest: UP-Listtree (0x46) and UP-NList (0x47) answer the third-party Listtree.mcc / NList.mcc ids; UP-Thebar (0x48) answers
+ * TheBar.mcc. Ids and message layouts were checked against: NList_mcc.h (github.com/amiga-mui/nlist master, (C) 2001-2021 NList Open
+ * Source Team), TheBar_mcc.h (github.com/amiga-mui/thebar master, THEBAR_VERSION 21) and Listtree_mcc.h (AROS Zune, no version). They
+ * are kept only when the system header has not defined them. Items marked "unverified" are not in those headers and follow the
+ * Listtree autodoc from memory. ---- */
+#define UP_CLS_LISTTREE 0x46
+#define UP_CLS_NLIST 0x47
+#define UP_CLS_THEBAR 0x48
+#define MUIC_UP_Listtree "UP-Listtree.mcc"
+#define MUIC_UP_NList "UP-NList.mcc"
+#define MUIC_UP_Thebar "UP-Thebar.mcc"
+#ifndef MUIA_Listtree_Active
+#define MUIA_Listtree_Active 0x80020020 /* ISG struct MUIS_Listtree_TreeNode*: active node, NULL none (notifies) */
+#define MUIA_Listtree_Quiet 0x8002000a  /* .S. BOOL: no redraw while TRUE */
+#define MUIM_Listtree_GetEntry 0x8002002b
+#define MUIM_Listtree_Remove 0x80020012
+#define MUIM_Listtree_Insert 0x80020011
+#define MUIM_Listtree_Open 0x8002001e
+#define MUIM_Listtree_Close 0x8002001f
+#define MUIM_Listtree_GetNr 0x8002000e
+#define TNF_OPEN (1 << 0)
+#define TNF_LIST (1 << 1)
+#define MUIV_Listtree_Insert_ListNode_Root 0
+#define MUIV_Listtree_Insert_ListNode_Active (-2)
+#define MUIV_Listtree_Insert_PrevNode_Head 0
+#define MUIV_Listtree_Insert_PrevNode_Tail (-1)
+#define MUIV_Listtree_Insert_Flags_Active (1 << 13)
+#define MUIV_Listtree_GetEntry_ListNode_Root 0
+#define MUIV_Listtree_GetEntry_ListNode_Active (-2)
+#define MUIV_Listtree_GetEntry_Position_Head 0
+#define MUIV_Listtree_GetEntry_Position_Tail (-1)
+#define MUIV_Listtree_GetEntry_Position_Active (-2)
+#define MUIV_Listtree_GetEntry_Position_Next (-3)
+#define MUIV_Listtree_GetEntry_Position_Previous (-4)
+#define MUIV_Listtree_GetEntry_Position_Parent (-5)
+#define MUIV_Listtree_Remove_TreeNode_Active (-2)
+#define MUIV_Listtree_Remove_TreeNode_All (-3)
+#define MUIV_Listtree_Open_TreeNode_Active (-2)
+#define MUIV_Listtree_Open_TreeNode_All (-3)
+#define MUIV_Listtree_Close_TreeNode_Active (-2)
+#define MUIV_Listtree_Close_TreeNode_All (-3)
+struct MUIS_Listtree_TreeNode {
+    LONG tn_Private1, tn_Private2;
+    STRPTR tn_Name;
+    UWORD tn_Flags;
+    APTR tn_User;
+};
+struct MUIP_Listtree_Insert {
+    ULONG MethodID;
+    STRPTR Name;
+    APTR User, ListNode, PrevNode;
+    ULONG Flags;
+};
+struct MUIP_Listtree_GetEntry {
+    ULONG MethodID;
+    APTR Node;
+    LONG Position;
+    ULONG Flags;
+};
+struct MUIP_Listtree_Remove { /* also the Open and Close message */
+    ULONG MethodID;
+    APTR ListNode, TreeNode;
+    ULONG Flags;
+};
+struct MUIP_Listtree_GetNr {
+    ULONG MethodID;
+    APTR TreeNode;
+    ULONG Flags;
+};
+#endif
+#ifndef MUIA_Listtree_SortHook
+#define MUIA_Listtree_DoubleClick 0x8002000d    /* ISGN LONG: MUIV_Listtree_DoubleClick_*; notifies the mode on a double click (id: AROS Listtree_mcc.h) */
+#define MUIA_Listtree_SortHook 0x80020010       /* ISG struct Hook* (hook, node1, node2) or MUIV_Listtree_SortHook_* */
+#define MUIA_Listtree_Format 0x80020014         /* I.. STRPTR: only the column count (commas + 1, at most 5) is used */
+#define MUIA_Listtree_Title 0x80020015          /* I.. TRUE = ask the display hook with node NULL, else the STRPTR of column 0 */
+#define MUIA_Listtree_ConstructHook 0x80020016  /* I.. struct Hook* (hook, pool NULL, user) returns the user data, or _String */
+#define MUIA_Listtree_DestructHook 0x80020017   /* I.. struct Hook* (hook, pool NULL, user), or _String */
+#define MUIA_Listtree_DisplayHook 0x80020018    /* I.. struct Hook* (hook, char** array (array[-1] = row), tree node or NULL) */
+#define MUIM_Listtree_Rename 0x8002000c
+#define MUIM_Listtree_Sort 0x80020029           /* unverified: absent from AROS Listtree_mcc.h, where 0x29 is unused */
+#define MUIM_Listtree_FindName 0x8002003c
+#define MUIV_Listtree_ConstructHook_String (-1) /* = MUIV_NListtree_*Hook_String (nlist NListtree_mcc.h) */
+#define MUIV_Listtree_DestructHook_String (-1)  /* = MUIV_NListtree_*Hook_String (nlist NListtree_mcc.h) */
+#define MUIV_Listtree_SortHook_Head 0           /* = MUIV_NListtree_CompareHook_* (nlist NListtree_mcc.h, Listtree-compatible) */
+#define MUIV_Listtree_SortHook_Tail (-1)
+#define MUIV_Listtree_SortHook_LeavesTop (-2)
+#define MUIV_Listtree_SortHook_LeavesMixed (-3)
+#define MUIV_Listtree_SortHook_LeavesBottom (-4)
+#define MUIV_Listtree_DoubleClick_Off (-1)      /* = MUIV_NListtree_DoubleClick_* (nlist NListtree_mcc.h, Listtree-compatible) */
+#define MUIV_Listtree_DoubleClick_All (-2)      /* notify on every node, a list opens or closes */
+#define MUIV_Listtree_DoubleClick_Tree (-3)     /* notify on lists only */
+#define MUIV_Listtree_DoubleClick_NoTrigger (-4) /* notify on every node, lists do not open or close */
+#define MUIV_Listtree_DoubleClick_Default MUIV_Listtree_DoubleClick_All /* UP name for the start value */
+#define MUIV_Listtree_FindName_ListNode_Root 0
+#define MUIV_Listtree_FindName_ListNode_Active (-2)
+#define MUIV_Listtree_FindName_Flags_Visible (1 << 14)
+#define MUIV_Listtree_FindName_Flags_SameLevel (1 << 15)
+#define MUIV_Listtree_Rename_TreeNode_Active (-2)
+#define MUIV_Listtree_Rename_Flags_User (1 << 8)
+#define MUIV_Listtree_Rename_Flags_NoRefresh (1 << 9)
+#ifndef MUIV_Listtree_Insert_PrevNode_Sorted
+#define MUIV_Listtree_Insert_PrevNode_Sorted (-4)
+#endif
+struct MUIP_Listtree_Rename {
+    ULONG MethodID;
+    APTR TreeNode;
+    STRPTR NewName;
+    ULONG Flags;
+};
+struct MUIP_Listtree_FindName {
+    ULONG MethodID;
+    APTR ListNode;
+    STRPTR Name;
+    ULONG Flags;
+};
+struct MUIP_Listtree_Sort { /* layout as MUIP_NListtree_Sort (nlist NListtree_mcc.h) */
+    ULONG MethodID;
+    APTR ListNode;
+    ULONG Flags;
+};
+#endif
+#ifndef MUIA_NList_Active
+#define MUIA_NList_DoubleClick 0x9d510047  /* ..GN LONG: row of the last double click or Return (notifies every time) */
+#define MUIA_NList_Input 0x9d510049        /* I.. BOOL: rows can be selected (default TRUE) */
+#define MUIA_NList_MultiSelect 0x9d51004a  /* I.. LONG: same values as MUIA_Listview_MultiSelect */
+#define MUIA_NList_Active 0x9d51004c       /* ISGN LONG: active row, MUIV_NList_Active_Off none */
+#define MUIA_NList_ConstructHook 0x9d510051 /* I.. only MUIV_NList_ConstructHook_String (copy the strings) is supported */
+#define MUIA_NList_DisplayHook 0x9d510053  /* I.. struct Hook*: object char** array (array[-1] = row), message the entry */
+#define MUIA_NList_Entries 0x9d510056      /* ..G LONG */
+#define MUIA_NList_First 0x9d510057        /* ..G LONG: first shown row */
+#define MUIA_NList_Format 0x9d510058       /* I.. STRPTR: only the column count (commas + 1, at most 5) is used */
+#define MUIA_NList_Quiet 0x9d51005f        /* .S. BOOL */
+#define MUIA_NList_SourceArray 0x9d510061  /* I.. APTR*: NULL-terminated entries */
+#define MUIA_NList_Title 0x9d510062        /* I.. TRUE = ask the display hook with entry NULL, else the STRPTR of column 0 */
+#define MUIM_NList_Clear 0x9d510070
+#define MUIM_NList_Exchange 0x9d510073 /* layout unverified: pos1, pos2 as MUIM_List_Exchange */
+#define MUIM_NList_GetEntry 0x9d510074
+#define MUIM_NList_Insert 0x9d510075
+#define MUIM_NList_InsertSingle 0x9d510076
+#define MUIM_NList_Jump 0x9d510077 /* layout unverified: pos */
+#define MUIM_NList_NextSelected 0x9d510079 /* layout unverified: as MUIM_List_NextSelected */
+#define MUIM_NList_Redraw 0x9d51007a
+#define MUIM_NList_Remove 0x9d51007b
+#define MUIM_NList_Select 0x9d51007c /* layout unverified: as MUIM_List_Select */
+#define MUIV_NList_Insert_Top 0
+#define MUIV_NList_Insert_Active (-1)
+#define MUIV_NList_Insert_Sorted (-2)
+#define MUIV_NList_Insert_Bottom (-3)
+#define MUIV_NList_Remove_First 0
+#define MUIV_NList_Remove_Active (-1)
+#define MUIV_NList_Remove_Last (-2)
+#define MUIV_NList_GetEntry_Active (-1)
+#define MUIV_NList_Active_Off (-1)
+#define MUIV_NList_ConstructHook_String (-1)
+struct MUIP_NList_Insert {
+    ULONG MethodID;
+    APTR* entries;
+    LONG count, pos;
+    ULONG flags;
+};
+struct MUIP_NList_InsertSingle {
+    ULONG MethodID;
+    APTR entry;
+    LONG pos;
+};
+struct MUIP_NList_Remove {
+    ULONG MethodID;
+    LONG pos;
+};
+struct MUIP_NList_GetEntry {
+    ULONG MethodID;
+    LONG pos;
+    APTR* entry;
+};
+#endif
+#ifndef MUIA_NList_CompareHook
+#define MUIA_NList_CompareHook 0x9d510050 /* ISG struct Hook* (hook, entry1, entry2): < 0 puts entry1 first; without it strings use Stricmp */
+#define MUIM_NList_Sort 0x9d51007d
+struct MUIP_NList_Sort {
+    ULONG MethodID;
+};
+struct MUIP_NList_Exchange {
+    ULONG MethodID;
+    LONG pos1, pos2;
+};
+struct MUIP_NList_Jump {
+    ULONG MethodID;
+    LONG pos;
+};
+#endif
+#ifndef MUIA_TheBar_Images
+#define MUIM_TheBar_Sort 0xF76B0236       /* LONG obj[]: button IDs in the new order, ending in -1 */
+#define MUIA_TheBar_Images 0xF76B0238     /* I.. struct MUIS_TheBar_Brush**: one brush per image index */
+#define MUIA_TheBar_Pics 0xF76B0239       /* I.. STRPTR*: one file name per image index (loaded by UP-Dtpic), NULL-ended */
+#define MUIA_TheBar_PicsDrawer 0xF76B023A /* I.. STRPTR: drawer joined in front of each Pics name */
+#define MUIA_TheBar_Strip 0xF76B0241      /* I.. STRPTR: picture file (datatypes, ARGB), cells cut by StripRows/Cols/HSpace/VSpace */
+#define MUIA_TheBar_StripBrush 0xF76B0242 /* I.. struct MUIS_TheBar_Brush*: cells cut by StripRows/Cols/HSpace/VSpace */
+#define MUIA_TheBar_LabelPos 0xF76B0245   /* ISG MUIV_TheBar_LabelPos_*: a set moves the labels live */
+#define MUIA_TheBar_DragBar 0xF76B0247    /* ISG BOOL: a grip bar in front of the buttons, added or removed live */
+#define MUIA_TheBar_StripRows 0xF76B025B
+#define MUIA_TheBar_StripCols 0xF76B025C
+#define MUIA_TheBar_StripHSpace 0xF76B025D
+#define MUIA_TheBar_StripVSpace 0xF76B025E
+#define MUIA_TheBar_SelImages 0xF76B0253     /* I.. struct MUIS_TheBar_Brush**: selected-state images, as Images */
+#define MUIA_TheBar_DisImages 0xF76B0254     /* I.. disabled-state images, as Images */
+#define MUIA_TheBar_SelPics 0xF76B0255       /* I.. STRPTR*: selected-state files, as Pics */
+#define MUIA_TheBar_DisPics 0xF76B0256       /* I.. STRPTR*: disabled-state files, as Pics */
+#define MUIA_TheBar_SelStrip 0xF76B0257      /* I.. STRPTR: selected-state strip file, as Strip */
+#define MUIA_TheBar_DisStrip 0xF76B0258      /* I.. STRPTR: disabled-state strip file, as Strip */
+#define MUIA_TheBar_SelStripBrush 0xF76B0259 /* I.. struct MUIS_TheBar_Brush*: selected-state strip, as StripBrush */
+#define MUIA_TheBar_DisStripBrush 0xF76B025A /* I.. struct MUIS_TheBar_Brush*: disabled-state strip, as StripBrush */
+#define MUIV_TheBar_LabelPos_Bottom 0
+#define MUIV_TheBar_LabelPos_Top 1
+#define MUIV_TheBar_LabelPos_Right 2
+#define MUIV_TheBar_LabelPos_Left 3
+#define BRFLG_ARGB (1 << 0)
+#define BRFLG_AlphaMask (1 << 1)
+#define BRFLG_ColorRGB8 (1 << 2)
+#define BRFLG_EmptyAlpha (1 << 16)
+struct MUIS_TheBar_Brush {
+    APTR data;
+    UWORD dataWidth, dataHeight, dataTotalWidth;
+    UWORD left, top, width, height;
+    ULONG* colors;
+    ULONG numColors;
+    ULONG trColor;
+    ULONG compressedSize; /* 0 = not compressed, else ByteRun1 */
+    ULONG flags;
+    ULONG reserved[4];
+};
+struct MUIP_TheBar_Sort {
+    ULONG MethodID;
+    LONG obj[1];
+};
+#endif
+/* TheBar.mcc ids (TheBar_mcc.h, TBTAGBASE 0xF76B022C): UP-Thebar answers these */
+#ifndef MUIA_TheBar_Buttons
+#define MUIM_TheBar_AddButton 0xF76B022F /* struct MUIP_TheBar_AddButton */
+#define MUIM_TheBar_GetObject 0xF76B0231 /* struct MUIP_TheBar_GetObject: the button Object* of ID */
+#define MUIM_TheBar_DoOnButton 0xF76B0232 /* struct MUIP_TheBar_DoOnButton: method and args sent to the button of ID */
+#define MUIM_TheBar_SetAttr 0xF76B0233 /* struct MUIP_TheBar_SetAttr: MUIV_TheBar_Attr_* */
+#define MUIM_TheBar_GetAttr 0xF76B0234 /* struct MUIP_TheBar_GetAttr */
+#define MUIM_TheBar_Clear 0xF76B0235 /* removes every button */
+#define MUIM_TheBar_Remove 0xF76B0237 /* struct MUIP_TheBar_Remove */
+#define MUIM_TheBar_Notify 0xF76B0239 /* struct MUIP_TheBar_Notify: MUIM_Notify on the button of ID */
+#define MUIM_TheBar_NoNotifySetAttr 0xF76B023B
+#define MUIA_TheBar_Buttons 0xF76B0237 /* I struct MUIS_TheBar_Button*, img MUIV_TheBar_End ends it; obj is filled */
+#define MUIA_TheBar_ViewMode 0xF76B023B /* ISG: MUIV_TheBar_ViewMode_*; Text = label only, Gfx = image only, TextGfx = both */
+#define MUIV_TheBar_Attr_Hide 0xF76B022C
+#define MUIV_TheBar_Attr_Sleep 0xF76B022D
+#define MUIV_TheBar_Attr_Disabled 0xF76B022E
+#define MUIV_TheBar_Attr_Selected 0xF76B022F
+#define MUIV_TheBar_ViewMode_TextGfx 0
+#define MUIV_TheBar_ViewMode_Gfx 1
+#define MUIV_TheBar_ViewMode_Text 2
+#define MUIV_TheBar_ButtonFlag_NoClick (1 << 0)
+#define MUIV_TheBar_ButtonFlag_Immediate (1 << 1)
+#define MUIV_TheBar_ButtonFlag_Toggle (1 << 2)
+#define MUIV_TheBar_ButtonFlag_Disabled (1 << 3)
+#define MUIV_TheBar_ButtonFlag_Selected (1 << 4)
+#define MUIV_TheBar_ButtonFlag_Sleep (1 << 5)
+#define MUIV_TheBar_ButtonFlag_Hide (1 << 6)
+#define MUIV_TheBar_End ((ULONG)-1)
+#define MUIV_TheBar_BarSpacer ((ULONG)-2)
+#define MUIV_TheBar_ButtonSpacer ((ULONG)-3)
+#define MUIV_TheBar_ImageSpacer ((ULONG)-4)
+struct MUIS_TheBar_Button {
+    ULONG img, ID;
+    const char* text;
+    const char* help;
+    ULONG flags, exclude;
+    struct IClass* _class;
+    Object* obj;
+};
+struct MUIP_TheBar_AddButton { ULONG MethodID; struct MUIS_TheBar_Button* button; };
+struct MUIP_TheBar_GetObject { ULONG MethodID; ULONG ID; };
+struct MUIP_TheBar_DoOnButton { ULONG MethodID; ULONG ID; ULONG method; /* args */ };
+struct MUIP_TheBar_SetAttr { ULONG MethodID; ULONG ID; Tag attr; ULONG value; };
+struct MUIP_TheBar_GetAttr { ULONG MethodID; ULONG ID; Tag attr; ULONG* storage; };
+struct MUIP_TheBar_Remove { ULONG MethodID; ULONG ID; };
+struct MUIP_TheBar_Notify { ULONG MethodID; ULONG ID; Tag attr; ULONG value; Object* dest; ULONG followParams; /* args */ };
+#endif
+#if (defined(__amigaos__) || defined(AMIGA)) && (defined(UP_MCC_LIBRARY) || defined(UP_MCC_STATIC_CTORS))
+Object* UP_NewWindow(const struct TagItem* tags);
+Object* UP_NewApplication(const struct TagItem* tags);
+Object* UP_NewFlexgroup(const struct TagItem* tags);
+Object* UP_NewIconimage(const struct TagItem* tags);
+Object* UP_NewQrcode(const struct TagItem* tags);
+Object* UP_NewGraph(const struct TagItem* tags);
+Object* UP_NewListtree(const struct TagItem* tags);
+Object* UP_NewNList(const struct TagItem* tags);
+Object* UP_NewThebar(const struct TagItem* tags);
 #endif
 
 /* MUI gap E: UP-Imagedisplay, UP-Popimage, UP-Imageadjust (0x22) and UP-Framedisplay, UP-Popframe, UP-Frameadjust (0x23), the MUI 3.8

@@ -29,16 +29,19 @@ typedef struct aavirtgroup_data {
     long cw, ch; /* the contents' own minimum size */
     int live;    /* between MUIM_Setup and MUIM_Cleanup */
     int shown;   /* between MUIM_Show and MUIM_Hide: only then may the scroll touch the rastport */
+    int ticker;  /* UP-Crawling: ticks left before the next line (CRAWL_DELAY at Setup) */
+    struct MUI_EventHandlerNode ehn; /* UP-Crawling: IDCMP_INTUITICKS while shown */
 } aavirtgroup_data;
 
 static struct MUI_CustomClass* g_class;
+static struct MUI_CustomClass* g_crawling_class;
 static uint32_t g_made;
-static struct Hook g_layout_hook;
+static struct Hook g_layout_hook; /* h_Data: the IClass of the first object (both classes are direct MUIC_Virtgroup subclasses: one offset) */
+#define CRAWL_DELAY 50          /* ticks (5 s) before UP-Crawling starts, as OpenMUI crawling.c */
 
 static ULONG aavirtgroup_layout(struct Hook* hook, Object* obj, struct MUI_LayoutMsg* lm) {
-    aavirtgroup_data* d = INST_DATA(g_class->mcc_Class, obj);
+    aavirtgroup_data* d = INST_DATA((struct IClass*)hook->h_Data, obj);
     Object* in = d->inner;
-    (void)hook;
     if (in == NULL) {
         return (ULONG)MUILM_UNKNOWN;
     }
@@ -218,6 +221,7 @@ static ULONG aavirtgroup_new(struct IClass* cl, Object* obj, struct opSet* ops) 
     if (g_layout_hook.h_Entry == NULL) {
         g_layout_hook.h_Entry = (__typeof__(g_layout_hook.h_Entry))(void (*)(void))HookEntry;
         g_layout_hook.h_SubEntry = (__typeof__(g_layout_hook.h_SubEntry))(void (*)(void))aavirtgroup_layout;
+        g_layout_hook.h_Data = cl;
     }
     t = copy;
     t->ti_Tag = MUIA_Frame, (t++)->ti_Data = (ULONG)MUIV_Frame_None;
@@ -248,15 +252,63 @@ static ULONG aavirtgroup_new(struct IClass* cl, Object* obj, struct opSet* ops) 
     return made;
 }
 
-static ULONG __attribute__((used)) aavirtgroup_dispatch_c(struct IClass* cl, Object* obj, Msg msg);
+static ULONG aavirtgroup_dispatch_any(struct IClass* cl, Object* obj, Msg msg);
 
-extern ULONG aavirtgroup_dispatch(void);
-const struct aa_class_desc aavirtgroup_class_desc = {MUIC_Virtgroup, sizeof(aavirtgroup_data), aavirtgroup_dispatch, &g_class};
-__asm__(".text\n.even\n.globl _aavirtgroup_dispatch\n_aavirtgroup_dispatch:\n"
-        "\tmove.l a1,-(sp)\n\tmove.l a2,-(sp)\n\tmove.l a0,-(sp)\n"
-        "\tjbsr _aavirtgroup_dispatch_c\n\tlea 12(sp),sp\n\trts\n");
+/* UP-Crawling (MUI5 Crawling.mcc): a UP-Virtgroup that, CRAWL_DELAY ticks after Setup, scrolls its contents up one pixel per
+ * IntuiTick while they are taller than the view, and starts over at the top. No attributes of its own. */
+static ULONG __attribute__((used)) aacrawling_dispatch_c(struct IClass* cl, Object* obj, Msg msg) {
+    aavirtgroup_data* d;
+    ULONG r;
+    switch (msg->MethodID) {
+    case MUIM_Setup:
+        if ((r = aavirtgroup_dispatch_any(cl, obj, msg)) != 0) {
+            ((aavirtgroup_data*)INST_DATA(cl, obj))->ticker = CRAWL_DELAY;
+        }
+        return r;
+    case MUIM_Show:
+        r = aavirtgroup_dispatch_any(cl, obj, msg);
+        d = INST_DATA(cl, obj);
+        d->ehn.ehn_Priority = 0, d->ehn.ehn_Flags = 0, d->ehn.ehn_Object = obj, d->ehn.ehn_Class = cl;
+        d->ehn.ehn_Events = IDCMP_INTUITICKS;
+        DoMethod(_win(obj), MUIM_Window_AddEventHandler, (ULONG)&d->ehn);
+        return r;
+    case MUIM_Hide:
+        DoMethod(_win(obj), MUIM_Window_RemEventHandler, (ULONG)&((aavirtgroup_data*)INST_DATA(cl, obj))->ehn);
+        return aavirtgroup_dispatch_any(cl, obj, msg);
+    case MUIM_HandleEvent: {
+        struct IntuiMessage* im = ((struct MUIP_HandleEvent*)msg)->imsg;
+        d = INST_DATA(cl, obj);
+        if (im == NULL || im->Class != IDCMP_INTUITICKS) {
+            break;
+        }
+        if (d->ticker > 0) {
+            d->ticker--;
+        } else if (d->ch > _mheight(obj)) {
+            set(obj, UPA_Virtgroup_Top, (ULONG)(d->top + 1 + _mheight(obj) > d->ch ? 0 : d->top + 1));
+        }
+        return 0;
+    }
+    }
+    return aavirtgroup_dispatch_any(cl, obj, msg);
+}
 
 static ULONG __attribute__((used)) aavirtgroup_dispatch_c(struct IClass* cl, Object* obj, Msg msg) {
+    return aavirtgroup_dispatch_any(cl, obj, msg);
+}
+
+extern ULONG aavirtgroup_dispatch(void);
+extern ULONG aacrawling_dispatch(void);
+const struct aa_class_desc aavirtgroup_class_desc = {MUIC_Virtgroup, sizeof(aavirtgroup_data), aavirtgroup_dispatch, &g_class};
+const struct aa_class_desc aacrawling_class_desc = {MUIC_Virtgroup, sizeof(aavirtgroup_data), aacrawling_dispatch, &g_crawling_class};
+/* one section per stub: each .mcc keeps only its own dispatcher (gc-sections, mcc_check_slim) */
+__asm__(".section .text._aavirtgroup_dispatch,\"ax\"\n.even\n.globl _aavirtgroup_dispatch\n_aavirtgroup_dispatch:\n"
+        "\tmove.l a1,-(sp)\n\tmove.l a2,-(sp)\n\tmove.l a0,-(sp)\n"
+        "\tjbsr _aavirtgroup_dispatch_c\n\tlea 12(sp),sp\n\trts\n.text\n"
+        ".section .text._aacrawling_dispatch,\"ax\"\n.even\n.globl _aacrawling_dispatch\n_aacrawling_dispatch:\n"
+        "\tmove.l a1,-(sp)\n\tmove.l a2,-(sp)\n\tmove.l a0,-(sp)\n"
+        "\tjbsr _aacrawling_dispatch_c\n\tlea 12(sp),sp\n\trts\n.text\n");
+
+static ULONG aavirtgroup_dispatch_any(struct IClass* cl, Object* obj, Msg msg) {
     switch (msg->MethodID) {
     case OM_NEW:
         return aavirtgroup_new(cl, obj, (struct opSet*)msg);
@@ -300,6 +352,13 @@ Object* UP_NewVirtgroup(const struct TagItem* tags) {
     return o;
 }
 
+Object* UP_NewCrawling(const struct TagItem* tags) {
+    if (g_crawling_class == NULL) {
+        g_crawling_class = AA_CLASS_CREATE(&aacrawling_class_desc);
+    }
+    return g_crawling_class != NULL ? NewObjectA(g_crawling_class->mcc_Class, NULL, (struct TagItem*)tags) : NULL;
+}
+
 uint32_t mui_aavirtgroup_made(void) {
     return g_made;
 }
@@ -308,5 +367,9 @@ void mui_aavirtgroup_class_free(void) {
     if (g_class != NULL) {
         MUI_DeleteCustomClass(g_class);
         g_class = NULL;
+    }
+    if (g_crawling_class != NULL) {
+        MUI_DeleteCustomClass(g_crawling_class);
+        g_crawling_class = NULL;
     }
 }

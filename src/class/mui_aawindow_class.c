@@ -1,0 +1,173 @@
+/* UP-Window (MUIC_Window) and UP-Application (MUIC_Application): thin subclasses that only add theme defaults (MUI gap B6).
+ * UP-Window gives its root object the theme window background (MUI_TH_WINDOW: SEL_GUI_TOKEN_BACKGROUND) at OM_NEW and when
+ * MUIA_Window_RootObject is set. UP-Application does the same for every window it gets (MUIA_Application_Window at OM_NEW,
+ * OM_ADDMEMBER later). UPA_Window_Themed / UPA_Application_Themed FALSE turn it off. Every other attribute is MUI's own.
+ * shortcut: no live retheme of a background already set and no check for a background the application gave the root itself;
+ * upgrade when an app mixes its own root backgrounds with UP-Window. */
+#include <mcc/up.h>
+#include "mui_aa_class.h"
+
+#include <stdint.h>
+#include <string.h>
+
+#include <clib/alib_protos.h>
+#include <clib/muimaster_protos.h>
+#include <intuition/intuition.h>
+#include <proto/exec.h>
+#include <proto/intuition.h>
+#include <proto/muimaster.h>
+#include <proto/utility.h>
+
+#include "map/mui_theme.h"
+
+typedef struct aawindow_data {
+    ULONG themed;
+} aawindow_data;
+
+static struct MUI_CustomClass* g_window_class;
+static struct MUI_CustomClass* g_application_class;
+static char g_win_bg_spec[40]; /* MUIA_Background string; MUI keeps the pointer, so it lives for the process */
+
+/* the theme window background on a window's root object */
+static void aawindow_theme_root(Object* root) {
+    const uint32_t* tok = mui_theme_tokens();
+    if (root == NULL || tok == NULL) {
+        return;
+    }
+    mui_theme_bg_spec(tok[SEL_GUI_TOKEN_BACKGROUND], g_win_bg_spec, sizeof g_win_bg_spec); /* MUI_TH_WINDOW's face */
+    SetAttrs(root, MUIA_Background, (ULONG)g_win_bg_spec, TAG_DONE);
+}
+
+static void aawindow_theme_window(Object* win) {
+    Object* root = NULL;
+    if (win != NULL) {
+        GetAttr(MUIA_Window_RootObject, win, (ULONG*)&root);
+        aawindow_theme_root(root);
+    }
+}
+
+static ULONG aawindow_new(struct IClass* cl, Object* obj, struct opSet* msg) {
+    aawindow_data* d;
+    obj = (Object*)DoSuperMethodA(cl, obj, (Msg)msg);
+    if (obj == NULL) {
+        return 0;
+    }
+    d = INST_DATA(cl, obj);
+    d->themed = GetTagData(UPA_Window_Themed, TRUE, msg->ops_AttrList);
+    if (d->themed) {
+        aawindow_theme_window(obj);
+    }
+    return (ULONG)obj;
+}
+
+static ULONG aawindow_set(struct IClass* cl, Object* obj, struct opSet* msg) {
+    aawindow_data* d = INST_DATA(cl, obj);
+    struct TagItem* ti;
+    ULONG rc;
+    if ((ti = FindTagItem(UPA_Window_Themed, msg->ops_AttrList)) != NULL) {
+        d->themed = ti->ti_Data;
+    }
+    rc = DoSuperMethodA(cl, obj, (Msg)msg);
+    if (d->themed && (ti = FindTagItem(MUIA_Window_RootObject, msg->ops_AttrList)) != NULL) {
+        aawindow_theme_root((Object*)ti->ti_Data);
+    }
+    return rc;
+}
+
+static ULONG aawindow_get(struct IClass* cl, Object* obj, struct opGet* msg) {
+    if (msg->opg_AttrID == UPA_Window_Themed) {
+        *msg->opg_Storage = ((aawindow_data*)INST_DATA(cl, obj))->themed;
+        return TRUE;
+    }
+    return DoSuperMethodA(cl, obj, (Msg)msg);
+}
+
+static ULONG __attribute__((used)) aawindow_dispatch_c(struct IClass* cl, Object* obj, Msg msg);
+
+extern ULONG aawindow_dispatch(void);
+const struct aa_class_desc aawindow_class_desc = {MUIC_Window, sizeof(aawindow_data), aawindow_dispatch, &g_window_class};
+__asm__(".text\n.even\n.globl _aawindow_dispatch\n_aawindow_dispatch:\n"
+        "\tmove.l a1,-(sp)\n\tmove.l a2,-(sp)\n\tmove.l a0,-(sp)\n"
+        "\tjbsr _aawindow_dispatch_c\n\tlea 12(sp),sp\n\trts\n");
+
+static ULONG __attribute__((used)) aawindow_dispatch_c(struct IClass* cl, Object* obj, Msg msg) {
+    switch (msg->MethodID) {
+    case OM_NEW:
+        return aawindow_new(cl, obj, (struct opSet*)msg);
+    case OM_SET:
+        return aawindow_set(cl, obj, (struct opSet*)msg);
+    case OM_GET:
+        return aawindow_get(cl, obj, (struct opGet*)msg);
+    }
+    return DoSuperMethodA(cl, obj, msg);
+}
+
+static ULONG aaapplication_new(struct IClass* cl, Object* obj, struct opSet* msg) {
+    aawindow_data* d;
+    struct TagItem* ti;
+    struct TagItem* state;
+    obj = (Object*)DoSuperMethodA(cl, obj, (Msg)msg);
+    if (obj == NULL) {
+        return 0;
+    }
+    d = INST_DATA(cl, obj);
+    d->themed = GetTagData(UPA_Application_Themed, TRUE, msg->ops_AttrList);
+    state = msg->ops_AttrList;
+    while (d->themed && (ti = NextTagItem(&state)) != NULL) {
+        if (ti->ti_Tag == MUIA_Application_Window) {
+            aawindow_theme_window((Object*)ti->ti_Data);
+        }
+    }
+    return (ULONG)obj;
+}
+
+static ULONG __attribute__((used)) aaapplication_dispatch_c(struct IClass* cl, Object* obj, Msg msg);
+
+extern ULONG aaapplication_dispatch(void);
+const struct aa_class_desc aaapplication_class_desc = {MUIC_Application, sizeof(aawindow_data), aaapplication_dispatch, &g_application_class};
+__asm__(".text\n.even\n.globl _aaapplication_dispatch\n_aaapplication_dispatch:\n"
+        "\tmove.l a1,-(sp)\n\tmove.l a2,-(sp)\n\tmove.l a0,-(sp)\n"
+        "\tjbsr _aaapplication_dispatch_c\n\tlea 12(sp),sp\n\trts\n");
+
+static ULONG __attribute__((used)) aaapplication_dispatch_c(struct IClass* cl, Object* obj, Msg msg) {
+    aawindow_data* d;
+    struct TagItem* ti;
+    ULONG rc;
+    switch (msg->MethodID) {
+    case OM_NEW:
+        return aaapplication_new(cl, obj, (struct opSet*)msg);
+    case OM_SET:
+        d = INST_DATA(cl, obj);
+        if ((ti = FindTagItem(UPA_Application_Themed, ((struct opSet*)msg)->ops_AttrList)) != NULL) {
+            d->themed = ti->ti_Data;
+        }
+        break;
+    case OM_GET:
+        if (((struct opGet*)msg)->opg_AttrID == UPA_Application_Themed) {
+            *((struct opGet*)msg)->opg_Storage = ((aawindow_data*)INST_DATA(cl, obj))->themed;
+            return TRUE;
+        }
+        break;
+    case OM_ADDMEMBER:
+        rc = DoSuperMethodA(cl, obj, msg);
+        if (((aawindow_data*)INST_DATA(cl, obj))->themed) {
+            aawindow_theme_window(((struct opMember*)msg)->opam_Object);
+        }
+        return rc;
+    }
+    return DoSuperMethodA(cl, obj, msg);
+}
+
+Object* UP_NewWindow(const struct TagItem* tags) {
+    if (g_window_class == NULL) {
+        g_window_class = AA_CLASS_CREATE(&aawindow_class_desc);
+    }
+    return g_window_class != NULL ? NewObjectA(g_window_class->mcc_Class, NULL, (struct TagItem*)tags) : NULL;
+}
+
+Object* UP_NewApplication(const struct TagItem* tags) {
+    if (g_application_class == NULL) {
+        g_application_class = AA_CLASS_CREATE(&aaapplication_class_desc);
+    }
+    return g_application_class != NULL ? NewObjectA(g_application_class->mcc_Class, NULL, (struct TagItem*)tags) : NULL;
+}

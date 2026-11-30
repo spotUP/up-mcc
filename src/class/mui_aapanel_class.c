@@ -39,6 +39,7 @@ typedef struct aapanel_data {
     int drag;       /* the grip is held: sx, sy the mouse at the press; ox, oy the window on the screen; rw, rh the outline drawn */
     int sx, sy, ox, oy, rw, rh;
     struct Screen* scr; /* the screen the outline is drawn on */
+    int keep_spacing;   /* a by-name panel given a Group spacing tag: setup leaves the inner group's spacing as given */
     int resized;        /* 1: the grip resized the window, MUI's relayout pending; 2: shown again, its whole-window erase not yet drawn over */
     int hooked;         /* fill is the window layer's backfill hook, old the one it replaced (LAYERS_BACKFILL is NULL) */
     struct Hook fill, *old;
@@ -304,7 +305,9 @@ static ULONG aapanel_setup(struct IClass* cl, Object* obj, Msg msg) {
     if (d->inner != NULL) { /* I685w run 6: the gap between children is its own rung of the spacing scale, not the card pad */
         int gx, gy;
         up_panel_gap(mui_aa_panel_spacing(d->aa.tok), d->aa.aspect_q8, d->role == MUI_AA_PANEL_PANEL, &gx, &gy);
-        aapanel_space(d->inner, gx, gy, 0);
+        if (!d->keep_spacing) {
+            aapanel_space(d->inner, gx, gy, 0);
+        }
     }
     if (d->grip) {
         aa_hold(&d->aa, d->aa.tok[SEL_GUI_TOKEN_TEXT_MUTED]);
@@ -493,17 +496,36 @@ static void aapanel_hook_init(void) {
  * window background. Add the role colour from the theme store, exactly what UP_NewPanel passes, and build the same shape: the
  * program's MUIA_Group_Child objects go into the inner group and the layout hook puts the card pad around it. Without the inner
  * group and the hook the pad (aapanel_pad) was never reached for a by-name panel: children sat on the card edge. */
+/* B3: the Group tags a by-name panel hands to its inner group, the one that holds the program's children */
+static int aapanel_inner_tag(Tag t) {
+    return t == MUIA_Group_Horiz || t == MUIA_Group_Columns || t == MUIA_Group_Rows || t == MUIA_Group_SameSize || t == MUIA_Group_SameWidth ||
+           t == MUIA_Group_SameHeight || t == MUIA_Group_PageMode || t == MUIA_Group_ActivePage || t == MUIA_Group_Spacing ||
+           t == MUIA_Group_HorizSpacing || t == MUIA_Group_VertSpacing || t == MUIA_Group_LayoutHook;
+}
+
 static ULONG aapanel_new_by_name(struct IClass* cl, Object* obj, struct opSet* ops, int role) {
-    struct TagItem *tag, *state = ops->ops_AttrList, *copy, *t;
+    struct TagItem *tag, *state = ops->ops_AttrList, *copy, *t, *it;
     struct opSet nm = *ops;
-    Object* inner;
-    ULONG made, horiz = GetTagData(MUIA_Group_Horiz, FALSE, ops->ops_AttrList);
-    int count = 0;
+    Object* inner = NULL;
+    ULONG made;
+    int count = 0, keep_spacing = 0;
     while (NextTagItem(&state) != NULL) {
         count++;
     }
-    copy = (struct TagItem*)AllocVec((ULONG)(count + 8) * sizeof(struct TagItem), MEMF_ANY);
-    inner = MUI_NewObject((char*)MUIC_Group, MUIA_Group_Horiz, horiz, MUIA_FillArea, (ULONG)FALSE, TAG_DONE);
+    copy = (struct TagItem*)AllocVec((ULONG)(2 * count + 10) * sizeof(struct TagItem), MEMF_ANY);
+    if (copy != NULL) { /* the second half holds the inner group's tags: the Group layout tags act on the children, not on the card */
+        it = copy + count + 8;
+        it->ti_Tag = MUIA_FillArea, (it++)->ti_Data = (ULONG)FALSE;
+        state = ops->ops_AttrList;
+        while ((tag = NextTagItem(&state)) != NULL) {
+            if (aapanel_inner_tag(tag->ti_Tag)) {
+                *it++ = *tag;
+                keep_spacing |= tag->ti_Tag == MUIA_Group_Spacing || tag->ti_Tag == MUIA_Group_HorizSpacing || tag->ti_Tag == MUIA_Group_VertSpacing;
+            }
+        }
+        it->ti_Tag = TAG_DONE;
+        inner = MUI_NewObjectA((char*)MUIC_Group, copy + count + 8);
+    }
     if (copy == NULL || inner == NULL) {
         if (inner != NULL) {
             MUI_DisposeObject(inner);
@@ -528,7 +550,7 @@ static ULONG aapanel_new_by_name(struct IClass* cl, Object* obj, struct opSet* o
             if (tag->ti_Data != 0) {
                 DoMethod(inner, OM_ADDMEMBER, tag->ti_Data);
             }
-        } else if (tag->ti_Tag != MUIA_Group_Horiz && tag->ti_Tag != MUIA_Background && tag->ti_Tag != MUIA_FillArea) {
+        } else if (!aapanel_inner_tag(tag->ti_Tag) && tag->ti_Tag != MUIA_Background && tag->ti_Tag != MUIA_FillArea) {
             *t++ = *tag;
         }
     }
@@ -543,6 +565,7 @@ static ULONG aapanel_new_by_name(struct IClass* cl, Object* obj, struct opSet* o
         d->flat_tl = GetTagData(UPA_Panel_FlatTopLeft, FALSE, ops->ops_AttrList) ? 1 : 0;
         d->grip = GetTagData(UPA_Panel_SizeGrip, FALSE, ops->ops_AttrList) ? 1 : 0;
         d->inner = inner;
+        d->keep_spacing = keep_spacing;
         g_made++;
     }
     return made;
@@ -578,6 +601,17 @@ static ULONG __attribute__((used)) aapanel_dispatch_c(struct IClass* cl, Object*
             *og->opg_Storage = (ULONG)(uintptr_t)obj;
             return TRUE;
         }
+        if (og->opg_AttrID == MUIA_Group_ActivePage && ((aapanel_data*)INST_DATA(cl, obj))->inner != NULL) { /* B3: the pages are the inner group's */
+            return DoMethodA(((aapanel_data*)INST_DATA(cl, obj))->inner, msg);
+        }
+        break;
+    }
+    case OM_SET: { /* B3: a page switch goes to the inner group; the super still sees the tag so notifies on the panel fire */
+        aapanel_data* d = INST_DATA(cl, obj);
+        struct TagItem* ap = FindTagItem(MUIA_Group_ActivePage, ((struct opSet*)msg)->ops_AttrList);
+        if (ap != NULL && d->inner != NULL) {
+            SetAttrs(d->inner, MUIA_Group_ActivePage, ap->ti_Data, TAG_DONE);
+        }
         break;
     }
     case MUIM_Setup:
@@ -604,7 +638,9 @@ static ULONG __attribute__((used)) aapanel_dispatch_c(struct IClass* cl, Object*
         aapanel_show(INST_DATA(cl, obj), obj, msg->MethodID == MUIM_Show);
         break;
     case OM_ADDMEMBER:
-    case OM_REMMEMBER: {
+    case OM_REMMEMBER:
+    case MUIM_Group_Sort:
+    case MUIM_Group_MoveMember: {
         aapanel_data* d = INST_DATA(cl, obj);
         if (d->inner != NULL) { /* I685e5: callers add to the panel, the children live in the inner group */
             return DoMethodA(d->inner, msg);

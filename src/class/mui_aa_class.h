@@ -36,11 +36,17 @@ extern const struct aa_class_desc aabtn_class_desc, aatext_class_desc, aapanel_c
 extern const struct aa_class_desc aaknob_class_desc, aalevelmeter_class_desc,
     aapopobject_class_desc, aapopasl_class_desc, aapopscreen_class_desc;
 extern const struct aa_class_desc aapendisplay_class_desc, aapoppen_class_desc, aapenadjust_class_desc; /* MUI gap D */
+extern const struct aa_class_desc aascrollbutton_class_desc, aacoloradjust_class_desc, aalamp_class_desc, aacrawling_class_desc; /* MUI gaps B2 + B4 */
 /* MUI gap E */
 extern const struct aa_class_desc aaimagedisplay_class_desc, aaframedisplay_class_desc, aapopimage_class_desc, aapopframe_class_desc,
     aaimageadjust_class_desc, aaframeadjust_class_desc,
     aadirlist_class_desc, aavolumelist_class_desc, aascrmodelist_class_desc;
 extern const struct aa_class_desc aamenustrip_class_desc; /* UP-Menustrip */
+extern const struct aa_class_desc aabitmap_class_desc, aabodychunk_class_desc, aadtpic_class_desc, aapixmap_class_desc, aarawimage_class_desc; /* MUI gap B1 */
+extern const struct aa_class_desc aaregister_class_desc, aatitle_class_desc; /* B3 */
+extern const struct aa_class_desc aawindow_class_desc, aaapplication_class_desc; /* B6 */
+extern const struct aa_class_desc aaflexgroup_class_desc, aaiconimage_class_desc, aaqrcode_class_desc, aagraph_class_desc, aalisttree_class_desc, aanlist_class_desc,
+    aathebar_class_desc; /* B5 */
 
 /* A class that queues MUIM_Application_PushMethod unpushes it at MUIM_DisconnectParent, the last point where the
  * application is known live (UP-Menustrip, UP-Scrollgroup); these IDs are missing from the MUI 3.8 SDK. */
@@ -53,5 +59,31 @@ extern const struct aa_class_desc aamenustrip_class_desc; /* UP-Menustrip */
 #ifndef MUIM_DisconnectParent
 #define MUIM_DisconnectParent 0x90421d01 /* Zune/OpenMUI Notify (MUIB_ZUNE|0x1d01) */
 #endif
+
+#include <string.h>
+#include <exec/memory.h>
+#include <proto/exec.h>
+
+/* Grow a FreeVec-owned array to hold need items (doubling); FALSE when out of memory. Shared by UP-Listtree/NList and UP-Thebar. */
+static inline int aa_grow(void** arr, LONG* cap, LONG need, ULONG size) {
+    void* p;
+    LONG c;
+    if (need <= *cap) {
+        return 1;
+    }
+    c = *cap > 0 ? *cap * 2 : 16;
+    while (c < need) c *= 2;
+    p = AllocVec((ULONG)c * size, MEMF_ANY);
+    if (p == NULL) {
+        return 0;
+    }
+    if (*arr != NULL) {
+        memcpy(p, *arr, (size_t)*cap * size);
+        FreeVec(*arr);
+    }
+    *arr = p;
+    *cap = c;
+    return 1;
+}
 
 #endif

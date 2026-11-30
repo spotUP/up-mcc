@@ -53,7 +53,7 @@ static void demo_requester(const char* text) {
     EasyRequest(NULL, &es, NULL, (APTR)text);
 }
 
-#define CLASS_COUNT 44 /* the rows of MCC_CLASS_LIBS in CMakeLists.txt */
+#define CLASS_COUNT 49 /* the rows of MCC_CLASS_LIBS in CMakeLists.txt */
 
 static const struct MUI_PenSpec g_pen_spec = {"r3e3e3e3e,63636363,dddddddd"};
 static const char* const g_names[CLASS_COUNT] = {"Button", "Text", "Panel", "Tabs", "Balance", "Slider",
@@ -64,9 +64,11 @@ static const char* const g_names[CLASS_COUNT] = {"Button", "Text", "Panel", "Tab
                                                  "Pendisplay", "Poppen", "Penadjust",
                                                  "Imagedisplay", "Framedisplay", "Popimage", "Popframe", "Imageadjust", "Frameadjust",
                                                  "Dirlist", "Volumelist", "Scrmodelist", "Menustrip",
-                                                 "Textarea", "Rectangle", "Floattext"};
+                                                 "Textarea", "Rectangle", "Floattext",
+                                                 "Bitmap", "Bodychunk", "Dtpic", "Pixmap", "Rawimage"};
 static const char* const g_cycle_entries[] = {"First", "Second", "Third", NULL};
 static const char* const g_tab_captions[] = {"Songs", "Albums", "Artists", "Playlists", NULL};
+static const char* const g_reg_titles[] = {"General", "Colours", "About", NULL}; /* CASE 16 */
 static const char* const g_radio_entries[] = {"Low", "Medium", "High", NULL};
 static const char* const g_menu_items[] = {"Open", "Save", "-", "Quit", NULL};
 /* Menustrip sample: right mouse button over the window opens the bar; Amiga+O, S, W, X, C and V work without it */
@@ -79,6 +81,20 @@ static const UBYTE g_probe_body[] = {0xFF, 0xFF, 0xFF, 0x00, 0xFF, 0xFF, 0xFF, 0
                                      0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x03, 0x00, 0x00, 0x00, 0x00, 0x03, 0x00, 0x00, 0x00, 0x00};
 static const ULONG g_probe_colors[] = {0x00000000, 0x00000000, 0x00000000, 0xFFFFFFFF, 0x20202020, 0x20202020, 0x20202020, 0xFFFFFFFF,
                                        0x20202020, 0x20202020, 0xFFFFFFFF, 0xFFFFFFFF};
+/* CASE 14 (MUI gap B1): a 16x8 RGB24 RLE pixmap (two rows a run of one grey byte) and an 8x8 raw ARGB diamond, transparent outside */
+static const UBYTE g_probe_pixmap[] = {0xDE, 0x40, 0xDE, 0x80, 0xDE, 0xC0, 0xDE, 0xFF};
+static const struct {
+    ULONG ri_Width, ri_Height, ri_Format, ri_Size, ri_Data[64];
+} g_probe_raw = {8, 8, 0, 256,
+                 {
+                                        0x00000000UL, 0x00000000UL, 0x00000000UL, 0xFF3E63DDUL, 0xFF3E63DDUL, 0x00000000UL, 0x00000000UL, 0x00000000UL,
+                                        0x00000000UL, 0x00000000UL, 0xFF3E63DDUL, 0xFF3E63DDUL, 0xFF3E63DDUL, 0xFF3E63DDUL, 0x00000000UL, 0x00000000UL,
+                                        0x00000000UL, 0xFF3E63DDUL, 0xFF3E63DDUL, 0xFF3E63DDUL, 0xFF3E63DDUL, 0xFF3E63DDUL, 0xFF3E63DDUL, 0x00000000UL,
+                                        0xFF3E63DDUL, 0xFF3E63DDUL, 0xFF3E63DDUL, 0xFF3E63DDUL, 0xFF3E63DDUL, 0xFF3E63DDUL, 0xFF3E63DDUL, 0xFF3E63DDUL,
+                                        0xFF3E63DDUL, 0xFF3E63DDUL, 0xFF3E63DDUL, 0xFF3E63DDUL, 0xFF3E63DDUL, 0xFF3E63DDUL, 0xFF3E63DDUL, 0xFF3E63DDUL,
+                                        0x00000000UL, 0xFF3E63DDUL, 0xFF3E63DDUL, 0xFF3E63DDUL, 0xFF3E63DDUL, 0xFF3E63DDUL, 0xFF3E63DDUL, 0x00000000UL,
+                                        0x00000000UL, 0x00000000UL, 0xFF3E63DDUL, 0xFF3E63DDUL, 0xFF3E63DDUL, 0xFF3E63DDUL, 0x00000000UL, 0x00000000UL,
+                                        0x00000000UL, 0x00000000UL, 0x00000000UL, 0xFF3E63DDUL, 0xFF3E63DDUL, 0x00000000UL, 0x00000000UL, 0x00000000UL}};
 static const UP_MenuItem g_probe_items[] = {{"Probe", "K", 0, 0}, {NULL, NULL, 0, 0}}; /* Amiga+K */
 /* CASE 13 (row 516): the ObjStrHook copies the picked row of the popup list into the string */
 static ULONG probe_row(struct Hook* hook, Object* obj, UP_ListCell* cell) {
@@ -94,6 +110,24 @@ static ULONG probe_objstr(struct Hook* hook, Object* list, Object* str) {
     return 0;
 }
 static struct Hook g_probe_row_hook, g_probe_objstr_hook;
+static const LONG g_graph_values[] = {3, 7, 2, 9, 5, 6, 1, 8}; /* CASE 17 */
+static char g_qr_long[2954];                                      /* CASE 20: 2953 bytes, the most a version 40 symbol holds at level L */
+static const char* g_nlist_rows[] = {"Alpha", "Bravo", "Charlie", "Delta", NULL}; /* CASE 19 */
+/* Left and Right exclude each other (bit n = button ID n); the bar has a drag bar and labels to the right */
+static struct MUIS_TheBar_Button g_thebar_buttons[] = {{0, 1, "Left", "Align left", MUIV_TheBar_ButtonFlag_Toggle | MUIV_TheBar_ButtonFlag_Selected, 1UL << 2, NULL, NULL},
+                                                       {1, 2, "Right", "Align right", MUIV_TheBar_ButtonFlag_Toggle, 1UL << 1, NULL, NULL},
+                                                       {MUIV_TheBar_BarSpacer, 0, NULL, NULL, 0, 0, NULL, NULL},
+                                                       {2, 3, "Grid", "Show the grid", MUIV_TheBar_ButtonFlag_Toggle, 0, NULL, NULL},
+                                                       {MUIV_TheBar_End, 0, NULL, NULL, 0, 0, NULL, NULL}};
+/* CASE 19 image bar: one ARGB strip brush per state (normal, selected, disabled), three 12x12 cells 1 pixel apart */
+#define DEMO_CELL 12
+#define DEMO_STRIP_W (3 * DEMO_CELL + 2)
+static ULONG g_strip_px[3][DEMO_CELL * DEMO_STRIP_W];
+static struct MUIS_TheBar_Brush g_strip[3];
+static struct MUIS_TheBar_Button g_thebar_img[] = {{0, 11, "Cut", "Strip cell 0", 0, 0, NULL, NULL},
+                                                   {1, 12, "Copy", "Strip cell 1, toggles to the selected strip", MUIV_TheBar_ButtonFlag_Toggle, 0, NULL, NULL},
+                                                   {2, 13, "Paste", "Strip cell 2 from the disabled strip", MUIV_TheBar_ButtonFlag_Disabled, 0, NULL, NULL},
+                                                   {MUIV_TheBar_End, 0, NULL, NULL, 0, 0, NULL, NULL}};
 static ULONG g_palette[] = {0xE5484D, 0xF5A524, 0x46A758, 0x3E63DD, 0x8E4EC6, 0x889096};
 static const char* const g_artists[] = {"Virgill", "Jogeir Liljedahl", "Purple Motion", "Zabutom", "Dubmood", "Chipzel"};
 static const char* const g_times[] = {"3:42", "4:05", "2:58", "5:21", "3:09", "4:47"};
@@ -123,6 +157,26 @@ static Object* label(const char* text, ULONG tone) {
 }
 
 /* A vertical or horizontal group of up to 6 children (NULLs skipped). Stock groups with MUIA_FillArea FALSE, so the panel face shows. */
+/* Fills the three strip brushes: a framed square per cell, lighter when selected, grey when disabled, the gaps transparent. */
+static void demo_strips(void) {
+    static const ULONG rgb[3] = {0xE5484D, 0x46A758, 0x3E63DD};
+    int s, c, x, y;
+    for (s = 0; s < 3; s++) {
+        for (c = 0; c < 3; c++) {
+            for (y = 0; y < DEMO_CELL; y++) {
+                for (x = 0; x < DEMO_CELL; x++) {
+                    ULONG v = s == 2 ? 0x889096 : rgb[c];
+                    if (x == 0 || y == 0 || x == DEMO_CELL - 1 || y == DEMO_CELL - 1) v = 0x202020;
+                    else if (s == 1) v |= 0x404040;
+                    g_strip_px[s][y * DEMO_STRIP_W + c * (DEMO_CELL + 1) + x] = 0xFF000000UL | v;
+                }
+            }
+        }
+        g_strip[s].data = g_strip_px[s], g_strip[s].dataWidth = DEMO_STRIP_W, g_strip[s].dataHeight = DEMO_CELL;
+        g_strip[s].dataTotalWidth = DEMO_STRIP_W * 4, g_strip[s].flags = BRFLG_ARGB | BRFLG_AlphaMask;
+    }
+}
+
 static Object* box(ULONG horiz, Object* a, Object* b, Object* c, Object* d, Object* e, Object* f) {
     struct TagItem t[10];
     Object* kids[6];
@@ -257,6 +311,19 @@ static Object* make(int index) {
         return MUI_NewObject(path, MUIA_Rectangle_HBar, (ULONG)TRUE, TAG_DONE);
     case 43:
         return MUI_NewObject(path, MUIA_Floattext_Text, (ULONG) "Floattext: read-only text that wraps at the word.", TAG_DONE);
+    case 44: /* Bitmap and Bodychunk: the CASE 11 body under the MUI ids */
+    case 45:
+        return MUI_NewObject(path, MUIA_Bodychunk_Body, (ULONG)g_probe_body, MUIA_Bodychunk_Compression, 1UL, MUIA_Bodychunk_Depth, 2UL, MUIA_Bitmap_Width, 16UL,
+                             MUIA_Bitmap_Height, 8UL, MUIA_Bitmap_SourceColors, (ULONG)g_probe_colors, MUIA_Bitmap_Transparent, index == 44 ? 0UL : (ULONG)-1,
+                             MUIA_Bodychunk_Masking, index == 44 ? 2UL : 0UL, TAG_DONE);
+    case 46: /* Dtpic: no file, the outline box */
+        return MUI_NewObject(path, TAG_DONE);
+    case 47:
+        return MUI_NewObject(path, MUIA_Pixmap_Data, (ULONG)g_probe_pixmap, MUIA_Pixmap_Format, (ULONG)MUIV_Pixmap_Format_RGB24, MUIA_Pixmap_Width, 16UL,
+                             MUIA_Pixmap_Height, 8UL, MUIA_Pixmap_Compression, (ULONG)MUIV_Pixmap_Compression_RLE, MUIA_Pixmap_CompressedSize,
+                             (ULONG)sizeof g_probe_pixmap, TAG_DONE);
+    case 48:
+        return MUI_NewObject(path, MUIA_Rawimage_Data, (ULONG)&g_probe_raw, TAG_DONE);
     default:
         g_row_hook.h_Entry = (__typeof__(g_row_hook.h_Entry))(void (*)(void))HookEntry;
         g_row_hook.h_SubEntry = (__typeof__(g_row_hook.h_SubEntry))(void (*)(void))demo_cell;
@@ -293,7 +360,7 @@ static int demo_body(int argc, char** argv) {
     int auto_close = argc > 1 && argv[1] != NULL && strcmp(argv[1], "AUTO") == 0;
     int i, ok = 0, ticks = 0;
     int tier = demo_tier();
-    int mode = argc > 2 && argv[1] != NULL && strcmp(argv[1], "CASE") == 0 ? atoi(argv[2]) : 0; /* RIGCHECK: 1 menustrip, 2 imagedisplay, 3 textarea, 4 Popasl/Popscreen/Popobject, 5 Framedisplay/Popimage/Popframe/Imageadjust/Frameadjust, 6 Pendisplay/Poppen/Penadjust, 7 Dirlist, 8 Volumelist, 9 Scrmodelist, 10 Floattext, 11 Image ByteRun1 body + Amiga+K menu (557), 12 bare Cycle (716), 13 Popobject ObjStrHook (516) */
+    int mode = argc > 2 && argv[1] != NULL && strcmp(argv[1], "CASE") == 0 ? atoi(argv[2]) : 0; /* RIGCHECK: 1 menustrip, 2 imagedisplay, 3 textarea, 4 Popasl/Popscreen/Popobject, 5 Framedisplay/Popimage/Popframe/Imageadjust/Frameadjust, 6 Pendisplay/Poppen/Penadjust, 7 Dirlist, 8 Volumelist, 9 Scrmodelist, 10 Floattext, 11 Image ByteRun1 body + Amiga+K menu (557), 12 bare Cycle (716), 13 Popobject ObjStrHook (516), 14 Bitmap/Bodychunk/Dtpic/Pixmap/Rawimage (MUI gap B1), 15 Scrollbutton/Coloradjust/Lamp/Crawling (MUI gaps B2 + B4), 16 Register + Title (gap B3), 17 Flexgroup/Qrcode/Graph/Iconimage + Field BetterString options (gap B5), 18 UP-Window + UP-Application (gap B6), 19 Listtree/NList/Thebar (gap B5 rest), 20 Qrcode ECC L/M/Q/H + version 40, 21 Field NoNotify/StayActive/SelectOnActive/InactiveContents + DoAction keys, 22 Flexgroup height-for-width, 23 TextEditor (stub) */
 
     memset(obj, 0, sizeof obj);
     MUIMasterBase = OpenLibrary((CONST_STRPTR) "muimaster.library", 19);
@@ -392,6 +459,14 @@ static int demo_body(int argc, char** argv) {
                                       (ULONG)MUI_NewObject((char*)"UP-Menu.mcc", UPA_Menu_Title, (ULONG) "Probe", UPA_Menu_Entries, (ULONG)g_probe_items, TAG_DONE), TAG_DONE);
                 } else if (mode == 12) {
                     a = MUI_NewObject((char*)"UP-Cycle.mcc", TAG_DONE); /* no entries */
+                } else if (mode == 15) { /* MUI gaps B2 + B4 */
+                    a = MUI_NewObject((char*)"UP-Scrollbutton.mcc", UPA_Scrollbutton_Direction, (ULONG)UPV_Scrollbutton_Down, TAG_DONE);
+                    b = MUI_NewObject((char*)"UP-Coloradjust.mcc", MUIA_Coloradjust_Red, 0x40404040UL, MUIA_Coloradjust_Green, 0x80808080UL,
+                                      MUIA_Coloradjust_Blue, 0xC0C0C0C0UL, TAG_DONE);
+                    c = MUI_NewObject((char*)"UP-Lamp.mcc", MUIA_Lamp_Type, (ULONG)MUIV_Lamp_Type_Huge, MUIA_Lamp_Color, (ULONG)MUIV_Lamp_Color_Ok, TAG_DONE);
+                    d = MUI_NewObject((char*)"UP-Crawling.mcc", MUIA_FixHeightTxt, (ULONG) "X", MUIA_Group_Child, (ULONG)label("Crawling line one", UPV_Text_Tone_Normal),
+                                      MUIA_Group_Child, (ULONG)label("Crawling line two", UPV_Text_Tone_Muted),
+                                      MUIA_Group_Child, (ULONG)label("Crawling line three", UPV_Text_Tone_Normal), TAG_DONE);
                 } else if (mode == 13) {
                     Object* pl;
                     g_probe_row_hook.h_Entry = (__typeof__(g_probe_row_hook.h_Entry))(void (*)(void))HookEntry;
@@ -403,6 +478,107 @@ static int demo_body(int argc, char** argv) {
                     if (a != NULL && pl != NULL) {
                         DoMethod(pl, MUIM_Notify, UPA_List_Picked, MUIV_EveryTime, (ULONG)a, 2UL, MUIM_Popstring_Close, (ULONG)TRUE);
                     }
+                } else if (mode == 14) { /* Bitmap (transparent colour 0), Bodychunk (opaque), Pixmap (four grey bands), Rawimage (blue diamond), Dtpic (empty outline) */
+                    a = obj[44], b = obj[45], c = obj[47], d = obj[48], e = obj[46];
+                } else if (mode == 16) { /* gap B3: tabs switch the pages; Title needs Title.mui (OpenMUI), so MUI 3.8 shows a note instead */
+                    a = MUI_NewObject((char*)"UP-Register.mcc", MUIA_Register_Titles, (ULONG)g_reg_titles, MUIA_Register_Frame, (ULONG)TRUE, MUIA_Group_ActivePage, 1UL,
+                                      MUIA_Group_Child, (ULONG)label("General page", UPV_Text_Tone_Normal), MUIA_Group_Child, (ULONG)label("Colours page", UPV_Text_Tone_Normal),
+                                      MUIA_Group_Child, (ULONG)label("About page", UPV_Text_Tone_Normal), TAG_DONE);
+                    b = MUI_NewObject((char*)"UP-Title.mcc", MUIA_Title_Clickable, (ULONG)TRUE, MUIA_Group_Child, (ULONG)label("One", UPV_Text_Tone_Normal),
+                                      MUIA_Group_Child, (ULONG)label("Two", UPV_Text_Tone_Normal), TAG_DONE);
+                    if (b == NULL) b = label("UP-Title: Title.mui missing", UPV_Text_Tone_Muted);
+                } else if (mode == 17) { /* gap B5: labels flow onto new rows, QR of a URL, eight bars, the SYS: disk icon, a 12-column read-only field */
+                    a = MUI_NewObject((char*)"UP-Flexgroup.mcc", UPA_Flexgroup_Spacing, 6UL, MUIA_Group_Child, (ULONG)label("Flexgroup", UPV_Text_Tone_Normal),
+                                      MUIA_Group_Child, (ULONG)label("wraps", UPV_Text_Tone_Muted), MUIA_Group_Child, (ULONG)label("its children", UPV_Text_Tone_Normal),
+                                      MUIA_Group_Child, (ULONG)label("onto rows", UPV_Text_Tone_Muted), TAG_DONE);
+                    b = MUI_NewObject((char*)"UP-Qrcode.mcc", UPA_Qrcode_Text, (ULONG) "https://aminet.net/", TAG_DONE);
+                    c = MUI_NewObject((char*)"UP-Graph.mcc", UPA_Graph_Values, (ULONG)g_graph_values, UPA_Graph_Count, 8UL, TAG_DONE);
+                    d = MUI_NewObject((char*)"UP-Iconimage.mcc", UPA_Iconimage_File, (ULONG) "SYS:Disk", TAG_DONE);
+                    e = MUI_NewObject((char*)"UP-Field.mcc", MUIA_BetterString_Columns, 12UL, MUIA_BetterString_NoInput, (ULONG)TRUE, TAG_DONE);
+                    if (e != NULL) DoMethod(e, MUIM_BetterString_Insert, (ULONG) "read only", (ULONG)MUIV_BetterString_Insert_EndOfString);
+                } else if (mode == 19) { /* gap B5: sorted tree (folders first, Title row, renamed leaf), sorted NList insert, bar with drag bar */
+                    a = MUI_NewObject((char*)"UP-Listtree.mcc", MUIA_Listtree_Title, (ULONG) "Files", MUIA_Listtree_SortHook,
+                                      (ULONG)MUIV_Listtree_SortHook_LeavesBottom, TAG_DONE);
+                    if (a != NULL) {
+                        APTR folder = (APTR)DoMethod(a, MUIM_Listtree_Insert, (ULONG) "Demos", 0UL, (ULONG)MUIV_Listtree_Insert_ListNode_Root,
+                                                     (ULONG)MUIV_Listtree_Insert_PrevNode_Tail, (ULONG)(TNF_LIST | TNF_OPEN));
+                        DoMethod(a, MUIM_Listtree_Insert, (ULONG) "Intro", 0UL, (ULONG)folder, (ULONG)MUIV_Listtree_Insert_PrevNode_Tail, 0UL);
+                        DoMethod(a, MUIM_Listtree_Insert, (ULONG) "Trackmo", 0UL, (ULONG)folder, (ULONG)MUIV_Listtree_Insert_PrevNode_Tail, 0UL);
+                        DoMethod(a, MUIM_Listtree_Insert, (ULONG) "Readme", 0UL, (ULONG)MUIV_Listtree_Insert_ListNode_Root,
+                                 (ULONG)MUIV_Listtree_Insert_PrevNode_Sorted, 0UL);
+                        DoMethod(a, MUIM_Listtree_Insert, (ULONG) "About", 0UL, (ULONG)MUIV_Listtree_Insert_ListNode_Root,
+                                 (ULONG)MUIV_Listtree_Insert_PrevNode_Sorted, 0UL); /* sorted: lands above Readme, below Demos */
+                        DoMethod(a, MUIM_Listtree_Rename,
+                                 DoMethod(a, MUIM_Listtree_FindName, (ULONG)MUIV_Listtree_FindName_ListNode_Root, (ULONG) "Trackmo", 0UL),
+                                 (ULONG) "Trackmo (renamed)", 0UL);
+                        DoMethod(a, MUIM_Listtree_Sort, (ULONG)MUIV_Listtree_GetEntry_ListNode_Root, 0UL);
+                    } else {
+                        a = label("UP-Listtree: Listtree.mcc missing", UPV_Text_Tone_Muted);
+                    }
+                    b = MUI_NewObject((char*)"UP-NList.mcc", MUIA_NList_SourceArray, (ULONG)g_nlist_rows, TAG_DONE);
+                    if (b == NULL) b = label("UP-NList: NList.mcc missing", UPV_Text_Tone_Muted);
+                    else DoMethod(b, MUIM_NList_InsertSingle, (ULONG) "Bravissimo", (ULONG)MUIV_NList_Insert_Sorted); /* lands after Bravo */
+                    c = MUI_NewObject((char*)"UP-Thebar.mcc", MUIA_TheBar_Buttons, (ULONG)g_thebar_buttons, MUIA_TheBar_DragBar, (ULONG)TRUE,
+                                      MUIA_TheBar_LabelPos, (ULONG)MUIV_TheBar_LabelPos_Right, TAG_DONE);
+                    if (c == NULL) c = label("UP-Thebar: Thebar.mcc missing", UPV_Text_Tone_Muted);
+                    demo_strips();
+                    d = MUI_NewObject((char*)"UP-Thebar.mcc", MUIA_TheBar_Buttons, (ULONG)g_thebar_img, MUIA_TheBar_StripBrush, (ULONG)&g_strip[0],
+                                      MUIA_TheBar_SelStripBrush, (ULONG)&g_strip[1], MUIA_TheBar_DisStripBrush, (ULONG)&g_strip[2], MUIA_TheBar_StripCols, 3UL,
+                                      MUIA_TheBar_StripHSpace, 1UL, TAG_DONE);
+                    if (d == NULL) d = label("UP-Thebar image bar: Thebar.mcc missing", UPV_Text_Tone_Muted);
+                    { /* live settings on both bars: images only, labels left, drag bar */
+                        static const char* const cap[3] = {"Images Only", "Labels Left", "Drag Bar"};
+                        Object* t[3];
+                        for (i = 0; i < 3; i++) {
+                            t[i] = MUI_NewObject((char*)"UP-Button.mcc", UPA_Button_Caption, (ULONG)cap[i], UPA_Button_Role, (ULONG)UPV_Button_Role_Toggle,
+                                                 MUIA_Selected, (ULONG)(i == 2), TAG_DONE);
+                        }
+                        for (i = 0; i < 2 && t[0] != NULL && t[1] != NULL; i++) { /* i 0: the text bar c, i 1: the image bar d */
+                            Object* bar = i == 0 ? c : d;
+                            DoMethod(t[0], MUIM_Notify, MUIA_Selected, TRUE, (ULONG)bar, 3, MUIM_Set, MUIA_TheBar_ViewMode, MUIV_TheBar_ViewMode_Gfx);
+                            DoMethod(t[0], MUIM_Notify, MUIA_Selected, FALSE, (ULONG)bar, 3, MUIM_Set, MUIA_TheBar_ViewMode, MUIV_TheBar_ViewMode_TextGfx);
+                            DoMethod(t[1], MUIM_Notify, MUIA_Selected, TRUE, (ULONG)bar, 3, MUIM_Set, MUIA_TheBar_LabelPos, MUIV_TheBar_LabelPos_Left);
+                            DoMethod(t[1], MUIM_Notify, MUIA_Selected, FALSE, (ULONG)bar, 3, MUIM_Set, MUIA_TheBar_LabelPos,
+                                     i == 0 ? MUIV_TheBar_LabelPos_Right : MUIV_TheBar_LabelPos_Bottom);
+                        }
+                        if (t[2] != NULL) DoMethod(t[2], MUIM_Notify, MUIA_Selected, MUIV_EveryTime, (ULONG)c, 3, MUIM_Set, MUIA_TheBar_DragBar, MUIV_TriggerValue);
+                        e = box(TRUE, t[0], t[1], t[2], NULL, NULL, NULL);
+                    }
+                } else if (mode == 20) { /* the same URL at each error correction level (denser from L to H), then a version 40 symbol */
+                    for (i = 0; i < (int)sizeof g_qr_long - 1; i++) {
+                        g_qr_long[i] = (char)('A' + i % 26);
+                    }
+                    a = MUI_NewObject((char*)"UP-Qrcode.mcc", UPA_Qrcode_Text, (ULONG) "https://aminet.net/", UPA_Qrcode_ECC, 0UL, TAG_DONE);
+                    b = MUI_NewObject((char*)"UP-Qrcode.mcc", UPA_Qrcode_Text, (ULONG) "https://aminet.net/", UPA_Qrcode_ECC, 1UL, TAG_DONE);
+                    c = MUI_NewObject((char*)"UP-Qrcode.mcc", UPA_Qrcode_Text, (ULONG) "https://aminet.net/", UPA_Qrcode_ECC, 2UL, TAG_DONE);
+                    d = MUI_NewObject((char*)"UP-Qrcode.mcc", UPA_Qrcode_Text, (ULONG) "https://aminet.net/", UPA_Qrcode_ECC, 3UL, TAG_DONE);
+                    e = MUI_NewObject((char*)"UP-Qrcode.mcc", UPA_Qrcode_Text, (ULONG)g_qr_long, TAG_DONE);
+                } else if (mode == 21) { /* BetterString options: try Amiga+z/Z/q/g/G/i/d/#/$ and Amiga+Tab (file name completion) in the fields */
+                    a = MUI_NewObject((char*)"UP-Field.mcc", MUIA_BetterString_InactiveContents, (ULONG) "muted while empty", TAG_DONE);
+                    b = MUI_NewObject((char*)"UP-Field.mcc", MUIA_BetterString_StayActive, (ULONG)TRUE, MUIA_String_Contents, (ULONG) "stays active", TAG_DONE);
+                    c = MUI_NewObject((char*)"UP-Field.mcc", MUIA_BetterString_SelectOnActive, (ULONG)TRUE, MUIA_String_Contents, (ULONG) "selected on activation", TAG_DONE);
+                    d = MUI_NewObject((char*)"UP-Field.mcc", MUIA_BetterString_NoNotify, (ULONG)TRUE, MUIA_String_Contents, (ULONG) "no notify", TAG_DONE);
+                    e = MUI_NewObject((char*)"UP-Field.mcc", MUIA_String_Contents, (ULONG) "$1F 42 0x10 Mixed Case", TAG_DONE);
+                    f = MUI_NewObject((char*)"UP-Field.mcc", MUIA_String_Contents, (ULONG) "SYS:", TAG_DONE);
+                    if (e != NULL) DoMethod(e, MUIM_BetterString_DoAction, (ULONG)MUIV_BetterString_DoAction_SelectAll);
+                } else if (mode == 22) { /* height-for-width: resize the window narrower and the rows grow, wider and they shrink */
+                    a = MUI_NewObject((char*)"UP-Flexgroup.mcc", UPA_Flexgroup_Spacing, 6UL, MUIA_Group_Child, (ULONG)label("Resize", UPV_Text_Tone_Normal),
+                                      MUIA_Group_Child, (ULONG)label("the window", UPV_Text_Tone_Muted), MUIA_Group_Child, (ULONG)label("and these", UPV_Text_Tone_Normal),
+                                      MUIA_Group_Child, (ULONG)label("labels", UPV_Text_Tone_Muted), MUIA_Group_Child, (ULONG)label("flow onto", UPV_Text_Tone_Normal),
+                                      MUIA_Group_Child, (ULONG)label("as many rows", UPV_Text_Tone_Muted), MUIA_Group_Child, (ULONG)label("as the width", UPV_Text_Tone_Normal),
+                                      MUIA_Group_Child, (ULONG)label("needs", UPV_Text_Tone_Muted), TAG_DONE);
+                    b = label("the group below the flow moves with its height", UPV_Text_Tone_Muted);
+                } else if (mode == 23) { /* TextEditor parity: UP-Textarea.mcc driven only by MUIA_TextEditor_* tags */
+                    a = MUI_NewObject((char*)"UP-Textarea.mcc",
+                                      MUIA_TextEditor_Contents, (ULONG) "\33cUP-TextEditor\n\33bBold\33n, \33iitalic\33n, \33uunderline\33n and \33p[2]pen 2\33n.\n\33[s:2]\n"
+                                                                       "> A quoted line in the muted colour.\n\33jJustified text spreads its spaces over the width of the view while the line is not the last of its paragraph, as TextEditor does.\n"
+                                                                       "Tab inserts a tab, Right Amiga + Tab moves on. Right Amiga + Z undoes, Right Amiga + Shift + Z redoes.",
+                                      MUIA_TextEditor_WrapMode, (ULONG)MUIV_TextEditor_WrapMode_SoftWrap, MUIA_TextEditor_TabSize, 4UL, MUIA_TextEditor_UndoLevels, 100UL,
+                                      MUIA_TextEditor_MultiColorQuoting, (ULONG)TRUE, MUIA_TextEditor_Keywords, (ULONG) "UP,TextEditor,Amiga", MUIA_TextEditor_AutoClip, (ULONG)TRUE,
+                                      MUIA_TextEditor_Rows, 8UL, MUIA_TextEditor_Columns, 60UL, MUIA_TextEditor_InactiveContents, (ULONG) "Click to edit", TAG_DONE);
+                    b = label("Shift + arrows select; double click selects a word, triple click a line", UPV_Text_Tone_Muted);
+                } else if (mode == 18) { /* gap B6: this window and the application are UP-Window.mcc and UP-Application.mcc */
+                    a = label("UP-Window + UP-Application: themed window background", UPV_Text_Tone_Normal);
                 } else {
                     a = label("Right mouse button: menu bar", UPV_Text_Tone_Normal);
                     b = obj[40];
@@ -450,11 +626,11 @@ static int demo_body(int argc, char** argv) {
             content = root;
         }
         win = root == NULL ? NULL
-                           : MUI_NewObject((char*)MUIC_Window, MUIA_Window_Title, (ULONG) "UP-Demo", MUIA_Window_ID, 0x55504431, MUIA_Window_Width, (ULONG)MUIV_Window_Width_Screen(100),
+                           : MUI_NewObject((char*)(mode == 18 ? "UP-Window.mcc" : MUIC_Window), MUIA_Window_Title, (ULONG) "UP-Demo", MUIA_Window_ID, 0x55504431, MUIA_Window_Width, (ULONG)MUIV_Window_Width_Screen(100),
                                            MUIA_Window_Height, (ULONG)MUIV_Window_Height_Screen(100),
                                            MUIA_Window_RootObject, (ULONG)root, TAG_DONE);
         if (win != NULL) {
-            app = MUI_NewObject((char*)MUIC_Application, MUIA_Application_Title, (ULONG) "UP-Demo", MUIA_Application_Base,
+            app = MUI_NewObject((char*)(mode == 18 ? "UP-Application.mcc" : MUIC_Application), MUIA_Application_Title, (ULONG) "UP-Demo", MUIA_Application_Base,
                                 (ULONG) "UPDEMO", MUIA_Application_Window, (ULONG)win, TAG_DONE);
         }
         if (app == NULL) {

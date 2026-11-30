@@ -1285,6 +1285,50 @@ uint32_t mui_aa_rgb32_entry(const unsigned long* colors, int i) {
     return (uint32_t)((((c[0] >> 24) & 0xFFu) << 16) | (((c[1] >> 24) & 0xFFu) << 8) | ((c[2] >> 24) & 0xFFu));
 }
 
+int mui_aa_pixmap_decode(const unsigned char* data, unsigned long size, int compression, int format, int w, int h, const unsigned long* clut,
+                         uint32_t* out) {
+    unsigned long bpp = format == 0 ? 1 : format == 1 ? 3 : 4, n, k = 0, p, b;
+    const unsigned char* q;
+    if (data == NULL || out == NULL || w < 1 || h < 1 || w > 32767 || h > 32767 || format < 0 || format > 2 || (format == 0 && clut == NULL)) {
+        return 0;
+    }
+    n = (unsigned long)w * (unsigned long)h * bpp;
+    if (compression == 1) { /* RLE: unpack the bytes into the end of out, then convert in place from the front (out holds 4 bytes a pixel) */
+        unsigned char* u = (unsigned char*)out + ((unsigned long)w * (unsigned long)h * 4 - n);
+        unsigned long i = 0;
+        while (i < size && k < n) {
+            unsigned c = data[i++];
+            unsigned long run = c & 0x80 ? (c & 0x7Fu) + 2 : c + 1;
+            if (run > n - k || (c & 0x80 ? i + 1 > size : i + run > size)) {
+                return 0;
+            }
+            if (c & 0x80) {
+                memset(u + k, data[i++], run);
+            } else {
+                memcpy(u + k, data + i, run), i += run;
+            }
+            k += run;
+        }
+        if (k != n || i != size) {
+            return 0;
+        }
+        q = u;
+    } else if (compression == 0) {
+        if (size < n) {
+            return 0;
+        }
+        q = data;
+    } else {
+        return 0; /* shortcut: no BZip2 / zlib / LZMA decoder; add one when an application ships such a pixmap */
+    }
+    for (p = 0, b = 0; b < n; p++, b += bpp) { /* front to back: pixel p reads bytes b..b+bpp-1 at or after 4p, so in place is safe */
+        out[p] = format == 0 ? 0xFF000000u | (uint32_t)(clut[q[b]] & 0xFFFFFFu)
+                 : format == 1 ? 0xFF000000u | (uint32_t)q[b] << 16 | (uint32_t)q[b + 1] << 8 | q[b + 2]
+                               : (uint32_t)q[b] << 24 | (uint32_t)q[b + 1] << 16 | (uint32_t)q[b + 2] << 8 | q[b + 3];
+    }
+    return 1;
+}
+
 unsigned long mui_aa_menu_pick(unsigned long checked, int i, int checkit, int toggle, unsigned long exclude) {
     unsigned long bit;
     if (!checkit || i < 0 || i > 31) {
@@ -1356,4 +1400,89 @@ int mui_aa_strip_step(int cur, int dir, int n, unsigned long disabled) {
         }
     }
     return -1;
+}
+
+/* One TheBar brush pixel (a chunky index or a big-endian ARGB word at p) as 0xAARRGGBB, alpha 0 = transparent. Chunky: the trColor
+ * index is transparent, colors[] holds 0x00RRGGBB (BRFLG_ColorRGB8) or RGB32 triples. ARGB: alpha kept with BRFLG_AlphaMask, else the
+ * trColor RGB is transparent (TheBar build.c). */
+static uint32_t mui_aa_brush_px(const struct MUIS_TheBar_Brush* b, const unsigned char* p) {
+    uint32_t c;
+    if (b->flags & BRFLG_ARGB) {
+        c = ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) | ((uint32_t)p[2] << 8) | p[3];
+        if (b->flags & BRFLG_AlphaMask) return c;
+        return (c & 0xFFFFFFu) == (b->trColor & 0xFFFFFFu) ? 0 : (c | 0xFF000000u);
+    }
+    if (*p == b->trColor || *p >= b->numColors || b->colors == NULL) return 0;
+    if (b->flags & BRFLG_ColorRGB8) return 0xFF000000u | ((uint32_t)b->colors[*p] & 0xFFFFFFu);
+    c = *p * 3u;
+    return 0xFF000000u | ((((uint32_t)b->colors[c] >> 24) & 0xFFu) << 16) | ((((uint32_t)b->colors[c + 1] >> 24) & 0xFFu) << 8) |
+           (((uint32_t)b->colors[c + 2] >> 24) & 0xFFu);
+}
+
+typedef struct mui_aa_brush_sink {
+    const struct MUIS_TheBar_Brush* b;
+    int x, y, w, h, bpp;
+    long rb;
+    unsigned char acc[4];
+    uint32_t* out;
+} mui_aa_brush_sink;
+
+/* Byte pos of the unpacked brush (rows rb bytes apart): collect a pixel's bytes, store it when inside the rectangle. */
+static void mui_aa_brush_put(mui_aa_brush_sink* k, long pos, unsigned char v) {
+    long r = pos / k->rb, cb = pos % k->rb, c = cb / k->bpp;
+    int bi = (int)(cb % k->bpp);
+    k->acc[bi] = v;
+    if (bi == k->bpp - 1 && r >= k->y && r < k->y + k->h && c >= k->x && c < k->x + k->w) {
+        k->out[(r - k->y) * k->w + (c - k->x)] = mui_aa_brush_px(k->b, k->acc);
+    }
+}
+
+int mui_aa_brush_argb(const struct MUIS_TheBar_Brush* b, int x, int y, int w, int h, uint32_t* out) {
+    const unsigned char* s;
+    int bpp, i, j;
+    if (b == NULL || b->data == NULL || out == NULL || w <= 0 || h <= 0 || x < 0 || y < 0 || x + w > b->dataWidth || y + h > b->dataHeight) {
+        return 0;
+    }
+    bpp = (b->flags & BRFLG_ARGB) ? 4 : 1;
+    s = (const unsigned char*)b->data;
+    if (b->compressedSize == 0) {
+        if (b->dataTotalWidth < b->dataWidth * bpp) return 0;
+        for (j = 0; j < h; j++) {
+            for (i = 0; i < w; i++) out[j * w + i] = mui_aa_brush_px(b, s + (long)(y + j) * b->dataTotalWidth + (long)(x + i) * bpp);
+        }
+        return 1;
+    }
+    { /* ByteRun1 over the whole brush (TheBar BRCUnpack): streamed, so no buffer; overrun or a short stream is an error */
+        const unsigned char* end = s + b->compressedSize;
+        mui_aa_brush_sink k;
+        long pos = 0, total = (long)b->dataWidth * b->dataHeight * bpp;
+        k.b = b, k.x = x, k.y = y, k.w = w, k.h = h, k.bpp = bpp, k.rb = (long)b->dataWidth * bpp, k.out = out;
+        while (pos < total) {
+            int n;
+            if (s >= end) return 0;
+            n = (signed char)*s++;
+            if (n >= 0) {
+                if (end - s < n + 1 || pos + n + 1 > total) return 0;
+                for (i = 0; i <= n; i++) mui_aa_brush_put(&k, pos++, *s++);
+            } else if (n != -128) {
+                if (s >= end || pos + 1 - n > total) return 0;
+                for (i = 0; i <= -n; i++) mui_aa_brush_put(&k, pos++, *s);
+                s++;
+            }
+        }
+    }
+    return 1;
+}
+
+int mui_aa_strip_cell(int dw, int dh, int cols, int rows, int hs, int vs, int n, int* x, int* y, int* w, int* h) {
+    if (cols <= 0) cols = 1;
+    if (rows <= 0) rows = 1;
+    if (hs < 0) hs = 1;
+    if (vs < 0) vs = 1;
+    *w = (dw - (cols - 1) * hs) / cols;
+    *h = (dh - (rows - 1) * vs) / rows;
+    if (n < 0 || n >= cols * rows || *w <= 0 || *h <= 0) return 0;
+    *x = (n % cols) * (*w + hs);
+    *y = (n / cols) * (*h + vs);
+    return 1;
 }

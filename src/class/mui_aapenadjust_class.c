@@ -39,6 +39,7 @@ typedef struct aapenadjust_data {
 } aapenadjust_data;
 
 static struct MUI_CustomClass* g_penadjust_class;
+static struct MUI_CustomClass* g_coloradjust_class;
 static const char* g_kinds[] = {"RGB", "Colormap", "MUI pen", NULL};
 static const char* g_kinds_psi[] = {"RGB", "Colormap", NULL}; /* MUIA_Penadjust_PSIMode: no MUI pens */
 static const char* g_rows[PA_ROWS] = {"Red", "Green", "Blue", "Pen"};
@@ -264,6 +265,16 @@ static ULONG pa_new(struct IClass* cl, Object* obj, struct opSet* msg) {
         memcpy(d->rgb, (const ULONG*)ti->ti_Data, sizeof d->rgb);
         pa_guns(obj, d);
     }
+    /* the single guns at OM_NEW, as at OM_SET: without this a Coloradjust made with Red/Green/Blue opens with its sliders at 0 */
+    n = 0;
+    for (i = 0; i < 3; i++) {
+        if ((ti = FindTagItem(i == 0 ? MUIA_Coloradjust_Red : i == 1 ? MUIA_Coloradjust_Green : MUIA_Coloradjust_Blue, msg->ops_AttrList)) != NULL) {
+            d->rgb[i] = ti->ti_Data, n = 1;
+        }
+    }
+    if (n) {
+        pa_guns(obj, d);
+    }
     return (ULONG)obj;
 }
 
@@ -359,15 +370,41 @@ static ULONG __attribute__((used)) aapenadjust_dispatch_c(struct IClass* cl, Obj
     return DoSuperMethodA(cl, obj, msg);
 }
 
+/* UP-Coloradjust (MUIC_Coloradjust by name): the same class with UPA_Penadjust_Coloradjust forced TRUE at OM_NEW. */
+static ULONG __attribute__((used)) aacoloradjust_dispatch_c(struct IClass* cl, Object* obj, Msg msg) {
+    if (msg->MethodID == OM_NEW) {
+        struct opSet nm = *(struct opSet*)msg;
+        struct TagItem t[2];
+        t[0].ti_Tag = UPA_Penadjust_Coloradjust, t[0].ti_Data = TRUE;
+        t[1].ti_Tag = TAG_MORE, t[1].ti_Data = (ULONG)(uintptr_t)nm.ops_AttrList;
+        nm.ops_AttrList = t;
+        return pa_new(cl, obj, &nm);
+    }
+    return aapenadjust_dispatch_c(cl, obj, msg);
+}
+
 extern ULONG aapenadjust_dispatch(void);
+extern ULONG aacoloradjust_dispatch(void);
 const struct aa_class_desc aapenadjust_class_desc = {MUIC_Group, sizeof(aapenadjust_data), aapenadjust_dispatch, &g_penadjust_class};
-__asm__(".text\n.even\n.globl _aapenadjust_dispatch\n_aapenadjust_dispatch:\n"
+const struct aa_class_desc aacoloradjust_class_desc = {MUIC_Group, sizeof(aapenadjust_data), aacoloradjust_dispatch, &g_coloradjust_class};
+/* one section per stub: each .mcc keeps only its own dispatcher (gc-sections, mcc_check_slim) */
+__asm__(".section .text._aapenadjust_dispatch,\"ax\"\n.even\n.globl _aapenadjust_dispatch\n_aapenadjust_dispatch:\n"
         "\tmove.l a1,-(sp)\n\tmove.l a2,-(sp)\n\tmove.l a0,-(sp)\n"
-        "\tjbsr _aapenadjust_dispatch_c\n\tlea 12(sp),sp\n\trts\n");
+        "\tjbsr _aapenadjust_dispatch_c\n\tlea 12(sp),sp\n\trts\n.text\n"
+        ".section .text._aacoloradjust_dispatch,\"ax\"\n.even\n.globl _aacoloradjust_dispatch\n_aacoloradjust_dispatch:\n"
+        "\tmove.l a1,-(sp)\n\tmove.l a2,-(sp)\n\tmove.l a0,-(sp)\n"
+        "\tjbsr _aacoloradjust_dispatch_c\n\tlea 12(sp),sp\n\trts\n.text\n");
 
 Object* UP_NewPenadjust(const struct TagItem* tags) {
     if (g_penadjust_class == NULL) {
         g_penadjust_class = AA_CLASS_CREATE(&aapenadjust_class_desc);
     }
     return g_penadjust_class != NULL ? NewObjectA(g_penadjust_class->mcc_Class, NULL, (struct TagItem*)tags) : NULL;
+}
+
+Object* UP_NewColoradjust(const struct TagItem* tags) {
+    if (g_coloradjust_class == NULL) {
+        g_coloradjust_class = AA_CLASS_CREATE(&aacoloradjust_class_desc);
+    }
+    return g_coloradjust_class != NULL ? NewObjectA(g_coloradjust_class->mcc_Class, NULL, (struct TagItem*)tags) : NULL;
 }

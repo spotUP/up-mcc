@@ -35,6 +35,10 @@ int main(void) {
     CHECK(up_penspec_parse("p255", &p) == UP_PEN_CMAP && p.n == 255); /* round trip of the formatted text */
     CHECK(up_penspec_gun32(0xAB) == 0xABABABABu);
 
+    CHECK(up_lamp_preset_rgb(0) == 0 && up_lamp_preset_rgb(1) == 0x00FF00u && up_lamp_preset_rgb(9) == 0x0000FFu);
+    CHECK(up_lamp_preset_rgb(11) == 0xFFFF00u && up_lamp_preset_rgb(12) == 0);
+    CHECK(up_lamp_size_px(0) == 5 && up_lamp_size_px(4) == 9 && up_lamp_size_px(99) == 9);
+
     if (fails == 0) {
         printf("up_penspec_test: all passed\n");
     }

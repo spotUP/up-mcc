@@ -699,7 +699,7 @@
 *       UPA_List_DragType -- attribute of UP-List.mcc
 *
 *   FUNCTION
-*       LONG UPV_List_DragType_None/Immediate, as MUIA_Listview_DragType. Accepted and stored only: the list starts no drag and its rows are not drag sources.
+*       LONG UPV_List_DragType_None/Immediate, as MUIA_Listview_DragType. Immediate sets MUIA_Draggable on the list; a press on a row that then travels 3 pixels with the left button held starts MUIM_DoDrag from the list. The pressed row is UPA_List_Active, so a drop target reads it from the source object in MUIM_DragDrop. The list refuses drops on itself (no drag sorting).
 *
 *   INPUTS
 *       UPA_List_DragType - access ISG. Tag value from <mcc/up.h>.
@@ -1062,7 +1062,16 @@
 *
 *   FUNCTION
 *       Object*: the field itself (it answers MUIA_String_Contents, _Acknowledge,
-*       _Accept, _MaxLen); kept for older callers
+*       _Accept, _MaxLen); kept for older callers. The field also answers
+*       MUIA_String_Reject (ISG, checked before Accept), _Integer (ISG: set
+*       writes the decimal text and notifies Contents, an unchanged value is
+*       not notified; get reads a leading number, 0 when none; Return on a
+*       number notifies it), _Format (IG: Left, Center, Right; aligns the
+*       inactive text only), _AdvanceOnCR (ISG: Return activates the next
+*       cycle chain object), _AttachedList (ISG: Up and Down set the list's
+*       MUIA_List_Active to MUIV_List_Active_Up/Down, Shift for PageUp/
+*       PageDown, Alt for Top/Bottom), _Secret (I, G) and _BufferPos (SG).
+*       MUIA_String_EditHook is not supported
 *
 *   INPUTS
 *       UPA_Field_String - access G. Tag value from <mcc/up.h>.
@@ -3159,6 +3168,112 @@
 *
 ******/
 
+/****** UP-Bitmap.mcc/MUIA_Bitmap_Bitmap ******
+*
+*   NAME
+*       MUIA_Bitmap_Bitmap -- attribute of UP-Bitmap.mcc
+*
+*   FUNCTION
+*       struct BitMap*: caller bitmap shown, NOT copied. UP-Bitmap.mcc is UP-Image.mcc under the MUI name: it takes every
+*       MUIA_Bitmap_* id (Width, Height, SourceColors, MappingTable, Precision, Transparent, UseFriend, RemappedBitmap) on the
+*       UPA_Image_* fields, and the UPA_Image_* tags themselves.
+*
+*   INPUTS
+*       MUIA_Bitmap_Bitmap - access ISG. Tag value from <mcc/up.h> or <libraries/mui.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Image.mcc, UPA_Image_Bitmap
+*
+******/
+
+/****** UP-Bodychunk.mcc/MUIA_Bodychunk_Body ******
+*
+*   NAME
+*       MUIA_Bodychunk_Body -- attribute of UP-Bodychunk.mcc
+*
+*   FUNCTION
+*       UBYTE*: ILBM BODY data, unpacked at Setup; must stay valid. UP-Bodychunk.mcc is UP-Image.mcc under the MUI name:
+*       MUIA_Bodychunk_Compression, _Depth and _Masking and every MUIA_Bitmap_* id work as on UP-Bitmap.mcc.
+*
+*   INPUTS
+*       MUIA_Bodychunk_Body - access ISG. Tag value from <mcc/up.h> or <libraries/mui.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Image.mcc, UPA_Image_Body
+*
+******/
+
+/****** UP-Dtpic.mcc/MUIA_Dtpic_Name ******
+*
+*   NAME
+*       MUIA_Dtpic_Name -- attribute of UP-Dtpic.mcc
+*
+*   FUNCTION
+*       STRPTR: picture file loaded through picture.datatype at Setup (copied, at most 255 characters). UP-Dtpic.mcc is
+*       UP-Image.mcc under the MUI name; MUIA_Dtpic_Name is UPA_Image_File.
+*
+*   INPUTS
+*       MUIA_Dtpic_Name - access ISG. Tag value from <mcc/up.h> or <libraries/mui.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Image.mcc, UPA_Image_File
+*
+******/
+
+/****** UP-Pixmap.mcc/MUIA_Pixmap_Data ******
+*
+*   NAME
+*       MUIA_Pixmap_Data -- attribute of UP-Pixmap.mcc
+*
+*   FUNCTION
+*       APTR: pixel data, NOT copied. MUIA_Pixmap_Format is MUIV_Pixmap_Format_CLUT8 (one byte an index into MUIA_Pixmap_CLUT,
+*       ULONG 0x00RRGGBB entries), _RGB24 or _ARGB32 (bytes A,R,G,B); MUIA_Pixmap_Width and _Height give the size.
+*       MUIA_Pixmap_Compression MUIV_Pixmap_Compression_None or _RLE (byte runs: 0..127 = that many plus one literal bytes,
+*       128..255 = the next byte repeated (n & 127) + 2 times) with MUIA_Pixmap_CompressedSize bytes; BZip2 and Z leave the
+*       box empty. The pixels are drawn as exact RGB; an ARGB alpha of 0x80 or more is drawn, less is transparent.
+*       MUIA_Pixmap_Alpha is accepted and ignored.
+*
+*   INPUTS
+*       MUIA_Pixmap_Data - access ISG. Tag value from <mcc/up.h> or <libraries/mui.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Image.mcc, UP-Rawimage.mcc
+*
+******/
+
+/****** UP-Rawimage.mcc/MUIA_Rawimage_Data ******
+*
+*   NAME
+*       MUIA_Rawimage_Data -- attribute of UP-Rawimage.mcc
+*
+*   FUNCTION
+*       struct MUI_RawimageData*: ri_Width, ri_Height, ri_Format, ri_Size, then the pixels; NOT copied. ri_Format 0 raw
+*       ARGB, 1 raw RGB; MAKE_ID('R','L','E', f) RLE as in UP-Pixmap.mcc with f 0 ARGB, 1 RGB and ri_Size packed bytes.
+*       BZip2, zlib and LZMA data leave the box empty.
+*
+*   INPUTS
+*       MUIA_Rawimage_Data - access IS. Tag value from <mcc/up.h> or <libraries/mui.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Pixmap.mcc, UP-Image.mcc
+*
+******/
+
 /****** UP-Menu.mcc/UPA_Menu_Title ******
 *
 *   NAME
@@ -3613,8 +3728,10 @@
 *       scrollable range. Setting MUIA_Floattext_Text resets it to 0. The
 *       paired scroller and the mouse wheel set it; it notifies on change.
 *       The MUI 3.8 attributes MUIA_Floattext_Text, _Justify, _SkipChars and
-*       _TabSize are accepted as well. SkipChars and TabSize apply at the
-*       next Text set. MUI text escape codes are not interpreted.
+*       _TabSize are accepted as well. A SkipChars or TabSize set prepares
+*       the current text again at once. MUI text escape codes (ESC and one
+*       byte, ESC P[n], ESC I[...], ESC O[...]) are removed from the text;
+*       their alignment, style and pen are not applied.
 *
 *   INPUTS
 *       UPA_Floattext_First - access ISG. Tag value from <mcc/up.h>.
@@ -4116,5 +4233,168 @@
 *
 *   SEE ALSO
 *       <mcc/up.h>, UP-Menustrip.mcc, UP-Menu.mcc
+*
+******/
+
+/****** UP-Scrollbutton.mcc/UPA_Scrollbutton_Direction ******
+*
+*   NAME
+*       UPA_Scrollbutton_Direction -- attribute of UP-Scrollbutton.mcc
+*
+*   FUNCTION
+*       ULONG: the arrow, UPV_Scrollbutton_Up (0), _Down (1), _Left (2) or _Right (3); default Up. The MUIC_Scrollbutton equivalent.
+*
+*   INPUTS
+*       UPA_Scrollbutton_Direction - access I.G. Tag value from <mcc/up.h>.
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Scrollbutton.mcc
+*
+******/
+
+/****** UP-Scrollbutton.mcc/UPA_Scrollbutton_Pressed ******
+*
+*   NAME
+*       UPA_Scrollbutton_Pressed -- attribute of UP-Scrollbutton.mcc
+*
+*   FUNCTION
+*       ULONG: counts up by one on a press and on every IntuiTick while the button stays held (after 0.6 s). Notify on it to step a list or group.
+*
+*   INPUTS
+*       UPA_Scrollbutton_Pressed - access ..G. Tag value from <mcc/up.h>.
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Scrollbutton.mcc
+*
+******/
+
+/****** UP-Coloradjust.mcc/MUIA_Coloradjust_Red ******
+*
+*   NAME
+*       MUIA_Coloradjust_Red -- attribute of UP-Coloradjust.mcc
+*
+*   FUNCTION
+*       ULONG: 32 bit gun; also MUIA_Coloradjust_Green, _Blue, _RGB and _ModeID. UP-Coloradjust is UP-Penadjust with UPA_Penadjust_Coloradjust TRUE (RGB sliders only), loadable by name as MUIC_Coloradjust.
+*
+*   INPUTS
+*       MUIA_Coloradjust_Red - access ISG. Tag value from <mcc/up.h>.
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Coloradjust.mcc
+*
+******/
+
+/****** UP-Lamp.mcc/MUIA_Lamp_Type ******
+*
+*   NAME
+*       MUIA_Lamp_Type -- attribute of UP-Lamp.mcc
+*
+*   FUNCTION
+*       ULONG: MUIV_Lamp_Type_Tiny (0) .. _Huge (4), 5..9 pixels at an 8 pixel font, scaled with the font. MUI5 Lamp.mcc ids.
+*
+*   INPUTS
+*       MUIA_Lamp_Type - access ISG. Tag value from <mcc/up.h>.
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Lamp.mcc
+*
+******/
+
+/****** UP-Lamp.mcc/MUIA_Lamp_Color ******
+*
+*   NAME
+*       MUIA_Lamp_Color -- attribute of UP-Lamp.mcc
+*
+*   FUNCTION
+*       A MUIV_Lamp_Color_* preset (Off 0 .. SavingData 11), or a ULONG* to three 32 bit guns. Get answers the preset, or a pointer to the guns when the colour is not a preset. MUIA_Lamp_Red/Green/Blue set one gun; MUIA_Lamp_PenSpec sets a pen spec text (only the RGB kind changes the colour); MUIA_Lamp_ColorType tells which was used; MUIM_Lamp_SetRGB sets all three guns.
+*
+*   INPUTS
+*       MUIA_Lamp_Color - access ISG. Tag value from <mcc/up.h>.
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Lamp.mcc
+*
+******/
+
+/****** UP-Crawling.mcc/--background-- ******
+*
+*   NAME
+*       --background-- -- class of UP-Crawling.mcc
+*
+*   FUNCTION
+*       A Virtgroup (UP-Virtgroup) that scrolls its children up one pixel per IntuiTick after a 5 second pause and wraps at the end, as MUIC_Crawling. Give it a fixed height (MUIA_FixHeightTxt); contents no taller than the group stay still.
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Crawling.mcc
+*
+******/
+
+/****** UP-Panel.mcc/Group_attributes ******
+*
+*   NAME
+*       Group attributes -- MUIC_Group attributes and methods that UP-Panel passes to its inner group
+*
+*   FUNCTION
+*       UP-Panel lays its children out in an inner MUIC_Group. These creation tags go to that inner group: MUIA_Group_Horiz,
+*       MUIA_Group_Columns, MUIA_Group_Rows, MUIA_Group_SameSize, MUIA_Group_SameWidth, MUIA_Group_SameHeight,
+*       MUIA_Group_PageMode, MUIA_Group_ActivePage, MUIA_Group_Spacing, MUIA_Group_HorizSpacing, MUIA_Group_VertSpacing and
+*       MUIA_Group_LayoutHook. A panel given any spacing tag keeps that spacing; without one the theme spacing applies as
+*       before. MUIA_Group_ActivePage can also be set and read later. OM_ADDMEMBER, OM_REMMEMBER, MUIM_Group_Sort and
+*       MUIM_Group_MoveMember (OpenMUI) work on the inner group, so MUIM_Group_InitChange / ExitChange around them on the panel
+*       relayout it as for a plain Group.
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Panel.mcc, UP-Register.mcc
+*
+******/
+
+/****** UP-Register.mcc/UP-Register ******
+*
+*   NAME
+*       UP-Register -- class of UP-Register.mcc
+*
+*   FUNCTION
+*       UP-Register replaces MUIC_Register: a UP-Tabs strip with one tab per entry of MUIA_Register_Titles (char **, NULL
+*       terminated, at most 8, required) over a UP-Panel holding the pages. Each MUIA_Group_Child is a page, one per title; only
+*       the active page shows. A click on a tab, or cursor left and right on a focused tab, switches the page. Setting
+*       MUIA_Group_ActivePage (a page number or MUIV_Group_ActivePage_First, _Last, _Prev, _Next, _Advance) switches the page
+*       and lights its tab; the register notifies MUIA_Group_ActivePage with the page number shown. MUIA_Register_Frame TRUE
+*       draws the pages in a raised panel card, FALSE on the window surface. OM_ADDMEMBER, OM_REMMEMBER, MUIM_Group_Sort and
+*       MUIM_Group_MoveMember act on the pages; the tab captions stay those given at creation.
+*       Not supported: MUIA_Register_Columns (tabs in several rows).
+*
+*   INPUTS
+*       Create with MUI_NewObject("UP-Register.mcc", MUIA_Register_Titles, titles, MUIA_Group_Child, page, ..., TAG_DONE) or
+*       UP_NewRegister() from <mcc/up.h>. MUIA_Register_Titles and MUIA_Register_Frame: access IG. MUIA_Group_ActivePage: ISG.
+*
+*   RESULT
+*       An object of the class, or NULL (no titles, or out of memory).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Tabs.mcc, UP-Panel.mcc
+*
+******/
+
+/****** UP-Title.mcc/UP-Title ******
+*
+*   NAME
+*       UP-Title -- class of UP-Title.mcc
+*
+*   FUNCTION
+*       UP-Title is the MUI5 Title class (Title.mui, part of OpenMUI) drawn in the UP-MCC theme: the row background takes the
+*       window surface colour, the active title a raised chip and the others a chip halfway between. Everything else is Title's
+*       own: MUIA_Title_Clickable, MUIA_Title_Closable, MUIA_Title_Newable, MUIA_Title_Sortable, MUIA_Title_Position and the
+*       MUIA_Group_ActivePage link to a page group. Each MUIA_Group_Child is one title. The theme colours apply on a truecolour
+*       screen; on a palette screen Title draws as usual.
+*       Title.mui is not part of MUI 3.8: there UP-Title cannot be created and MUI_NewObject returns NULL.
+*
+*   INPUTS
+*       Create with MUI_NewObject("UP-Title.mcc", MUIA_Group_Child, title, ..., TAG_DONE) or UP_NewTitle() from <mcc/up.h>.
+*
+*   RESULT
+*       An object of the class, or NULL.
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Register.mcc
 *
 ******/
