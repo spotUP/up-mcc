@@ -20,6 +20,7 @@
 #include <clib/alib_protos.h>
 #include <clib/muimaster_protos.h>
 #include <dos/dos.h>
+#include <graphics/text.h>
 #include <exec/types.h>
 #include <intuition/intuition.h>
 #include <libraries/mui.h>
@@ -27,6 +28,8 @@
 #include <proto/exec.h>
 #include <proto/intuition.h>
 #include <proto/muimaster.h>
+
+#include "demo_wrap.h"
 
 #include <mcc/up.h>
 
@@ -50,7 +53,19 @@ static void demo_requester(const char* text) {
     es.es_Title = (UBYTE*)"UP-Demo";
     es.es_TextFormat = (UBYTE*)"%s";
     es.es_GadgetFormat = (UBYTE*)"Ok";
-    EasyRequest(NULL, &es, NULL, (APTR)text);
+    {   /* UPDEMO-DIALOGS: wrap to what the screen font fits, so the requester stays narrower than the screen and centres its button */
+        static char wrapped[1024];
+        struct Screen* scr = LockPubScreen(NULL);
+        int cols = 60;
+        if (scr != NULL) {
+            int xs = scr->RastPort.Font != NULL && scr->RastPort.Font->tf_XSize > 0 ? scr->RastPort.Font->tf_XSize : 8;
+            int fit = (scr->Width - 64) / xs; /* 64: requester borders and text margins */
+            UnlockPubScreen(NULL, scr);
+            cols = fit < cols ? fit : cols;
+        }
+        demo_wrap(text, wrapped, sizeof wrapped, cols);
+        EasyRequest(NULL, &es, NULL, (APTR)wrapped);
+    }
 }
 
 #define CLASS_COUNT 44 /* the rows of MCC_CLASS_LIBS in CMakeLists.txt */
