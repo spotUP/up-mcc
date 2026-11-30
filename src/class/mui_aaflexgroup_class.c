@@ -1,11 +1,14 @@
 /* UP-Flexgroup (MUIC_Group): a flow layout, the MUI gap B5 Flexgroup. Children sit left to right at their default width
  * (clamped to the group) and wrap to a new row when the next one does not fit. UPA_Flexgroup_Spacing is the gap between
- * children and rows (default 4 px). Layout hook pattern of mui_aavirtgroup_class.c.
- * shortcut: MUI asks the minimum height before it knows the width (no height for width), so the minimum and default are one
- * row of everything; a group narrower than its row grows downwards inside the height MUI gives it, clipped. Upgrade with a
- * relayout on width change when an app needs the group to ask for its wrapped height. */
+ * children and rows (default 4 px). Layout hook pattern of mui_aavirtgroup_class.c, packing in map/up_flex.c.
+ * Height for width: MUI asks the minimum size before it knows the width, so MUILM_MINMAX answers the wrapped height at the
+ * width of the last layout (one row before the first). When a layout finds the wrapped height changed (the window was
+ * resized), it queues UPM_Flexgroup_Relayout through MUIM_Application_PushMethod; that runs MUIM_Group_InitChange and
+ * ExitChange, MUI asks MUILM_MINMAX again and the window takes the new height. A cap of 8 relayouts without a stable height
+ * stops a width/height ping-pong (a scrollbar appearing in a parent); then the rows stay clipped to the height given. */
 #include <mcc/up.h>
 #include "mui_aa_class.h"
+#include "map/up_flex.h"
 
 #include <stdint.h>
 
@@ -19,7 +22,13 @@
 
 typedef struct aaflexgroup_data {
     ULONG spacing;
+    int last_w;   /* the width of the last layout, 0 before the first */
+    int asked_h;  /* the height the last MUILM_MINMAX reported */
+    int pending;  /* UPM_Flexgroup_Relayout is queued */
+    int loops;    /* relayouts in a row without a stable height */
 } aaflexgroup_data;
+
+#define FLEX_MAX_LOOPS 8
 
 static struct MUI_CustomClass* g_flexgroup_class;
 static struct Hook g_flex_hook;
@@ -31,33 +40,40 @@ static ULONG aaflexgroup_layout(struct Hook* hook, Object* obj, struct MUI_Layou
     Object* child;
     switch (lm->lm_Type) {
     case MUILM_MINMAX: {
-        int minw = 0, defw = 0, h = 0, n = 0;
+        int minw = 0, defw = 0, n = 0;
+        up_flex f;
+        up_flex_begin(&f, d->last_w, sp);
         while ((child = NextObject(&state)) != NULL) {
             minw = _minwidth(child) > minw ? _minwidth(child) : minw;
             defw += _defwidth(child) + (n++ > 0 ? sp : 0);
-            h = _defheight(child) > h ? _defheight(child) : h;
+            up_flex_place(&f, _minwidth(child), _defwidth(child), _defheight(child), NULL, NULL, NULL);
         }
+        d->asked_h = up_flex_height(&f);
         lm->lm_MinMax.MinWidth = minw;
-        lm->lm_MinMax.MinHeight = h;
+        lm->lm_MinMax.MinHeight = d->asked_h;
         lm->lm_MinMax.DefWidth = defw;
-        lm->lm_MinMax.DefHeight = h;
+        lm->lm_MinMax.DefHeight = d->asked_h;
         lm->lm_MinMax.MaxWidth = MUI_MAXMAX;
         lm->lm_MinMax.MaxHeight = MUI_MAXMAX;
         return 0;
     }
     case MUILM_LAYOUT: {
-        int W = (int)lm->lm_Layout.Width, x = 0, y = 0, rowh = 0;
+        up_flex f;
+        int x, y, w, h;
+        up_flex_begin(&f, (int)lm->lm_Layout.Width, sp);
         while ((child = NextObject(&state)) != NULL) {
-            int w = _defwidth(child) < W ? _defwidth(child) : W, h = _defheight(child);
-            w = w < _minwidth(child) ? _minwidth(child) : w;
-            if (x > 0 && x + w > W) {
-                x = 0, y += rowh + sp, rowh = 0;
-            }
-            if (!MUI_Layout(child, x, y, w, h, 0)) {
+            up_flex_place(&f, _minwidth(child), _defwidth(child), _defheight(child), &x, &y, &w);
+            if (!MUI_Layout(child, x, y, w, _defheight(child), 0)) {
                 return FALSE;
             }
-            x += w + sp;
-            rowh = h > rowh ? h : rowh;
+        }
+        d->last_w = (int)lm->lm_Layout.Width;
+        h = up_flex_height(&f);
+        if (h == d->asked_h) {
+            d->loops = 0;
+        } else if (!d->pending && d->loops < FLEX_MAX_LOOPS && _app(obj) != NULL) {
+            d->pending = 1, d->loops++; /* not from inside the layout: MUI is mid-pass */
+            DoMethod(_app(obj), MUIM_Application_PushMethod, (ULONG)obj, 1, UPM_Flexgroup_Relayout);
         }
         return TRUE;
     }
@@ -131,6 +147,22 @@ static ULONG __attribute__((used)) aaflexgroup_dispatch_c(struct IClass* cl, Obj
             return TRUE;
         }
         break;
+    case UPM_Flexgroup_Relayout: {
+        aaflexgroup_data* d = INST_DATA(cl, obj);
+        d->pending = 0;
+        if (DoMethod(obj, MUIM_Group_InitChange)) {
+            DoMethod(obj, MUIM_Group_ExitChange);
+        }
+        return 0;
+    }
+    case MUIM_Cleanup: { /* drop a queued relayout before the object can go away (MUI 3.8 has no UnpushMethod: there it runs on a hidden group, harmless) */
+        aaflexgroup_data* d = INST_DATA(cl, obj);
+        if (d->pending) {
+            DoMethod(_app(obj), MUIM_Application_UnpushMethod, (ULONG)obj, 0, UPM_Flexgroup_Relayout);
+            d->pending = 0;
+        }
+        break;
+    }
     case MUIM_Draw:
         return aaflexgroup_draw(cl, obj, (struct MUIP_Draw*)msg);
     }
