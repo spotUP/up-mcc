@@ -585,6 +585,17 @@ static ULONG __attribute__((used)) aapanel_dispatch_c(struct IClass* cl, Object*
         return aapanel_draw(cl, obj, (struct MUIP_Draw*)msg);
     case MUIM_HandleEvent:
         return aapanel_handle(cl, obj, (struct MUIP_HandleEvent*)msg);
+    case MUIM_DrawBackground: { /* every child without a background of its own (plain groups at any depth, the Penadjust pages)
+                                 * is filled through here; MUI's "2:" spec snaps to the nearest colormap pen, so on truecolour the
+                                 * fill is the exact role colour, as aapanel_face paints the gaps it can reach */
+        aapanel_data* d = INST_DATA(cl, obj);
+        struct MUIP_DrawBackground* m = (struct MUIP_DrawBackground*)msg;
+        if (d->shown && d->aa.tc && m->width > 0 && m->height > 0) {
+            aa_rect(&d->aa, _rp(obj), m->left, m->top, m->left + m->width - 1, m->top + m->height - 1, mui_aa_panel_rgb(d->aa.tok, d->role));
+            return TRUE;
+        }
+        break;
+    }
     case MUIM_Show:
     case MUIM_Hide:
         aapanel_show(INST_DATA(cl, obj), obj, msg->MethodID == MUIM_Show);
