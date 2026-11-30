@@ -15,6 +15,8 @@
 #include <clib/alib_protos.h>
 #include <clib/muimaster_protos.h>
 #include <devices/inputevent.h>
+#include <dos/dosextens.h>
+#include <proto/dos.h>
 #include <intuition/intuition.h>
 #include <proto/exec.h>
 #include "mui_gfxbase.h"
@@ -24,6 +26,7 @@
 #include <mcc/up.h>
 
 #include "map/mui_aa.h"
+#include "map/up_bsedit.h"
 #include "mui_aa_draw.h"
 #include "mui_aaedit.h"
 #include "mui_aatip.h"
@@ -67,6 +70,14 @@ typedef struct aafield_data {
     int no_shortcuts;     /* MUIA_BetterString_NoShortcuts: the Amiga-key clipboard and select-all keys stay with the window */
     int select_active;    /* MUIA_BetterString_SelectOnActive: becoming the active object selects all */
     int was_focus;        /* focus at the last ActiveObject change, for SelectOnActive */
+    int no_notify;        /* MUIA_BetterString_NoNotify: Contents changes are not announced */
+    int notify_pending;   /* an edit happened under NoNotify: announced when NoNotify goes back to FALSE */
+    char* alt;            /* cap bytes: the text before the last edit run (undo_state 1) or after the undo (undo_state 2) */
+    int alt_len, alt_caret, undo_state, in_run;
+    char* orig;           /* cap bytes: the text when the field became active, for DoAction_Revert (swapped back by a second call) */
+    int orig_len;
+    int comp_lo, comp_end, comp_index, comp_on; /* file completion: replaced range start, caret after it, match index */
+    char comp_part[108];  /* the name part the user typed before the first completion */
     struct MUI_EventHandlerNode ehn;
     aatip_slot tip;
 } aafield_data;
@@ -154,6 +165,7 @@ static int aafield_set_text(aafield_data* d, const char* s) {
 }
 
 static void aafield_moved(Object* obj, aafield_data* d, int off, int extend) {
+    d->in_run = 0;
     d->caret = off;
     if (!extend) {
         d->anchor = off;
@@ -166,7 +178,32 @@ static void aafield_edited(Object* obj, aafield_data* d) {
     d->error = 0;
     d->anchor = d->caret;
     aafield_redraw(obj);
+    d->comp_on = 0;
+    if (d->no_notify) {
+        d->notify_pending = 1;
+        return;
+    }
     set(obj, MUIA_String_Contents, (ULONG)(uintptr_t)d->buf);
+}
+
+/* Undo snapshot before an edit. Typing, Backspace and Delete in a row (run = 1) are one undo step, as BetterString. */
+static void aafield_snap(aafield_data* d, int run) {
+    if (!(run && d->in_run && d->undo_state == 1)) {
+        memcpy(d->alt, d->buf, (size_t)d->len + 1);
+        d->alt_len = d->len, d->alt_caret = d->caret, d->undo_state = 1;
+    }
+    d->in_run = run;
+}
+
+/* swaps the text with the cap bytes of other (len *olen); the caret goes to *ocaret, which takes the old caret */
+static void aafield_swap(aafield_data* d, char* other, int* olen, int* ocaret) {
+    int i, n = d->len > *olen ? d->len : *olen, t;
+    for (i = 0; i <= n; i++) {
+        char c = d->buf[i];
+        d->buf[i] = other[i], other[i] = c;
+    }
+    t = d->len, d->len = *olen, *olen = t;
+    t = d->caret, d->caret = *ocaret > d->len ? d->len : *ocaret, *ocaret = t;
 }
 
 /* MUIA_String_Integer as MUI reads it: a leading decimal number (sign allowed), 0 when the text is not one. */
@@ -250,6 +287,7 @@ static int aafield_clipboard_key(Object* obj, aafield_data* d, int code, int qua
         if (aafield_selection(d, &lo, &hi) && d->stars == NULL) { /* a secret never goes to the clipboard */
             aaedit_clip_put(d->buf + lo, hi - lo);
             if (key == 'x') {
+                aafield_snap(d, 0);
                 edited = aafield_put(d, "", 0);
             }
         }
@@ -258,6 +296,7 @@ static int aafield_clipboard_key(Object* obj, aafield_data* d, int code, int qua
         if (t != NULL) {
             int n = aafield_filter(d, t, aaedit_clip_get(t, d->cap));
             if (n > 0) {
+                aafield_snap(d, 0);
                 edited = aafield_put(d, t, n);
             }
             FreeVec(t);
@@ -469,6 +508,201 @@ static void aafield_click(Object* obj, aafield_data* d, struct IntuiMessage* im)
     }
 }
 
+/* Matches of the n bytes of part in the drawer dir (dir == NULL: volumes and assigns). Fills name and is_dir for match want
+ * (-1: none); returns the match count. Directory read as mui_aadirlist_class.c. */
+static int aafield_comp_scan(const char* dir, const char* part, int n, int want, char* name, int* is_dir) {
+    int count = 0;
+    if (dir == NULL) {
+        struct DosList* dl = LockDosList(LDF_VOLUMES | LDF_ASSIGNS | LDF_READ);
+        while ((dl = NextDosEntry(dl, LDF_VOLUMES | LDF_ASSIGNS)) != NULL) {
+            const UBYTE* b = (const UBYTE*)BADDR(dl->dol_Name);
+            char vol[32];
+            int k = b != NULL ? (b[0] > 30 ? 30 : b[0]) : 0;
+            memcpy(vol, b + 1, (size_t)k);
+            vol[k] = '\0';
+            if (k > 0 && up_bs_prefix(vol, part, n) && count++ == want) {
+                memcpy(name, vol, (size_t)k + 1);
+                *is_dir = 1;
+            }
+        }
+        UnLockDosList(LDF_VOLUMES | LDF_ASSIGNS | LDF_READ);
+    } else {
+        struct FileInfoBlock* f = (struct FileInfoBlock*)AllocDosObject(DOS_FIB, NULL);
+        BPTR lock = f != NULL ? Lock((CONST_STRPTR)dir, ACCESS_READ) : 0;
+        if (lock != 0 && Examine(lock, f) && f->fib_DirEntryType > 0) {
+            while (ExNext(lock, f)) {
+                if (up_bs_prefix((const char*)f->fib_FileName, part, n) && count++ == want) {
+                    memcpy(name, f->fib_FileName, sizeof f->fib_FileName);
+                    *is_dir = f->fib_DirEntryType > 0;
+                }
+            }
+        }
+        if (lock != 0) {
+            UnLock(lock);
+        }
+        if (f != NULL) {
+            FreeDosObject(DOS_FIB, f);
+        }
+    }
+    return count;
+}
+
+/* Amiga+Tab / Amiga+Shift+Tab: the next or previous name that starts with the path part at the caret; repeated presses step
+ * through the matches (wrapping), a drawer gets '/', a volume or assign ':'. MUIM_BetterString_FileNameStart finds the path. */
+static int aafield_complete(Object* obj, aafield_data* d, int step) {
+    char dir[256], name[112];
+    int start, n, count, is_dir = 0;
+    if (!d->comp_on || d->caret != d->comp_end) { /* a new completion: remember what was typed */
+        int lo = 0, hi = 0;
+        if (aafield_selection(d, &lo, &hi)) {
+            d->caret = lo; /* BetterString completes at the start of a selection */
+        }
+        start = (int)DoMethod(obj, MUIM_BetterString_FileNameStart, (ULONG)(uintptr_t)d->buf, (ULONG)d->caret);
+        d->comp_lo = start == UP_BS_VOLUME ? up_bs_word_start(d->buf, d->caret) : up_bs_part_start(d->buf, start, d->caret);
+        n = d->caret - d->comp_lo;
+        if (n >= (int)sizeof d->comp_part) {
+            return 0;
+        }
+        memcpy(d->comp_part, d->buf + d->comp_lo, (size_t)n);
+        d->comp_part[n] = '\0';
+        d->comp_index = step > 0 ? -1 : 0;
+    }
+    start = (int)DoMethod(obj, MUIM_BetterString_FileNameStart, (ULONG)(uintptr_t)d->buf, (ULONG)d->comp_lo);
+    n = start == UP_BS_VOLUME ? 0 : d->comp_lo - start;
+    if (n >= (int)sizeof dir) {
+        return 0;
+    }
+    memcpy(dir, d->buf + (start < 0 ? 0 : start), (size_t)n);
+    dir[n] = '\0';
+    count = aafield_comp_scan(start == UP_BS_VOLUME ? NULL : dir, d->comp_part, (int)strlen(d->comp_part), -1, name, &is_dir);
+    if (count == 0) {
+        d->comp_on = 0;
+        return 0;
+    }
+    d->comp_index = ((d->comp_index + step) % count + count) % count;
+    aafield_comp_scan(start == UP_BS_VOLUME ? NULL : dir, d->comp_part, (int)strlen(d->comp_part), d->comp_index, name, &is_dir);
+    n = (int)strlen(name);
+    if (is_dir) {
+        name[n++] = start == UP_BS_VOLUME ? ':' : '/', name[n] = '\0';
+    }
+    aafield_snap(d, 0);
+    d->caret = d->comp_lo + up_bs_replace(d->buf, d->cap, &d->len, d->comp_lo, d->caret, name, n);
+    aafield_edited(obj, d); /* clears comp_on: set again so the next press steps on */
+    d->comp_on = 1, d->comp_end = d->caret;
+    return 1;
+}
+
+/* MUIM_BetterString_DoAction: TRUE when the action did something */
+static int aafield_action(Object* obj, aafield_data* d, ULONG act) {
+    int lo, hi, sel = aafield_selection(d, &lo, &hi), ok = 0;
+    if (d->no_input && act != MUIV_BetterString_DoAction_Copy && act != MUIV_BetterString_DoAction_SelectAll &&
+        act != MUIV_BetterString_DoAction_SelectNone) {
+        return 0; /* NoInput: nothing may change the text */
+    }
+    switch (act) {
+    case MUIV_BetterString_DoAction_Cut:
+    case MUIV_BetterString_DoAction_Copy:
+        if (!sel || d->stars != NULL) {
+            return 0;
+        }
+        aafield_clipboard_key(obj, d, act == MUIV_BetterString_DoAction_Cut ? 'x' : 'c', CMD_QUALS);
+        if (act == MUIV_BetterString_DoAction_Copy) {
+            aafield_moved(obj, d, d->caret, 0); /* copy deselects */
+        }
+        return 1;
+    case MUIV_BetterString_DoAction_Paste: {
+        int len = d->len;
+        aafield_clipboard_key(obj, d, 'v', CMD_QUALS);
+        return d->len != len || sel;
+    }
+    case MUIV_BetterString_DoAction_Delete:
+        if (!sel) {
+            return 0;
+        }
+        aafield_snap(d, 0);
+        aafield_put(d, "", 0);
+        aafield_edited(obj, d);
+        return 1;
+    case MUIV_BetterString_DoAction_SelectAll:
+        d->anchor = 0;
+        aafield_moved(obj, d, d->len, 1);
+        return 1;
+    case MUIV_BetterString_DoAction_SelectNone:
+        aafield_moved(obj, d, d->caret, 0);
+        return sel;
+    case MUIV_BetterString_DoAction_Undo:
+    case MUIV_BetterString_DoAction_Redo:
+        if (d->undo_state != (act == MUIV_BetterString_DoAction_Undo ? 1 : 2)) {
+            return 0;
+        }
+        aafield_swap(d, d->alt, &d->alt_len, &d->alt_caret);
+        d->undo_state = 3 - d->undo_state, d->in_run = 0;
+        aafield_edited(obj, d);
+        return 1;
+    case MUIV_BetterString_DoAction_Revert: {
+        int c = d->orig_len;
+        if (d->orig_len == d->len && memcmp(d->orig, d->buf, (size_t)d->len) == 0) {
+            return 0;
+        }
+        aafield_snap(d, 0);
+        aafield_swap(d, d->orig, &d->orig_len, &c); /* orig now holds the edited text: a second Revert brings it back */
+        d->caret = d->len;
+        aafield_edited(obj, d);
+        return 1;
+    }
+    case MUIV_BetterString_DoAction_NextFileComp:
+    case MUIV_BetterString_DoAction_PrevFileComp:
+        return aafield_complete(obj, d, act == MUIV_BetterString_DoAction_NextFileComp ? 1 : -1);
+    default:
+        break;
+    }
+    aafield_snap(d, 0);
+    switch (act) {
+    case MUIV_BetterString_DoAction_ToggleCase:
+        ok = up_bs_toggle_case(d->buf, d->len, &d->caret);
+        break;
+    case MUIV_BetterString_DoAction_ToggleCaseWord:
+        ok = up_bs_toggle_case_word(d->buf, d->len, &d->caret);
+        break;
+    case MUIV_BetterString_DoAction_IncreaseNum:
+    case MUIV_BetterString_DoAction_DecreaseNum:
+        ok = up_bs_incdec(d->buf, d->cap, &d->len, &d->caret, act == MUIV_BetterString_DoAction_IncreaseNum ? 1 : -1);
+        break;
+    case MUIV_BetterString_DoAction_HexToDec:
+        ok = up_bs_hex_to_dec(d->buf, d->cap, &d->len, &d->caret);
+        break;
+    case MUIV_BetterString_DoAction_DecToHex:
+        ok = up_bs_dec_to_hex(d->buf, d->cap, &d->len, &d->caret);
+        break;
+    default:
+        d->undo_state = d->undo_state == 1 ? 0 : d->undo_state; /* unknown action: drop the snapshot just taken */
+        return 0;
+    }
+    if (ok) {
+        aafield_edited(obj, d);
+    } else {
+        aafield_moved(obj, d, d->caret, 0); /* the caret may still move (toggle case on a space) */
+    }
+    return ok;
+}
+
+/* the Amiga-key edit shortcuts of BetterString (Cut, Copy, Paste and Select all go through aafield_clipboard_key) */
+static ULONG aafield_shortcut(int code, int shift) {
+    switch (code) {
+    case 'z': return MUIV_BetterString_DoAction_Undo;
+    case 'Z': return MUIV_BetterString_DoAction_Redo;
+    case 'q': case 'Q': return MUIV_BetterString_DoAction_Revert;
+    case 'g': return MUIV_BetterString_DoAction_ToggleCase;
+    case 'G': return MUIV_BetterString_DoAction_ToggleCaseWord;
+    case 'i': case 'I': return MUIV_BetterString_DoAction_IncreaseNum;
+    case 'd': case 'D': return MUIV_BetterString_DoAction_DecreaseNum;
+    case '#': return MUIV_BetterString_DoAction_HexToDec;
+    case '$': return MUIV_BetterString_DoAction_DecToHex;
+    case 0x09: return shift ? MUIV_BetterString_DoAction_PrevFileComp : MUIV_BetterString_DoAction_NextFileComp;
+    default: return 0;
+    }
+}
+
 /* Return on a number: MUI notifies MUIA_String_Integer with its value (notify only; the text stays as typed). */
 static void aafield_int_notify(struct IClass* cl, Object* obj, const aafield_data* d) {
     const char* t = d->buf + (d->buf[0] == '-' || d->buf[0] == '+');
@@ -486,8 +720,12 @@ static ULONG aafield_handle(struct IClass* cl, Object* obj, struct MUIP_HandleEv
     }
     in = aa_inside(d->shown, obj, im);
     aatip_event(obj, &d->tip, im, in);
-    if (im->Class == IDCMP_RAWKEY) {
-        d->keep_active = 0; /* shortcut: a click outside that moved nothing is forgotten at the next key, so Tab still cycles; upgrade if MUI reorders key and click */
+    /* StayActive: keep_active lives from our outside SELECTDOWN to the very next input message, so only the activation change
+     * that click causes is undone (a later key, Tab cycling, or a program set of the active object stays).
+     * shortcut: when MUI runs another object's click handler before ours for the same click, that change is not undone;
+     * upgrade with a window-level input hook if that order shows up */
+    if (im->Class != IDCMP_INTUITICKS) {
+        d->keep_active = 0;
     }
     if (im->Class == IDCMP_MOUSEBUTTONS) {
         if (im->Code == SELECTDOWN && in && !aafield_disabled(obj)) {
@@ -526,6 +764,10 @@ static ULONG aafield_handle(struct IClass* cl, Object* obj, struct MUIP_HandleEv
         case 0x4C: /* Up, Down and Shift+Tab: announced, then left to the window */
         case 0x4D:
         case 0x42:
+            if (code == 0x42 && (im->Qualifier & CMD_QUALS) && !d->no_shortcuts && !d->no_input) { /* Amiga+Shift+Tab as a raw key */
+                aafield_action(obj, d, shift ? MUIV_BetterString_DoAction_PrevFileComp : MUIV_BetterString_DoAction_NextFileComp);
+                return MUI_EventHandlerRC_Eat;
+            }
             if (d->attached != NULL && code != 0x42) {
                 /* MUI: an attached list follows Up and Down (Shift: page, Alt: top or bottom) and the field keeps the keys */
                 LONG to = code == 0x4C ? MUIV_List_Active_Up : MUIV_List_Active_Down;
@@ -575,11 +817,18 @@ static ULONG aafield_handle(struct IClass* cl, Object* obj, struct MUIP_HandleEv
         if (!d->no_shortcuts && aafield_clipboard_key(obj, d, code, im->Qualifier)) {
             return MUI_EventHandlerRC_Eat;
         }
+        if (!d->no_shortcuts && (im->Qualifier & CMD_QUALS) && aafield_shortcut(code, im->Qualifier & SHIFT_QUALS) != 0) {
+            aafield_action(obj, d, aafield_shortcut(code, im->Qualifier & SHIFT_QUALS));
+            return MUI_EventHandlerRC_Eat;
+        }
         if (im->Qualifier & CMD_QUALS) {
             return 0; /* other Amiga-key shortcuts stay with the window */
         }
         has_sel = aafield_selection(d, &lo, &hi);
         if (code == 0x08 || code == 0x7F) { /* Backspace, Delete: a selection goes whole, else one byte */
+            if (has_sel || (code == 0x08 ? d->caret > 0 : d->caret < d->len)) {
+                aafield_snap(d, !has_sel);
+            }
             if (has_sel) {
                 aafield_put(d, "", 0);
                 aafield_edited(obj, d);
@@ -601,6 +850,7 @@ static ULONG aafield_handle(struct IClass* cl, Object* obj, struct MUIP_HandleEv
             aafield_key(obj, d, 0x42);
             set(_win(obj), MUIA_Window_ActiveObject, (ULONG)MUIV_Window_ActiveObject_Next);
         } else if (aafield_filter(d, &c, 1) == 1) {
+            aafield_snap(d, !has_sel);
             if (aafield_put(d, &c, 1)) {
                 aafield_edited(obj, d);
             }
@@ -644,6 +894,9 @@ static int aafield_bs_option(aafield_data* d, const struct TagItem* tag) {
     case MUIA_BetterString_SelectOnActive:
         d->select_active = tag->ti_Data != 0;
         break;
+    case MUIA_BetterString_NoNotify:
+        d->no_notify = tag->ti_Data != 0;
+        break;
     default:
         return 0;
     }
@@ -653,13 +906,20 @@ static int aafield_bs_option(aafield_data* d, const struct TagItem* tag) {
 static ULONG aafield_set(struct IClass* cl, Object* obj, struct opSet* msg) {
     aafield_data* d = INST_DATA(cl, obj);
     struct TagItem *tag, *list = msg->ops_AttrList;
+    int fire = 0;
+    ULONG r;
     while ((tag = NextTagItem(&list)) != NULL) {
         if (tag->ti_Tag == MUIA_String_Contents) {
             if (aafield_set_text(d, (const char*)tag->ti_Data)) {
                 d->scroll = 0;
+                d->undo_state = d->comp_on = 0;
                 aafield_redraw(obj);
             }
             tag->ti_Data = (ULONG)(uintptr_t)d->buf; /* the notify delivers the buffer, never the caller's temporary string */
+            if (d->no_notify) {
+                tag->ti_Tag = TAG_IGNORE; /* NoNotify: the program's own sets stay silent too */
+                d->notify_pending = 1;
+            }
         } else if (tag->ti_Tag == MUIA_String_Accept) {
             d->accept = (const char*)tag->ti_Data;
         } else if (tag->ti_Tag == MUIA_String_Reject) {
@@ -686,6 +946,7 @@ static ULONG aafield_set(struct IClass* cl, Object* obj, struct opSet* msg) {
             if (tag->ti_Tag == MUIA_BetterString_InactiveContents) {
                 aafield_redraw(obj);
             }
+            fire |= tag->ti_Tag == MUIA_BetterString_NoNotify && !d->no_notify && d->notify_pending;
         } else if (tag->ti_Tag == MUIA_BetterString_SelectSize) {
             int a = d->caret + (int)(LONG)tag->ti_Data;
             d->anchor = a < 0 ? 0 : a > d->len ? d->len : a;
@@ -699,7 +960,12 @@ static ULONG aafield_set(struct IClass* cl, Object* obj, struct opSet* msg) {
             aafield_redraw(obj);
         }
     }
-    return aatip_super_set(cl, obj, msg, offsetof(aafield_data, tip));
+    r = aatip_super_set(cl, obj, msg, offsetof(aafield_data, tip));
+    if (fire) { /* NoNotify back to FALSE: the change made meanwhile is announced now */
+        d->notify_pending = 0;
+        set(obj, MUIA_String_Contents, (ULONG)(uintptr_t)d->buf);
+    }
+    return r;
 }
 
 static ULONG aafield_get(struct IClass* cl, Object* obj, struct opGet* msg) {
@@ -773,6 +1039,9 @@ static ULONG aafield_get(struct IClass* cl, Object* obj, struct opGet* msg) {
     case MUIA_BetterString_SelectOnActive:
         v = (ULONG)d->select_active;
         break;
+    case MUIA_BetterString_NoNotify:
+        v = (ULONG)d->no_notify;
+        break;
     default:
         if (aatip_get(msg, &d->tip)) {
             return TRUE;
@@ -803,10 +1072,12 @@ static ULONG aafield_new(struct IClass* cl, Object* obj, struct opSet* msg) {
     d = INST_DATA(cl, obj); /* BOOPSI instance data starts cleared; the tooltip slot above is already filled, so no memset */
     d->cap = maxlen < 2 ? 2 : (int)maxlen;
     d->buf = (char*)AllocVec((ULONG)d->cap, MEMF_CLEAR);
+    d->alt = (char*)AllocVec((ULONG)d->cap, MEMF_CLEAR);
+    d->orig = (char*)AllocVec((ULONG)d->cap, MEMF_CLEAR);
     if (GetTagData(MUIA_String_Secret, FALSE, tags)) {
         d->stars = (char*)AllocVec((ULONG)d->cap, MEMF_CLEAR);
     }
-    if (d->buf == NULL || (GetTagData(MUIA_String_Secret, FALSE, tags) && d->stars == NULL)) {
+    if (d->buf == NULL || d->alt == NULL || d->orig == NULL || (GetTagData(MUIA_String_Secret, FALSE, tags) && d->stars == NULL)) {
         CoerceMethod(cl, obj, OM_DISPOSE);
         return 0;
     }
@@ -837,6 +1108,8 @@ static ULONG aafield_dispose(struct IClass* cl, Object* obj, Msg msg) {
     aafield_data* d = INST_DATA(cl, obj);
     FreeVec(d->buf);
     FreeVec(d->stars);
+    FreeVec(d->alt);
+    FreeVec(d->orig);
     return DoSuperMethodA(cl, obj, msg);
 }
 
@@ -891,15 +1164,23 @@ static ULONG __attribute__((used)) aafield_dispatch_c(struct IClass* cl, Object*
             d->caret = pos == MUIV_BetterString_Insert_EndOfString ? d->len : (int)pos > d->len ? d->len : (int)pos;
         }
         d->anchor = d->caret;
+        aafield_snap(d, 0);
         if (aafield_put(d, t, (int)strlen(t))) {
             aafield_edited(obj, d);
         }
         return 0;
     }
+    case MUIM_BetterString_DoAction:
+        return (ULONG)aafield_action(obj, INST_DATA(cl, obj), ((ULONG*)msg)[1]);
+    case MUIM_BetterString_FileNameStart: { /* (STRPTR buffer, LONG pos); subclasses override it for "file://" and the like */
+        const char* b = ((const char**)msg)[1];
+        LONG pos = ((LONG*)msg)[2];
+        return b != NULL ? (ULONG)(LONG)up_bs_filename_start(b, pos < 0 ? 0 : (int)pos) : (ULONG)(LONG)UP_BS_VOLUME;
+    }
     case MUIM_BetterString_ClearSelected: {
         aafield_data* d = INST_DATA(cl, obj);
         int lo, hi;
-        if (aafield_selection(d, &lo, &hi) && aafield_put(d, "", 0)) {
+        if (aafield_selection(d, &lo, &hi) && (aafield_snap(d, 0), aafield_put(d, "", 0))) {
             aafield_edited(obj, d);
         }
         return 0;
@@ -916,8 +1197,12 @@ static ULONG __attribute__((used)) aafield_dispatch_c(struct IClass* cl, Object*
             return 0;
         }
         d->keep_active = 0;
-        if (focus && !d->was_focus && d->select_active) {
-            d->anchor = 0, d->caret = d->len;
+        if (focus && !d->was_focus) {
+            memcpy(d->orig, d->buf, (size_t)d->len + 1); /* DoAction_Revert goes back to the text the field was activated with */
+            d->orig_len = d->len, d->in_run = 0;
+            if (d->select_active) {
+                d->anchor = 0, d->caret = d->len;
+            }
         }
         d->was_focus = focus;
         aafield_redraw(obj);

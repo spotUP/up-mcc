@@ -454,7 +454,11 @@ enum { UPV_Button_Align_Left, UPV_Button_Align_Centre, UPV_Button_Align_Right };
  * ClearSelected, StayActive (ISG: Return never advances, a click outside gives the activation back), KeyUpFocus and KeyDownFocus
  * (ISG Object*: Up or Down activates it), InactiveContents (ISG STRPTR, not copied: muted text while empty and inactive),
  * NoShortcuts (ISG: the Amiga-key clipboard and select-all keys go to the window) and SelectOnActive (ISG: activation selects all).
- * Not supported: NoNotify, FileNameStart, DoAction and the Amiga-key edit shortcuts beyond clipboard and select-all. */
+ * Also NoNotify (ISG: edits and sets stay silent; the last change is announced when it goes back to FALSE), FileNameStart
+ * (buffer, pos: start of the path part, MUIR_BetterString_FileNameStart_Volume while still in a volume name; override it
+ * for other path syntaxes) and DoAction (all 17 MUIV_BetterString_DoAction_* actions, TRUE when one did something), with
+ * the BetterString Amiga-key shortcuts: z Undo, Z Redo, q Revert, g/G toggle case of character/word, i/d increase/decrease
+ * the number, # hex to decimal, $ decimal to hex, Tab/Shift+Tab next/previous file name completion. Undo keeps one step. */
 #ifndef MUIA_BetterString_SelectSize
 #define MUIA_BetterString_SelectSize 0xad001001UL
 #define MUIM_BetterString_Insert 0xad001002UL
@@ -469,6 +473,29 @@ enum { UPV_Button_Align_Left, UPV_Button_Align_Centre, UPV_Button_Align_Right };
 #define MUIA_BetterString_InactiveContents 0xad00100aUL
 #define MUIA_BetterString_NoShortcuts 0xad00100cUL
 #define MUIA_BetterString_SelectOnActive 0xad00100dUL
+#endif
+#ifndef MUIA_BetterString_NoNotify
+#define MUIA_BetterString_NoNotify 0xad00100eUL
+#define MUIM_BetterString_FileNameStart 0xad001006UL
+#define MUIM_BetterString_DoAction 0xad00100bUL
+#define MUIR_BetterString_FileNameStart_Volume (-1)
+#define MUIV_BetterString_DoAction_Cut 1
+#define MUIV_BetterString_DoAction_Copy 2
+#define MUIV_BetterString_DoAction_Paste 3
+#define MUIV_BetterString_DoAction_SelectAll 4
+#define MUIV_BetterString_DoAction_SelectNone 5
+#define MUIV_BetterString_DoAction_Undo 6
+#define MUIV_BetterString_DoAction_Redo 7
+#define MUIV_BetterString_DoAction_Revert 8
+#define MUIV_BetterString_DoAction_ToggleCase 9
+#define MUIV_BetterString_DoAction_ToggleCaseWord 10
+#define MUIV_BetterString_DoAction_IncreaseNum 11
+#define MUIV_BetterString_DoAction_DecreaseNum 12
+#define MUIV_BetterString_DoAction_HexToDec 13
+#define MUIV_BetterString_DoAction_DecToHex 14
+#define MUIV_BetterString_DoAction_NextFileComp 15
+#define MUIV_BetterString_DoAction_PrevFileComp 16
+#define MUIV_BetterString_DoAction_Delete 17
 #endif
 #ifndef MUIV_BetterString_Insert_StartOfString
 #define MUIV_BetterString_Insert_StartOfString 0x00000000UL
