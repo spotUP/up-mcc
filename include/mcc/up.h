@@ -578,6 +578,34 @@ Object* UP_NewPenadjust(const struct TagItem* tags);
 Object* UP_NewMenustrip(const struct TagItem* tags);
 #endif
 
+/* ---- Gap B3: UP-Register (MUIC_Register) and UP-Title (MUIC_Title). Both take the MUI attribute ids, no UPA_ tag of their own. ----
+ * UP-Register: a UP-Tabs strip over a UP-Panel that holds a page group. MUIA_Register_Titles (I, NULL-terminated char*[], at most
+ * MUI_AATABS_MAX), MUIA_Register_Frame (I, BOOL: Panel role face, else Surface), MUIA_Group_ActivePage (ISG, notifies, MUIV_ values
+ * accepted), MUIA_Group_Child / OM_ADDMEMBER: one page each, in title order. MUIA_Register_Columns is not supported.
+ * UP-Title: a subclass of MUI's own Title.mui (OpenMUI, MUI 5) with themed tab chips; creation fails where Title.mui is missing (MUI 3.8).
+ * All MUIA_Title_ attributes are Title.mui's. Class indices 0x31 and 0x33 (0x32 kept free for this batch). */
+#define UP_CLS_REGISTER 0x31 /* UP-Register */
+#define UP_CLS_TITLE 0x33    /* UP-Title */
+#ifndef MUIC_Title
+#define MUIC_Title "Title.mui"
+#endif
+#ifndef MUIA_Title_Clickable
+#define MUIA_Title_Clickable 0x80425959UL /* I.. BOOL (Title.mui) */
+#define MUIA_Title_Closable 0x80420402UL  /* I.. BOOL (Title.mui) */
+#define MUIA_Title_Newable 0x80424145UL   /* I.. BOOL (Title.mui) */
+#define MUIA_Title_Sortable 0x804211f1UL  /* I.. BOOL (Title.mui) */
+#define MUIA_Title_Position 0x804273a3UL  /* I.. ULONG (Title.mui) */
+#endif
+#ifndef MUIM_Group_MoveMember
+#define MUIM_Group_MoveMember 0x8042ff4eUL /* MUI 4+: (Object*, LONG position) */
+#endif
+#define MUIC_UP_Register "UP-Register.mcc"
+#define MUIC_UP_Title "UP-Title.mcc"
+#if (defined(__amigaos__) || defined(AMIGA)) && (defined(UP_MCC_LIBRARY) || defined(UP_MCC_STATIC_CTORS))
+Object* UP_NewRegister(const struct TagItem* tags);
+Object* UP_NewTitle(const struct TagItem* tags);
+#endif
+
 /* MUI gap E: UP-Imagedisplay, UP-Popimage, UP-Imageadjust (0x22) and UP-Framedisplay, UP-Popframe, UP-Frameadjust (0x23), the MUI 3.8
  * classes of those names. The spec is a string: image "<d>:<value>", frame "TSLRTB" (src/map/up_specs.h). The MUI 3.8 mui.h keeps these
  * classes private and names no attribute; the ids below are the ones Zune publishes, byte-matched (big-endian) in the MUI 3.8

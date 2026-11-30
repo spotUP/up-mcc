@@ -67,6 +67,7 @@ static const char* const g_names[CLASS_COUNT] = {"Button", "Text", "Panel", "Tab
                                                  "Textarea", "Rectangle", "Floattext"};
 static const char* const g_cycle_entries[] = {"First", "Second", "Third", NULL};
 static const char* const g_tab_captions[] = {"Songs", "Albums", "Artists", "Playlists", NULL};
+static const char* const g_reg_titles[] = {"General", "Colours", "About", NULL}; /* CASE 14 */
 static const char* const g_radio_entries[] = {"Low", "Medium", "High", NULL};
 static const char* const g_menu_items[] = {"Open", "Save", "-", "Quit", NULL};
 /* Menustrip sample: right mouse button over the window opens the bar; Amiga+O, S, W, X, C and V work without it */
@@ -293,7 +294,7 @@ static int demo_body(int argc, char** argv) {
     int auto_close = argc > 1 && argv[1] != NULL && strcmp(argv[1], "AUTO") == 0;
     int i, ok = 0, ticks = 0;
     int tier = demo_tier();
-    int mode = argc > 2 && argv[1] != NULL && strcmp(argv[1], "CASE") == 0 ? atoi(argv[2]) : 0; /* RIGCHECK: 1 menustrip, 2 imagedisplay, 3 textarea, 4 Popasl/Popscreen/Popobject, 5 Framedisplay/Popimage/Popframe/Imageadjust/Frameadjust, 6 Pendisplay/Poppen/Penadjust, 7 Dirlist, 8 Volumelist, 9 Scrmodelist, 10 Floattext, 11 Image ByteRun1 body + Amiga+K menu (557), 12 bare Cycle (716), 13 Popobject ObjStrHook (516) */
+    int mode = argc > 2 && argv[1] != NULL && strcmp(argv[1], "CASE") == 0 ? atoi(argv[2]) : 0; /* RIGCHECK: 1 menustrip, 2 imagedisplay, 3 textarea, 4 Popasl/Popscreen/Popobject, 5 Framedisplay/Popimage/Popframe/Imageadjust/Frameadjust, 6 Pendisplay/Poppen/Penadjust, 7 Dirlist, 8 Volumelist, 9 Scrmodelist, 10 Floattext, 11 Image ByteRun1 body + Amiga+K menu (557), 12 bare Cycle (716), 13 Popobject ObjStrHook (516), 14 Register + Title (gap B3) */
 
     memset(obj, 0, sizeof obj);
     MUIMasterBase = OpenLibrary((CONST_STRPTR) "muimaster.library", 19);
@@ -403,6 +404,13 @@ static int demo_body(int argc, char** argv) {
                     if (a != NULL && pl != NULL) {
                         DoMethod(pl, MUIM_Notify, UPA_List_Picked, MUIV_EveryTime, (ULONG)a, 2UL, MUIM_Popstring_Close, (ULONG)TRUE);
                     }
+                } else if (mode == 14) { /* gap B3: tabs switch the pages; Title needs Title.mui (OpenMUI), so MUI 3.8 shows a note instead */
+                    a = MUI_NewObject((char*)"UP-Register.mcc", MUIA_Register_Titles, (ULONG)g_reg_titles, MUIA_Register_Frame, (ULONG)TRUE, MUIA_Group_ActivePage, 1UL,
+                                      MUIA_Group_Child, (ULONG)label("General page", UPV_Text_Tone_Normal), MUIA_Group_Child, (ULONG)label("Colours page", UPV_Text_Tone_Normal),
+                                      MUIA_Group_Child, (ULONG)label("About page", UPV_Text_Tone_Normal), TAG_DONE);
+                    b = MUI_NewObject((char*)"UP-Title.mcc", MUIA_Title_Clickable, (ULONG)TRUE, MUIA_Group_Child, (ULONG)label("One", UPV_Text_Tone_Normal),
+                                      MUIA_Group_Child, (ULONG)label("Two", UPV_Text_Tone_Normal), TAG_DONE);
+                    if (b == NULL) b = label("UP-Title: Title.mui missing", UPV_Text_Tone_Muted);
                 } else {
                     a = label("Right mouse button: menu bar", UPV_Text_Tone_Normal);
                     b = obj[40];

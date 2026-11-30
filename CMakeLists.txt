@@ -82,6 +82,9 @@ list(APPEND MCC_CLASS_LIBS "Imagedisplay|src/class/mui_aaimagedisplay_class.c|aa
 # UP-Menustrip: the window menu bar
 list(APPEND MCC_AMIGA_SOURCES src/class/mui_aamenustrip_class.c)
 list(APPEND MCC_CLASS_LIBS "Menustrip|src/class/mui_aamenustrip_class.c|aamenustrip_class_desc")
+# Gap B3: UP-Register (tabs over a page group) and UP-Title (themed MUI5 Title.mui)
+list(APPEND MCC_AMIGA_SOURCES src/class/mui_aaregister_class.c src/class/mui_aatitle_class.c)
+list(APPEND MCC_CLASS_LIBS "Register|src/class/mui_aaregister_class.c|aaregister_class_desc" "Title|src/class/mui_aatitle_class.c|aatitle_class_desc")
 set(_mcc_lib_sources "")
 foreach(row ${MCC_CLASS_LIBS})
   string(REPLACE "|" ";" cols "${row}")

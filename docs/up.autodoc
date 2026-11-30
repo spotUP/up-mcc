@@ -4118,3 +4118,73 @@
 *       <mcc/up.h>, UP-Menustrip.mcc, UP-Menu.mcc
 *
 ******/
+
+/****** UP-Panel.mcc/Group_attributes ******
+*
+*   NAME
+*       Group attributes -- MUIC_Group attributes and methods that UP-Panel passes to its inner group
+*
+*   FUNCTION
+*       UP-Panel lays its children out in an inner MUIC_Group. These creation tags go to that inner group: MUIA_Group_Horiz,
+*       MUIA_Group_Columns, MUIA_Group_Rows, MUIA_Group_SameSize, MUIA_Group_SameWidth, MUIA_Group_SameHeight,
+*       MUIA_Group_PageMode, MUIA_Group_ActivePage, MUIA_Group_Spacing, MUIA_Group_HorizSpacing, MUIA_Group_VertSpacing and
+*       MUIA_Group_LayoutHook. A panel given any spacing tag keeps that spacing; without one the theme spacing applies as
+*       before. MUIA_Group_ActivePage can also be set and read later. OM_ADDMEMBER, OM_REMMEMBER, MUIM_Group_Sort and
+*       MUIM_Group_MoveMember (OpenMUI) work on the inner group, so MUIM_Group_InitChange / ExitChange around them on the panel
+*       relayout it as for a plain Group.
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Panel.mcc, UP-Register.mcc
+*
+******/
+
+/****** UP-Register.mcc/UP-Register ******
+*
+*   NAME
+*       UP-Register -- class of UP-Register.mcc
+*
+*   FUNCTION
+*       UP-Register replaces MUIC_Register: a UP-Tabs strip with one tab per entry of MUIA_Register_Titles (char **, NULL
+*       terminated, at most 8, required) over a UP-Panel holding the pages. Each MUIA_Group_Child is a page, one per title; only
+*       the active page shows. A click on a tab, or cursor left and right on a focused tab, switches the page. Setting
+*       MUIA_Group_ActivePage (a page number or MUIV_Group_ActivePage_First, _Last, _Prev, _Next, _Advance) switches the page
+*       and lights its tab; the register notifies MUIA_Group_ActivePage with the page number shown. MUIA_Register_Frame TRUE
+*       draws the pages in a raised panel card, FALSE on the window surface. OM_ADDMEMBER, OM_REMMEMBER, MUIM_Group_Sort and
+*       MUIM_Group_MoveMember act on the pages; the tab captions stay those given at creation.
+*       Not supported: MUIA_Register_Columns (tabs in several rows).
+*
+*   INPUTS
+*       Create with MUI_NewObject("UP-Register.mcc", MUIA_Register_Titles, titles, MUIA_Group_Child, page, ..., TAG_DONE) or
+*       UP_NewRegister() from <mcc/up.h>. MUIA_Register_Titles and MUIA_Register_Frame: access IG. MUIA_Group_ActivePage: ISG.
+*
+*   RESULT
+*       An object of the class, or NULL (no titles, or out of memory).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Tabs.mcc, UP-Panel.mcc
+*
+******/
+
+/****** UP-Title.mcc/UP-Title ******
+*
+*   NAME
+*       UP-Title -- class of UP-Title.mcc
+*
+*   FUNCTION
+*       UP-Title is the MUI5 Title class (Title.mui, part of OpenMUI) drawn in the UP-MCC theme: the row background takes the
+*       window surface colour, the active title a raised chip and the others a chip halfway between. Everything else is Title's
+*       own: MUIA_Title_Clickable, MUIA_Title_Closable, MUIA_Title_Newable, MUIA_Title_Sortable, MUIA_Title_Position and the
+*       MUIA_Group_ActivePage link to a page group. Each MUIA_Group_Child is one title. The theme colours apply on a truecolour
+*       screen; on a palette screen Title draws as usual.
+*       Title.mui is not part of MUI 3.8: there UP-Title cannot be created and MUI_NewObject returns NULL.
+*
+*   INPUTS
+*       Create with MUI_NewObject("UP-Title.mcc", MUIA_Group_Child, title, ..., TAG_DONE) or UP_NewTitle() from <mcc/up.h>.
+*
+*   RESULT
+*       An object of the class, or NULL.
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Register.mcc
+*
+******/

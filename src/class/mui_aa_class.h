@@ -41,6 +41,7 @@ extern const struct aa_class_desc aaimagedisplay_class_desc, aaframedisplay_clas
     aaimageadjust_class_desc, aaframeadjust_class_desc,
     aadirlist_class_desc, aavolumelist_class_desc, aascrmodelist_class_desc;
 extern const struct aa_class_desc aamenustrip_class_desc; /* UP-Menustrip */
+extern const struct aa_class_desc aaregister_class_desc, aatitle_class_desc; /* B3 */
 
 /* A class that queues MUIM_Application_PushMethod unpushes it at MUIM_DisconnectParent, the last point where the
  * application is known live (UP-Menustrip, UP-Scrollgroup); these IDs are missing from the MUI 3.8 SDK. */
