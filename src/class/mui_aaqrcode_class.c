@@ -1,5 +1,5 @@
-/* UP-Qrcode (MUIC_Area): a QR code of UPA_Qrcode_Text, the MUI gap B5 Qrcode. Encoder in src/map/up_qr.c (byte mode, level L,
- * versions 1..5, so at most UP_QR_MAX_BYTES bytes; longer text draws nothing). Dark modules on white inside the 4 module quiet
+/* UP-Qrcode (MUIC_Area): a QR code of UPA_Qrcode_Text, the MUI gap B5 Qrcode. Encoder in src/map/up_qr.c (byte mode, levels L/M/Q/H
+ * by UPA_Qrcode_ECC, versions 1..40, so at most UP_QR_MAX_BYTES bytes at level L; text past the level's capacity draws nothing). Dark modules on white inside the 4 module quiet
  * zone the standard asks for, whole pixels per module, centred. Draw pattern of mui_aalamp_class.c. */
 #include <mcc/up.h>
 #include "mui_aa_class.h"
@@ -34,15 +34,27 @@ static struct MUI_CustomClass* g_qrcode_class;
 /* returns whether the side changed (a relayout) */
 static int aaqrcode_apply(aaqrcode_data* d, const struct TagItem* tags) {
     struct TagItem* ti = FindTagItem(UPA_Qrcode_Text, (struct TagItem*)tags);
+    struct TagItem* te = FindTagItem(UPA_Qrcode_ECC, (struct TagItem*)tags);
     int was = d->side;
+    if (te != NULL) {
+        d->ecc = (int)te->ti_Data & 3;
+    }
     if (ti != NULL) {
         const char* s = (const char*)ti->ti_Data;
         int n = s != NULL ? (int)strlen(s) : 0;
-        d->text[0] = 0, d->side = 0;
-        if (n <= UP_QR_MAX_BYTES) {
-            memcpy(d->text, s != NULL ? s : "", (size_t)n + 1);
-            d->side = n > 0 ? up_qr_encode(d->text, n, d->m) : 0;
+        if (d->text != NULL) {
+            FreeVec(d->text);
         }
+        d->text = n > 0 && n <= UP_QR_MAX_BYTES ? (char*)AllocVec((ULONG)n + 1, MEMF_ANY) : NULL;
+        if (d->text != NULL) {
+            memcpy(d->text, s, (size_t)n + 1);
+        }
+    }
+    if ((ti != NULL || te != NULL) && d->m == NULL && d->text != NULL) {
+        d->m = (unsigned char*)AllocVec(UP_QR_BUF, MEMF_ANY); /* 41 KB: only once there is text to encode */
+    }
+    if (ti != NULL || te != NULL) {
+        d->side = d->text != NULL && d->m != NULL ? up_qr_encode(d->text, (int)strlen(d->text), d->ecc, d->m) : 0;
     }
     return d->side != was;
 }
@@ -123,7 +135,7 @@ static ULONG aaqrcode_new(struct IClass* cl, Object* obj, struct opSet* msg) {
 static ULONG aaqrcode_set(struct IClass* cl, Object* obj, struct opSet* msg) {
     aaqrcode_data* d = INST_DATA(cl, obj);
     int moved = aaqrcode_apply(d, msg->ops_AttrList);
-    if (FindTagItem(UPA_Qrcode_Text, msg->ops_AttrList) != NULL && aa_live(obj)) {
+    if ((FindTagItem(UPA_Qrcode_Text, msg->ops_AttrList) != NULL || FindTagItem(UPA_Qrcode_ECC, msg->ops_AttrList) != NULL) && aa_live(obj)) {
         if (moved) {
             Object* parent = NULL; /* new version, new size: relayout, as mui_aalamp_class.c does */
             GetAttr(MUIA_Parent, obj, (ULONG*)&parent);
@@ -150,9 +162,24 @@ static ULONG __attribute__((used)) aaqrcode_dispatch_c(struct IClass* cl, Object
         return aaqrcode_new(cl, obj, (struct opSet*)msg);
     case OM_SET:
         return aaqrcode_set(cl, obj, (struct opSet*)msg);
+    case OM_DISPOSE: {
+        aaqrcode_data* d = INST_DATA(cl, obj);
+        if (d->text != NULL) {
+            FreeVec(d->text);
+        }
+        if (d->m != NULL) {
+            FreeVec(d->m);
+        }
+        break;
+    }
     case OM_GET:
         if (((struct opGet*)msg)->opg_AttrID == UPA_Qrcode_Text) {
-            *((struct opGet*)msg)->opg_Storage = (ULONG)((aaqrcode_data*)INST_DATA(cl, obj))->text;
+            const char* t = ((aaqrcode_data*)INST_DATA(cl, obj))->text;
+            *((struct opGet*)msg)->opg_Storage = (ULONG)(t != NULL ? t : "");
+            return TRUE;
+        }
+        if (((struct opGet*)msg)->opg_AttrID == UPA_Qrcode_ECC) {
+            *((struct opGet*)msg)->opg_Storage = (ULONG)((aaqrcode_data*)INST_DATA(cl, obj))->ecc;
             return TRUE;
         }
         break;

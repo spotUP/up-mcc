@@ -752,7 +752,8 @@ Object* UP_NewTitle(const struct TagItem* tags);
 #define UPA_Flexgroup_Spacing UP_TAG(UP_CLS_FLEXGROUP, 0x01)     /* ISG ULONG px between children and rows, default 4 */
 #define UPA_Iconimage_File UP_TAG(UP_CLS_ICONIMAGE, 0x01)        /* IS. char*: icon path without ".info" (GetDiskObject) */
 #define UPA_Iconimage_DiskObject UP_TAG(UP_CLS_ICONIMAGE, 0x02)  /* ISG struct DiskObject*: owned by the application */
-#define UPA_Qrcode_Text UP_TAG(UP_CLS_QRCODE, 0x01)              /* ISG char*: copied, at most 106 bytes, longer draws nothing */
+#define UPA_Qrcode_Text UP_TAG(UP_CLS_QRCODE, 0x01)              /* ISG char*: copied, versions 1..40, at most 2953 bytes (level L) */
+#define UPA_Qrcode_ECC UP_TAG(UP_CLS_QRCODE, 0x02)               /* ISG LONG: error correction 0 L, 1 M, 2 Q, 3 H (default L) */
 #define UPA_Graph_Values UP_TAG(UP_CLS_GRAPH, 0x01)              /* ISG LONG*: Count values, owned by the application */
 #define UPA_Graph_Count UP_TAG(UP_CLS_GRAPH, 0x02)               /* ISG ULONG */
 #define UPA_Graph_Min UP_TAG(UP_CLS_GRAPH, 0x03)                 /* ISG LONG: scale bottom; Min and Max both 0 scale to the values */
