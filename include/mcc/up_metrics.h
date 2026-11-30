@@ -34,6 +34,9 @@ void up_metrics(int font_px, up_metrics_t* out);
 void up_metrics_aspect(int font_px, int aspect_q8, up_metrics_t* out);
 /* A length of px square pixels as rows on a screen of aspect_q8 (rounded, at least 1). The one place vertical sizes are scaled. */
 int up_rows(int px, int aspect_q8);
+/* UPMCC-TABS-GAP: a structural pad or page gap of px square pixels as rows. Tall pixels (640x256: 256 rows) take half the length
+ * before up_rows, so the Mac 24/16 px pad/gap stack does not eat 8-10 % of a short screen; square pixels: up_rows unchanged. */
+int up_pad_rows(int px, int aspect_q8);
 /* I949a: pixel aspect (height over width, x 256) from DisplayInfo.Resolution (ticks per pixel): hires PAL non-laced 22x44 gives 512,
  * laced and RTG about 1:1 give 256; clamped to 256..512. up_pixel_aspect_calls counts the calls (sentinel for mui_screen_open). */
 int up_pixel_aspect_q8(int res_x, int res_y);
@@ -50,7 +53,7 @@ typedef struct up_list_t {
     int row_h, pad_x, pad_y, gap, scroller_w, radius;
 } up_list_t;
 /* Gap between the children of a panel: the page level (role Panel) is UP_PAGE_GAP_UNITS SPACING units, a card UP_CARD_GAP_UNITS.
- * spacing is the SPACING token; page is nonzero for the Panel role. Same aspect packing as the pad. */
+ * spacing is the SPACING token; page is nonzero for the Panel role. Same aspect packing as the pad; the page gap rows use up_pad_rows. */
 #define UP_CARD_GAP_UNITS 1
 #define UP_PAGE_GAP_UNITS 2
 void up_panel_gap(int spacing, int aspect_q8, int page, int* gap_x, int* gap_y);

@@ -282,9 +282,9 @@ int mui_aa_panel_spacing(const uint32_t* token) {
 
 void mui_aa_panel_pad(const uint32_t* token, int aspect_q8, int* pad_x, int* pad_y) {
     int sp = mui_aa_panel_spacing(token) * MUI_AA_PANEL_PAD_UNITS;
-    /* I949e2 (answer 4): on tall pixels the group spacing packs: half across, the same length counted in rows down. Square: unchanged. */
+    /* I949e2 (answer 4): on tall pixels the group spacing packs: half across; down, up_pad_rows (half the length in rows, UPMCC-TABS-GAP). */
     *pad_x = aspect_q8 > 256 ? sp / 2 : sp;
-    *pad_y = up_rows(sp, aspect_q8);
+    *pad_y = up_pad_rows(sp, aspect_q8);
 }
 
 void mui_aa_panel_role_pad(int role, int* pad_x, int* pad_y) {

@@ -27,6 +27,10 @@ int up_rows(int px, int aspect_q8) {
     return r < 1 ? 1 : r;
 }
 
+int up_pad_rows(int px, int aspect_q8) {
+    return up_rows(aspect_q8 > 256 ? px / 2 : px, aspect_q8);
+}
+
 void up_metrics_aspect(int font_px, int aspect_q8, up_metrics_t* out) {
     int small = font_px <= 0;
     int tight = small && aspect_q8 > 256; /* 640x256 PAL: tall pixels and 256 rows */
@@ -69,7 +73,7 @@ void up_panel_gap(int spacing, int aspect_q8, int page, int* gap_x, int* gap_y) 
      * cards sit two units apart; the card pad is three (mui_aa_panel_pad). */
     int sp = spacing * (page ? UP_PAGE_GAP_UNITS : UP_CARD_GAP_UNITS);
     *gap_x = aspect_q8 > 256 ? sp / 2 : sp;
-    *gap_y = up_rows(sp, aspect_q8);
+    *gap_y = page ? up_pad_rows(sp, aspect_q8) : up_rows(sp, aspect_q8); /* card gaps keep full rows: they separate controls */
 }
 
 void up_slider_metrics(int font_px, int aspect_q8, up_slider_t* out) {
