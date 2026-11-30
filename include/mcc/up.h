@@ -565,7 +565,7 @@ Object* UP_NewPenadjust(const struct TagItem* tags);
  * AddTail / Insert / Remove later (ids of <libraries/mui.h>). The items stay the UP_MenuItem arrays of the menus (UPA_Menu_Entries).
  * The right mouse button over the window opens the bar, so does a tap of the Right Amiga key (then the cursor keys, Return and Esc);
  * Amiga+key shortcuts work while the window is active.
- * Class indices are one byte of the tag (UP_TAG): 0x00..0x27 are taken, 0x28..0xFF are free. */
+ * Class indices are one byte of the tag (UP_TAG): 0x00..0x27 and 0x3B..0x3E are taken, the rest up to 0xFF is free. */
 #define UP_CLS_MENUSTRIP 0x27 /* UP-Menustrip */
 #define UPA_Menustrip_Enabled UP_TAG(UP_CLS_MENUSTRIP, 0x01) /* ISG BOOL: the bar opens and the shortcuts work (MUIA_Menustrip_Enabled), default TRUE */
 #define UPA_Menustrip_Trigger UP_TAG(UP_CLS_MENUSTRIP, 0x02) /* ..G ULONG: the last pick, (menu index << 8) | item index; notifies on every pick (MUIA_Menuitem_Trigger) */
@@ -576,6 +576,60 @@ Object* UP_NewPenadjust(const struct TagItem* tags);
 #define MUIC_UP_Menustrip "UP-Menustrip.mcc"
 #if (defined(__amigaos__) || defined(AMIGA)) && (defined(UP_MCC_LIBRARY) || defined(UP_MCC_STATIC_CTORS))
 Object* UP_NewMenustrip(const struct TagItem* tags);
+#endif
+
+/* MUI gaps B2 + B4 (2026-11-30): UP-Scrollbutton (MUIC_Scrollbutton), UP-Coloradjust (MUIC_Coloradjust by name: UP-Penadjust with
+ * UPA_Penadjust_Coloradjust), UP-Lamp (MUI5 Lamp.mcc, MUIA_Lamp_* ids), UP-Crawling (MUIC_Crawling: a Virtgroup that scrolls its
+ * contents up one pixel per IntuiTick and wraps). */
+#define UP_CLS_SCROLLBUTTON 0x3B
+#define UP_CLS_COLORADJUST 0x3C
+#define UP_CLS_LAMP 0x3D
+#define UP_CLS_CRAWLING 0x3E
+#define UPA_Scrollbutton_Direction UP_TAG(UP_CLS_SCROLLBUTTON, 0x01) /* I.G ULONG: UPV_Scrollbutton_Up/Down/Left/Right, default Up */
+#define UPA_Scrollbutton_Pressed UP_TAG(UP_CLS_SCROLLBUTTON, 0x02)   /* ..G ULONG: counts up on a press and on each repeat while held; notify on it */
+#define UPV_Scrollbutton_Up 0
+#define UPV_Scrollbutton_Down 1
+#define UPV_Scrollbutton_Left 2
+#define UPV_Scrollbutton_Right 3
+#ifndef MUIA_Lamp_Type
+#define MUIA_Lamp_Type 0x85b90001      /* ISG ULONG: MUIV_Lamp_Type_Tiny..Huge, 5..9 px at an 8 px font */
+#define MUIA_Lamp_Color 0x85b90002     /* ISG: a MUIV_Lamp_Color_* preset, or ULONG* to three 32 bit guns */
+#define MUIA_Lamp_ColorType 0x85b90003 /* ..G ULONG: MUIV_Lamp_ColorType_* */
+#define MUIA_Lamp_Red 0x85b90004       /* ISG ULONG: 32 bit gun */
+#define MUIA_Lamp_Green 0x85b90005
+#define MUIA_Lamp_Blue 0x85b90006
+#define MUIA_Lamp_PenSpec 0x85b90007   /* ISG STRPTR: a pen spec text; only the RGB kind sets the colour */
+#define MUIM_Lamp_SetRGB 0x85b90008    /* (red, green, blue) as 32 bit guns */
+#define MUIV_Lamp_Type_Tiny 0
+#define MUIV_Lamp_Type_Small 1
+#define MUIV_Lamp_Type_Medium 2
+#define MUIV_Lamp_Type_Big 3
+#define MUIV_Lamp_Type_Huge 4
+#define MUIV_Lamp_ColorType_UserDefined 0
+#define MUIV_Lamp_ColorType_Color 1
+#define MUIV_Lamp_ColorType_PenSpec 2
+#define MUIV_Lamp_Color_Off 0
+#define MUIV_Lamp_Color_Ok 1
+#define MUIV_Lamp_Color_Warning 2
+#define MUIV_Lamp_Color_Error 3
+#define MUIV_Lamp_Color_FatalError 4
+#define MUIV_Lamp_Color_Processing 5
+#define MUIV_Lamp_Color_Searching 6
+#define MUIV_Lamp_Color_ConnectingUp 7
+#define MUIV_Lamp_Color_ConnectingDown 8
+#define MUIV_Lamp_Color_LoadingData 9
+#define MUIV_Lamp_Color_SendingData 10
+#define MUIV_Lamp_Color_SavingData 11
+#endif
+#define MUIC_UP_Scrollbutton "UP-Scrollbutton.mcc"
+#define MUIC_UP_Coloradjust "UP-Coloradjust.mcc"
+#define MUIC_UP_Lamp "UP-Lamp.mcc"
+#define MUIC_UP_Crawling "UP-Crawling.mcc"
+#if (defined(__amigaos__) || defined(AMIGA)) && (defined(UP_MCC_LIBRARY) || defined(UP_MCC_STATIC_CTORS))
+Object* UP_NewScrollbutton(const struct TagItem* tags);
+Object* UP_NewColoradjust(const struct TagItem* tags);
+Object* UP_NewLamp(const struct TagItem* tags);
+Object* UP_NewCrawling(const struct TagItem* tags);
 #endif
 
 /* MUI gap E: UP-Imagedisplay, UP-Popimage, UP-Imageadjust (0x22) and UP-Framedisplay, UP-Popframe, UP-Frameadjust (0x23), the MUI 3.8

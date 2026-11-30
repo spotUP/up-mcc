@@ -83,3 +83,13 @@ uint32_t up_penspec_rgb24(uint32_t r, uint32_t g, uint32_t b) {
 uint32_t up_penspec_gun32(uint32_t v8) {
     return (v8 & 0xFFu) * 0x01010101u;
 }
+
+uint32_t up_lamp_preset_rgb(uint32_t c) {
+    static const uint32_t rgb[UP_LAMP_PRESETS] = {0x000000u, 0x00FF00u, 0x800000u, 0xC00000u, 0xFF0000u, 0x00C000u,
+                                                  0xC00000u, 0xFF0000u, 0xFFFF00u, 0x0000FFu, 0x0000FFu, 0xFFFF00u};
+    return c < UP_LAMP_PRESETS ? rgb[c] : 0;
+}
+
+int up_lamp_size_px(uint32_t t) {
+    return 5 + (int)(t > 4 ? 4 : t);
+}

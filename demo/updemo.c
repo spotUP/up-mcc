@@ -293,7 +293,7 @@ static int demo_body(int argc, char** argv) {
     int auto_close = argc > 1 && argv[1] != NULL && strcmp(argv[1], "AUTO") == 0;
     int i, ok = 0, ticks = 0;
     int tier = demo_tier();
-    int mode = argc > 2 && argv[1] != NULL && strcmp(argv[1], "CASE") == 0 ? atoi(argv[2]) : 0; /* RIGCHECK: 1 menustrip, 2 imagedisplay, 3 textarea, 4 Popasl/Popscreen/Popobject, 5 Framedisplay/Popimage/Popframe/Imageadjust/Frameadjust, 6 Pendisplay/Poppen/Penadjust, 7 Dirlist, 8 Volumelist, 9 Scrmodelist, 10 Floattext, 11 Image ByteRun1 body + Amiga+K menu (557), 12 bare Cycle (716), 13 Popobject ObjStrHook (516) */
+    int mode = argc > 2 && argv[1] != NULL && strcmp(argv[1], "CASE") == 0 ? atoi(argv[2]) : 0; /* RIGCHECK: 1 menustrip, 2 imagedisplay, 3 textarea, 4 Popasl/Popscreen/Popobject, 5 Framedisplay/Popimage/Popframe/Imageadjust/Frameadjust, 6 Pendisplay/Poppen/Penadjust, 7 Dirlist, 8 Volumelist, 9 Scrmodelist, 10 Floattext, 11 Image ByteRun1 body + Amiga+K menu (557), 12 bare Cycle (716), 13 Popobject ObjStrHook (516), 14 Scrollbutton/Coloradjust/Lamp/Crawling */
 
     memset(obj, 0, sizeof obj);
     MUIMasterBase = OpenLibrary((CONST_STRPTR) "muimaster.library", 19);
@@ -392,6 +392,14 @@ static int demo_body(int argc, char** argv) {
                                       (ULONG)MUI_NewObject((char*)"UP-Menu.mcc", UPA_Menu_Title, (ULONG) "Probe", UPA_Menu_Entries, (ULONG)g_probe_items, TAG_DONE), TAG_DONE);
                 } else if (mode == 12) {
                     a = MUI_NewObject((char*)"UP-Cycle.mcc", TAG_DONE); /* no entries */
+                } else if (mode == 14) { /* MUI gaps B2 + B4 */
+                    a = MUI_NewObject((char*)"UP-Scrollbutton.mcc", UPA_Scrollbutton_Direction, (ULONG)UPV_Scrollbutton_Down, TAG_DONE);
+                    b = MUI_NewObject((char*)"UP-Coloradjust.mcc", MUIA_Coloradjust_Red, 0x40404040UL, MUIA_Coloradjust_Green, 0x80808080UL,
+                                      MUIA_Coloradjust_Blue, 0xC0C0C0C0UL, TAG_DONE);
+                    c = MUI_NewObject((char*)"UP-Lamp.mcc", MUIA_Lamp_Type, (ULONG)MUIV_Lamp_Type_Huge, MUIA_Lamp_Color, (ULONG)MUIV_Lamp_Color_Ok, TAG_DONE);
+                    d = MUI_NewObject((char*)"UP-Crawling.mcc", MUIA_FixHeightTxt, (ULONG) "X", MUIA_Group_Child, (ULONG)label("Crawling line one", UPV_Text_Tone_Normal),
+                                      MUIA_Group_Child, (ULONG)label("Crawling line two", UPV_Text_Tone_Muted),
+                                      MUIA_Group_Child, (ULONG)label("Crawling line three", UPV_Text_Tone_Normal), TAG_DONE);
                 } else if (mode == 13) {
                     Object* pl;
                     g_probe_row_hook.h_Entry = (__typeof__(g_probe_row_hook.h_Entry))(void (*)(void))HookEntry;
