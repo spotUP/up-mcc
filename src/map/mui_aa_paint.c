@@ -25,7 +25,7 @@ void mui_aa_paint_round_fill(const mui_aa_paint_ops* ops, int x, int y, int w, i
         return;
     }
     for (row = 0; row < h; row++) {
-        int in = mui_aa_round_inset(w, h, radius, row);
+        int in = mui_aa_round_inset(w, h, radius, row, ops->aspect_q8);
         mui_aa_paint_rect(ops, x + in, y + row, x + w - 1 - in, y + row, rgb);
     }
 }
@@ -33,7 +33,7 @@ void mui_aa_paint_round_fill(const mui_aa_paint_ops* ops, int x, int y, int w, i
 void mui_aa_paint_round_fill_hole(const mui_aa_paint_ops* ops, int x, int y, int w, int h, int radius, uint32_t rgb, int hx, int hy, int hw, int hh) {
     int row;
     for (row = 0; row < h; row++) {
-        int in = radius > 0 ? mui_aa_round_inset(w, h, radius, row) : 0, l = x + in, r = x + w - 1 - in, py = y + row;
+        int in = radius > 0 ? mui_aa_round_inset(w, h, radius, row, ops->aspect_q8) : 0, l = x + in, r = x + w - 1 - in, py = y + row;
         if (py < hy || py >= hy + hh) {
             mui_aa_paint_rect(ops, l, py, r, py, rgb);
             continue;
@@ -52,7 +52,7 @@ void mui_aa_paint_round_fill_hole(const mui_aa_paint_ops* ops, int x, int y, int
 void mui_aa_paint_round_fill_holes(const mui_aa_paint_ops* ops, int x, int y, int w, int h, int radius, uint32_t rgb, const int* holes, int n) {
     int row, i;
     for (row = 0; row < h; row++) {
-        int in = radius > 0 ? mui_aa_round_inset(w, h, radius, row) : 0, l = x + in, r = x + w - 1 - in, py = y + row, cur = l;
+        int in = radius > 0 ? mui_aa_round_inset(w, h, radius, row, ops->aspect_q8) : 0, l = x + in, r = x + w - 1 - in, py = y + row, cur = l;
         int used[MUI_AA_PAINT_MAX_HOLES], m = 0, a, b;
         for (i = 0; i < n && m < MUI_AA_PAINT_MAX_HOLES; i++) {
             if (holes[4 * i + 2] > 0 && holes[4 * i + 3] > 0 && py >= holes[4 * i + 1] && py < holes[4 * i + 1] + holes[4 * i + 3]) {
@@ -87,7 +87,7 @@ void mui_aa_paint_round_corners(const mui_aa_paint_ops* ops, int x, int y, int w
         return;
     }
     for (row = 0; row < h; row++) {
-        int in = mui_aa_round_inset(w, h, radius, row);
+        int in = mui_aa_round_inset(w, h, radius, row, ops->aspect_q8);
         if (in > 0) {
             mui_aa_paint_rect(ops, x, y + row, x + in - 1, y + row, rgb);
             mui_aa_paint_rect(ops, x + w - in, y + row, x + w - 1, y + row, rgb);
@@ -98,12 +98,12 @@ void mui_aa_paint_round_corners(const mui_aa_paint_ops* ops, int x, int y, int w
 void mui_aa_paint_round_frame(const mui_aa_paint_ops* ops, int x, int y, int w, int h, int radius, uint32_t rgb) {
     int row;
     for (row = 0; row < h; row++) {
-        int in = mui_aa_round_inset(w, h, radius, row);
+        int in = mui_aa_round_inset(w, h, radius, row, ops->aspect_q8);
         if (radius <= 0 || row == 0 || row == h - 1) {
             mui_aa_paint_rect(ops, x + in, y + row, x + w - 1 - in, y + row, rgb);
         } else {
             /* Join to the neighbour row nearer the edge so the corner stays closed. */
-            int up = mui_aa_round_inset(w, h, radius, row < h / 2 ? row - 1 : row + 1);
+            int up = mui_aa_round_inset(w, h, radius, row < h / 2 ? row - 1 : row + 1, ops->aspect_q8);
             int end = up - 1 > in ? up - 1 : in;
             mui_aa_paint_rect(ops, x + in, y + row, x + end, y + row, rgb);
             mui_aa_paint_rect(ops, x + w - 1 - end, y + row, x + w - 1 - in, y + row, rgb);

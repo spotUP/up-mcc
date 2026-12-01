@@ -9,9 +9,9 @@
  * Backend: the demo uses whatever the classes pick. Without ttengine they fall back to PLAIN text; the success criterion is the same
  * (gate item 3), so there is no switch here.
  * Gate item 2 (live theme reload from UP-MCC.mcp, row I685n): the token store and the retheme list live in up-mcc.library, so a
- * Save in the prefs recolours this window. Run: UP-Demo [QUIT | AUTO | HOLD]. No argument: the window stays open until the close
- * gadget. QUIT closes it at once, AUTO after about 3 s (scripted runs), HOLD is the default plus a [RECT] listing of the widget boxes.
- * I1349: the window covers the screen and the content is one of three tiers by screen height (256, 512, 700+ lines), so it opens under MUI 3.8
+ * Save in the prefs recolours this window. Run: UP-Demo [QUIT | AUTO | HOLD]. No argument: the window stays open until its x button,
+ * Esc or Ctrl-C. QUIT closes it at once, AUTO after about 3 s (scripted runs), HOLD is the default plus a [RECT] listing of the widget boxes.
+ * I1349: the window opens on Workbench at 70x80 percent (at least its content minimum) and the content is one of three tiers by screen height (256, 512, 700+ lines), so it opens under MUI 3.8
  * (which refuses a window whose minimum size exceeds the screen) without a Scrollgroup; the program asks for 48 KB of stack (MUI 5 warns below 32000). */
 #include <stdio.h>
 #include <stdlib.h>
@@ -20,6 +20,7 @@
 #include <clib/alib_protos.h>
 #include <clib/muimaster_protos.h>
 #include <dos/dos.h>
+#include <graphics/text.h>
 #include <exec/types.h>
 #include <intuition/intuition.h>
 #include <libraries/mui.h>
@@ -28,10 +29,18 @@
 #include <proto/intuition.h>
 #include <proto/muimaster.h>
 
+#include "demo_wrap.h"
+
 #include <mcc/up.h>
 
 struct Library* MUIMasterBase;
 
+#ifndef MUIA_Window_Borderless
+#define MUIA_Window_Borderless 0x80429d2bUL
+#endif
+#ifndef MUIA_Window_InputEvent
+#define MUIA_Window_InputEvent 0x804247d8UL
+#endif
 #define DEMO_STACK_BYTES 49152UL /* I1343: MUI 5 warns below 32000; libnix does not honour a __stack cookie in this build */
 /* I1352: every failure shows a requester that names the cause and the fix, then the demo exits with rc 20 (the [ERROR] line
  * stays for the rig). muimaster is open when a MUI_Request would work, but the demo fails exactly when MUI is the problem,
@@ -50,7 +59,19 @@ static void demo_requester(const char* text) {
     es.es_Title = (UBYTE*)"UP-Demo";
     es.es_TextFormat = (UBYTE*)"%s";
     es.es_GadgetFormat = (UBYTE*)"Ok";
-    EasyRequest(NULL, &es, NULL, (APTR)text);
+    {   /* UPDEMO-DIALOGS: wrap to what the screen font fits, so the requester stays narrower than the screen and centres its button */
+        static char wrapped[1024];
+        struct Screen* scr = LockPubScreen(NULL);
+        int cols = 60;
+        if (scr != NULL) {
+            int xs = scr->RastPort.Font != NULL && scr->RastPort.Font->tf_XSize > 0 ? scr->RastPort.Font->tf_XSize : 8;
+            int fit = (scr->Width - 64) / xs; /* 64: requester borders and text margins */
+            UnlockPubScreen(NULL, scr);
+            cols = fit < cols ? fit : cols;
+        }
+        demo_wrap(text, wrapped, sizeof wrapped, cols);
+        EasyRequest(NULL, &es, NULL, (APTR)wrapped);
+    }
 }
 
 #define CLASS_COUNT 49 /* the rows of MCC_CLASS_LIBS in CMakeLists.txt */
@@ -193,6 +214,23 @@ static Object* box(ULONG horiz, Object* a, Object* b, Object* c, Object* d, Obje
     return MUI_NewObjectA((char*)MUIC_Group, t);
 }
 
+/* An empty stretchable filler: the box it ends takes the slack instead of the group spreading it as gaps. */
+static Object* spacer(void) {
+    return MUI_NewObject((char*)MUIC_Rectangle, TAG_DONE);
+}
+
+/* The release packer's close button (UpRough ui_amiga.c quit_btn): flat icon-only "x". */
+static Object* close_button(void) {
+    return MUI_NewObject((char*)"UP-Button.mcc", UPA_Button_Role, (ULONG)UPV_Button_Role_Ghost, UPA_Button_Icon, (ULONG) "x",
+                         UPA_Button_IconOnly, (ULONG)TRUE, UPA_Button_Flat, (ULONG)TRUE, TAG_DONE);
+}
+
+/* The heading with the close button at its right end, so the button sits in the window's top right corner and adds no row or column. */
+static Object* title_row(Object** quit_btn) {
+    *quit_btn = close_button();
+    return box(TRUE, label("UP-Demo", UPV_Text_Tone_Heading), *quit_btn, NULL, NULL, NULL, NULL);
+}
+
 /* A raised card: a heading line, then the widgets. */
 static Object* card(const char* title, Object* a, Object* b, Object* c, Object* d) {
     return MUI_NewObject((char*)"UP-Panel.mcc", UPA_Panel_Role, (ULONG)UPV_Panel_Role_Raised, MUIA_Group_Child, (ULONG)label(title, UPV_Text_Tone_Title),
@@ -210,7 +248,9 @@ static Object* tab_pages(Object* tabs) {
     Object* grp;
     int i;
     for (i = 0; i < 4; i++) {
-        pg[i] = box(FALSE, label(g_page_lines[i][0], UPV_Text_Tone_Normal), label(g_page_lines[i][1], UPV_Text_Tone_Muted), NULL, NULL, NULL, NULL);
+        /* each page scrolls in an UP-Scrollgroup, so a page taller than the space left on a 256 line screen stays reachable under the tabs */
+        pg[i] = MUI_NewObject((char*)MUIC_UP_Scrollgroup, MUIA_Group_Child,
+                              (ULONG)box(FALSE, label(g_page_lines[i][0], UPV_Text_Tone_Normal), label(g_page_lines[i][1], UPV_Text_Tone_Muted), NULL, NULL, NULL, NULL), TAG_DONE);
     }
     grp = MUI_NewObject((char*)MUIC_Group, MUIA_Group_PageMode, (ULONG)TRUE, MUIA_Group_Child, (ULONG)pg[0], MUIA_Group_Child, (ULONG)pg[1], MUIA_Group_Child, (ULONG)pg[2],
                         MUIA_Group_Child, (ULONG)pg[3], TAG_DONE);
@@ -353,7 +393,7 @@ static int demo_tier(void) {
 
 static int demo_body(int argc, char** argv) {
     Object* obj[CLASS_COUNT];
-    Object *app = NULL, *win, *root, *content = NULL;
+    Object *app = NULL, *win, *root, *content = NULL, *quit_btn = NULL;
     ULONG sigs = 0, is_open = 0;
     int quit_now = argc > 1 && argv[1] != NULL && strcmp(argv[1], "QUIT") == 0;
     int hold = argc > 1 && argv[1] != NULL && strcmp(argv[1], "HOLD") == 0;
@@ -407,9 +447,20 @@ static int demo_body(int argc, char** argv) {
                        box(TRUE, obj[0], MUI_NewObject((char*)"UP-Button.mcc", UPA_Button_Caption, (ULONG) "Shuffle", UPA_Button_Icon, (ULONG) "shuffle", TAG_DONE),
                            MUI_NewObject((char*)"UP-Button.mcc", UPA_Button_Caption, (ULONG) "Queue", UPA_Button_Role, (ULONG)UPV_Button_Role_Ghost, TAG_DONE),
                            MUI_NewObject((char*)"UP-Button.mcc", UPA_Button_Role, (ULONG)UPV_Button_Role_Toggle, TAG_DONE), label("Repeat", UPV_Text_Tone_Normal), NULL),
-                       box(FALSE, tier == 0 ? NULL : label("Search", UPV_Text_Tone_Muted), obj[8], obj[7], NULL, NULL, NULL), NULL, NULL);
-            pbk = mode != 0 ? NULL : card("Playback", tier == 0 ? NULL : label("Volume 40", UPV_Text_Tone_Muted), obj[5], tier == 0 ? NULL : label("Elapsed 2:05 of 3:22", UPV_Text_Tone_Muted),
-                       box(FALSE, obj[6], tier == 0 ? NULL : label("Scroll position", UPV_Text_Tone_Muted), obj[9], NULL, NULL, NULL));
+                       box(FALSE, label("Search", UPV_Text_Tone_Muted), obj[8], obj[7], NULL, NULL, NULL), NULL, NULL);
+            if (mode != 0) {
+                pbk = NULL;
+            } else if (tier == 0) { /* short labels beside the sliders (above them the card stood 30 px taller than Controls); no
+                                      * scroller: its 80 row minimum made the card row 126 rows (Controls needs 97) and left both cards half empty */
+                pbk = card("Playback",
+                           MUI_NewObject((char*)MUIC_Group, MUIA_Group_Columns, 2UL, MUIA_FillArea, (ULONG)FALSE, MUIA_Group_Child,
+                                         (ULONG)label("Volume", UPV_Text_Tone_Muted), MUIA_Group_Child, (ULONG)obj[5], MUIA_Group_Child,
+                                         (ULONG)label("Elapsed", UPV_Text_Tone_Muted), MUIA_Group_Child, (ULONG)obj[6], TAG_DONE),
+                           NULL, NULL, NULL);
+            } else {
+                pbk = card("Playback", label("Volume 40", UPV_Text_Tone_Muted), obj[5], label("Elapsed 2:05 of 3:22", UPV_Text_Tone_Muted),
+                           box(FALSE, obj[6], label("Scroll position", UPV_Text_Tone_Muted), obj[9], NULL, NULL, NULL));
+            }
             if (mode != 0) {
                 Object* a = NULL;
                 Object* b = NULL;
@@ -598,7 +649,7 @@ static int demo_body(int argc, char** argv) {
                 Object* more = card("More controls", box(TRUE, obj[11], obj[12], NULL, NULL, NULL, NULL), box(TRUE, obj[13], obj[14], obj[20], NULL, NULL, NULL),
                                     box(TRUE, obj[15], obj[16], obj[17], obj[18], obj[19], NULL), box(FALSE, box(TRUE, obj[21], obj[22], obj[23], obj[24], NULL, NULL), box(TRUE, obj[25], obj[26], obj[27], NULL, NULL, NULL), NULL, NULL, NULL, NULL));
                 Object* left = card("Library", box(FALSE, obj[3], tab_pages(obj[3]), NULL, NULL, NULL, NULL), label("128 songs in your library", UPV_Text_Tone_Muted), obj[2], obj[10]);
-                root = MUI_NewObject((char*)"UP-Panel.mcc", UPA_Panel_Role, (ULONG)UPV_Panel_Role_Panel, MUIA_Group_Child, (ULONG)label("UP-Demo", UPV_Text_Tone_Heading),
+                root = MUI_NewObject((char*)"UP-Panel.mcc", UPA_Panel_Role, (ULONG)UPV_Panel_Role_Panel, MUIA_Group_Child, (ULONG)title_row(&quit_btn),
                                      MUIA_Group_Child, (ULONG)obj[1], MUIA_Group_Child, (ULONG)ctl,
                                      MUIA_Group_Child, (ULONG)box(TRUE, left, obj[4], pbk, NULL, NULL, NULL),
                                      MUIA_Group_Child, (ULONG)more, TAG_DONE);
@@ -609,25 +660,44 @@ static int demo_body(int argc, char** argv) {
                 }
                 demo_drop(obj, 1);
                 demo_drop(obj, 2);
-                root = MUI_NewObject((char*)"UP-Panel.mcc", UPA_Panel_Role, (ULONG)UPV_Panel_Role_Panel, MUIA_Group_Child, (ULONG)label("UP-Demo", UPV_Text_Tone_Heading),
+                root = MUI_NewObject((char*)"UP-Panel.mcc", UPA_Panel_Role, (ULONG)UPV_Panel_Role_Panel, MUIA_Group_Child, (ULONG)title_row(&quit_btn),
                                      MUIA_Group_Child, (ULONG)box(TRUE, ctl, obj[4], pbk, NULL, NULL, NULL), MUIA_Group_Child, (ULONG)lib, TAG_DONE);
-            } else { /* 256 lines: heading, controls and playback side by side, the tabs; no list, no Surface panel, no welcome line */
+            } else { /* 256 lines: title row, controls and playback side by side, the tabs with a page each; no list, Surface panel or
+                      * welcome line. The borderless window has no title bar, so the title row fits where the bar used to be. */
                 for (i = 11; i < CLASS_COUNT; i++) {
                     demo_drop(obj, i);
                 }
                 demo_drop(obj, 1);
                 demo_drop(obj, 2);
+                demo_drop(obj, 9);
                 demo_drop(obj, 10);
-                root = MUI_NewObject((char*)"UP-Panel.mcc", UPA_Panel_Role, (ULONG)UPV_Panel_Role_Panel, MUIA_Group_Child, (ULONG)label("UP-Demo", UPV_Text_Tone_Heading),
-                                     MUIA_Group_Child, (ULONG)box(TRUE, ctl, obj[4], pbk, NULL, NULL, NULL), MUIA_Group_Child, (ULONG)obj[3], TAG_DONE);
+                /* The card row keeps its minimum height (VertWeight 0), which is the Controls content; Playback is shorter and sits at the
+                 * top at its own height (the spacer under it is outside the card), so neither card has empty space inside. The tabs card
+                 * ends in a spacer and takes the rest of the screen. */
+                root = MUI_NewObject((char*)"UP-Panel.mcc", UPA_Panel_Role, (ULONG)UPV_Panel_Role_Panel, MUIA_Group_Child, (ULONG)title_row(&quit_btn),
+                                     MUIA_Group_Child,
+                                     (ULONG)MUI_NewObject((char*)MUIC_Group, MUIA_Group_Horiz, (ULONG)TRUE, MUIA_FillArea, (ULONG)FALSE, MUIA_VertWeight, 0UL,
+                                                          MUIA_Group_Child, (ULONG)ctl, MUIA_Group_Child, (ULONG)obj[4],
+                                                          MUIA_Group_Child, (ULONG)box(FALSE, pbk, spacer(), NULL, NULL, NULL, NULL), TAG_DONE),
+                                     MUIA_Group_Child,
+                                     (ULONG)MUI_NewObject((char*)"UP-Panel.mcc", UPA_Panel_Role, (ULONG)UPV_Panel_Role_Raised, MUIA_Group_Child,
+                                                          (ULONG)box(FALSE, obj[3], tab_pages(obj[3]), spacer(), NULL, NULL, NULL), TAG_DONE),
+                                     TAG_DONE);
             }
         }
         if (root != NULL) {
             content = root;
+            /* borderless like the other UP apps (UpRough ui_amiga.c shell window): an UP-Panel Popup root, no Intuition gadgets; it resizes from its grip */
+            root = MUI_NewObject((char*)"UP-Panel.mcc", UPA_Panel_Role, (ULONG)UPV_Panel_Role_Surface, UPA_Panel_Popup, (ULONG)TRUE, UPA_Panel_SizeGrip, (ULONG)TRUE,
+                                 MUIA_Group_Child, (ULONG)content, TAG_DONE);
         }
         win = root == NULL ? NULL
-                           : MUI_NewObject((char*)(mode == 18 ? "UP-Window.mcc" : MUIC_Window), MUIA_Window_Title, (ULONG) "UP-Demo", MUIA_Window_ID, 0x55504431, MUIA_Window_Width, (ULONG)MUIV_Window_Width_Screen(100),
-                                           MUIA_Window_Height, (ULONG)MUIV_Window_Height_Screen(100),
+                           : MUI_NewObject((char*)(mode == 18 ? "UP-Window.mcc" : MUIC_Window), MUIA_Window_Title, (ULONG) "UP-Demo", MUIA_Window_ID, 0x55504431, MUIA_Window_Borderless, (ULONG)TRUE,
+                                           MUIA_Window_DragBar, (ULONG)FALSE, MUIA_Window_CloseGadget, (ULONG)FALSE, MUIA_Window_SizeGadget, (ULONG)FALSE,
+                                           MUIA_Window_DepthGadget, (ULONG)FALSE, MUIA_Window_Width, (ULONG)MUIV_Window_Width_Screen(70),
+                                           /* not the whole screen: a borderless window that covered Workbench looked like a screen of its own */
+                                           MUIA_Window_Height, (ULONG)MUIV_Window_Height_Screen(80), MUIA_Window_LeftEdge, (ULONG)MUIV_Window_LeftEdge_Centered,
+                                           MUIA_Window_TopEdge, (ULONG)MUIV_Window_TopEdge_Centered,
                                            MUIA_Window_RootObject, (ULONG)root, TAG_DONE);
         if (win != NULL) {
             app = MUI_NewObject((char*)(mode == 18 ? "UP-Application.mcc" : MUIC_Application), MUIA_Application_Title, (ULONG) "UP-Demo", MUIA_Application_Base,
@@ -645,10 +715,16 @@ static int demo_body(int argc, char** argv) {
         } else {
             DoMethod(win, MUIM_Notify, MUIA_Window_CloseRequest, TRUE, (ULONG)app, 2UL, MUIM_Application_ReturnID,
                      (ULONG)MUIV_Application_ReturnID_Quit);
+            /* no close gadget on a borderless window: Esc quits (Ctrl-C still does from a shell) */
+            if (quit_btn != NULL) {
+                DoMethod(quit_btn, MUIM_Notify, MUIA_Pressed, FALSE, (ULONG)app, 2UL, MUIM_Application_ReturnID, (ULONG)MUIV_Application_ReturnID_Quit);
+            }
+            DoMethod(win, MUIM_Notify, MUIA_Window_InputEvent, (ULONG) "esc", (ULONG)app, 2UL, MUIM_Application_ReturnID, (ULONG)MUIV_Application_ReturnID_Quit);
             SetAttrs(win, MUIA_Window_Open, TRUE, TAG_DONE);
             GetAttr(MUIA_Window_Open, win, &is_open);
             if (!is_open) {
-                printf("[ERROR] window did not open\n");
+                /* MUI leaves the root's AskMinMax result in place: a content minimum above the screen is the usual cause */
+                printf("[ERROR] window did not open (content minimum %ld x %ld)\n", (long)_minwidth(root), (long)_minheight(root));
                 demo_requester("The window did not open.\nUse a screen of at least 640x256 pixels (Screenmode preferences), free some memory, "
                                "and check that ttengine.library is in LIBS: and the MUI classes are in MUI:Libs/mui, then start again.");
                 ok = 0;

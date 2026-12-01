@@ -59,10 +59,11 @@ static int aabtn_cur_icon(const aabtn_data* d) {
     return d->icon[d->alt] != AABTN_NO_ICON ? d->icon[d->alt] : d->icon[0];
 }
 
-/* A normal button on a raised card has the card's own colour as its face and vanishes until hover: lift it one step (hover token, hover shows the pressed token). */
+/* A normal button on a raised card has the card's own colour as its face and vanishes until hover: lift it one step (hover token, hover shows the pressed token).
+ * On pen screens too: bg_rgb is the parent role colour there as well, and the button on a card had no face on a 640x256 Workbench. */
 static void aabtn_face(const aabtn_data* d, int st, uint32_t* face, uint32_t* text) {
     mui_aa_button_rgb(d->aa.tok, d->role, st, face, text);
-    if (d->role == MUI_AA_ROLE_NORMAL && d->aa.tc && *face == d->aa.bg_rgb) {
+    if (d->role == MUI_AA_ROLE_NORMAL && *face == d->aa.bg_rgb) {
         *face = d->aa.tok[st == MUI_AA_NORMAL ? SEL_GUI_TOKEN_SURFACE_HOVER : SEL_GUI_TOKEN_SURFACE_PRESSED];
     }
     if (d->flat && d->aa.tc && st == MUI_AA_NORMAL) {
@@ -86,6 +87,8 @@ static ULONG aabtn_setup(struct IClass* cl, Object* obj, Msg msg) {
     aa_hold(&d->aa, d->aa.tok[SEL_GUI_TOKEN_FOCUS_RING]);
     aa_hold(&d->aa, d->aa.tok[SEL_GUI_TOKEN_TEXT_MUTED]);
     aa_hold(&d->aa, d->aa.tok[SEL_GUI_TOKEN_SURFACE]);
+    aa_hold(&d->aa, d->aa.bg_rgb);
+    aa_hold(&d->aa, d->aa.tok[SEL_GUI_TOKEN_ACCENT]); /* the tab underline */
     d->ehn.ehn_Priority = 0;
     d->ehn.ehn_Flags = 0;
     d->ehn.ehn_Object = obj;
@@ -135,7 +138,8 @@ static ULONG aabtn_askminmax(struct IClass* cl, Object* obj, struct MUIP_AskMinM
          * metrics tier; a literal pixel square was taller than the PAL tab strip it sits beside. */
         int fw = d->fixed_w;
         if (fw == 0 && d->flat && d->icon_only) {
-            fw = d->fixed_h != 0 ? d->fixed_h : d->minh; /* the height decides: a wider square grew the row past the strip */
+            fw = (d->fixed_h != 0 ? d->fixed_h : d->minh) * d->m.aspect_q8 / 256; /* the height decides: a wider square grew the row past
+                                                                               * the strip; as columns, so it is square on tall pixels */
         }
         mui_aabtn_minmax((uint32_t)d->minw, (uint32_t)d->minh, (uint32_t)fw, (uint32_t)d->fixed_h, d->role == MUI_AA_ROLE_TOGGLE, &bx); /* I973b */
     }
@@ -231,13 +235,14 @@ static ULONG aabtn_draw(struct IClass* cl, Object* obj, struct MUIP_Draw* msg) {
     w = _mwidth(obj);
     h = _mheight(obj);
     state = aabtn_state(obj, d);
-    rad = (d->flat && w == h) ? w / 2 : d->m.radius; /* a flat square button is a circle */
+    rad = (d->flat && w == h * d->m.aspect_q8 / 256) ? w / 2 : d->m.radius; /* a flat physically square button is a circle */
     aabtn_face(d, state, &face, &text);
     if (d->role == MUI_AA_ROLE_TOGGLE) {
         /* AACheck: the paint plan (mui_aa_check_plan) draws corners, outline and face; the checked box is ACCENT with the ACCENT_TEXT check icon. */
         int bx = l + (w - d->m.check_px) / 2, by = t + (h - d->m.check_h) / 2, cp = d->m.check_px, ch = d->m.check_h, asp = d->m.aspect_q8;
         mui_aa_check_op_t ops[MUI_AA_CHECK_OPS];
         int n = mui_aa_check_plan(d->aa.tok, &d->m, state, ops), k;
+        ops[0].rgb = d->aa.bg_rgb; /* the corners show the real parent (a raised card), not the SURFACE the plan assumes */
         for (k = 0; k < n; k++) {
             int iv = ops[k].inset > 0 ? up_rows(ops[k].inset, asp) : 0; /* I949e: the inset is a physical length, fewer rows on tall pixels */
             aa_round_fill(&d->aa, rp, bx + ops[k].inset, by + iv, cp - 2 * ops[k].inset, ch - 2 * iv, ops[k].radius, ops[k].rgb);
@@ -258,11 +263,21 @@ static ULONG aabtn_draw(struct IClass* cl, Object* obj, struct MUIP_Draw* msg) {
         /* I685x: the super filled the corner wedges with the snapped parent pen; on truecolour repaint them in the exact parent RGB. */
         aa_round_corners(&d->aa, rp, l, t, w, h, rad, d->aa.bg_rgb);
     }
-    aa_round_fill(&d->aa, rp, l, t, w, h, rad, face);
     if (d->role == MUI_AA_ROLE_TAB) {
-        /* I1349: the active tab rounds only its top corners; the bottom half is square so it sits flush on the ACCENT underline */
-        aa_rect(&d->aa, rp, l, t + h / 2, l + w - 1, t + h - 1, face);
+        /* Flat tab: a square erase in the strip ground; the active tab's ACCENT underline is drawn here, by the chip that repaints, so a
+         * repaint after a click can never erase a line the strip drew (the old blue flash). */
+        aa_rect(&d->aa, rp, l, t, l + w - 1, t + h - 1, face);
+        if (state == MUI_AA_SELECTED || state == MUI_AA_PRESSED) {
+            int lx, ly, lw, lh;
+            uint32_t line;
+            mui_aa_tabs_line(d->aa.font_px, l, t, w, h, &lx, &ly, &lw, &lh);
+            lh = up_rows(lh, d->m.aspect_q8);
+            ly = t + h - lh;
+            mui_aa_tabs_rgb(d->aa.tok, &line, NULL, NULL);
+            aa_rect(&d->aa, rp, lx, ly, lx + lw - 1, ly + lh - 1, line);
+        }
     } else {
+        aa_round_fill(&d->aa, rp, l, t, w, h, rad, face);
         aa_low_outline(&d->aa, rp, l, t, w, h, rad);
     }
     if (!d->icon_only) {

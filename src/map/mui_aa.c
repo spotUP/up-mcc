@@ -16,30 +16,38 @@ int mui_aa_truecolour(int depth, int have_p96, int have_cgx) {
     return depth >= 15 && (have_p96 || have_cgx);
 }
 
-int mui_aa_round_inset(int w, int h, int r, int y) {
-    int dy2, half;
-    if (w <= 0 || h <= 0 || y < 0 || y >= h) {
+int mui_aa_round_inset(int w, int h, int r, int y, int aspect_q8) {
+    int dy2, half, rx, ry;
+    if (w <= 0 || h <= 0 || y < 0 || y >= h || r <= 0) {
         return 0;
     }
-    if (r > h / 2) {
-        r = h / 2;
+    /* r is a physical length in columns; the corner takes up_rows(r) rows, so it is round on tall pixels too (aspect 256: rx == ry) */
+    aspect_q8 = aspect_q8 < 256 ? 256 : aspect_q8;
+    rx = r;
+    ry = up_rows(r, aspect_q8);
+    if (ry > h / 2) {
+        ry = h / 2;
+        if (rx > ry * aspect_q8 / 256) {
+            rx = ry * aspect_q8 / 256; /* a pill keeps a round end: the clamp shrinks both axes together */
+        }
     }
-    if (r > w / 2) {
-        r = w / 2;
+    if (rx > w / 2) {
+        rx = w / 2;
     }
-    if (r <= 0) {
+    if (rx <= 0 || ry <= 0) {
         return 0;
     }
-    if (y >= h - r) {
+    if (y >= h - ry) {
         y = h - 1 - y; /* mirror the bottom rows onto the top */
     }
-    if (y >= r) {
+    if (y >= ry) {
         return 0;
     }
-    /* Row centre at distance (r - y - 0.5) above the circle centre, doubled to stay integer: d = 2r - 2y - 1. */
-    dy2 = 2 * r - 2 * y - 1;
-    half = isqrt(4 * r * r - dy2 * dy2); /* twice the half chord */
-    return r - (half + 1) / 2;
+    /* Row centre at distance (ry - y - 0.5) above the ellipse centre, doubled to stay integer: d = 2ry - 2y - 1; the half chord is
+     * scaled from rows to columns by rx / ry. */
+    dy2 = 2 * ry - 2 * y - 1;
+    half = isqrt((4 * ry * ry - dy2 * dy2) * rx * rx / (ry * ry)); /* twice the half chord */
+    return rx - (half + 1) / 2;
 }
 
 int mui_aa_ramp_index(int coverage, int steps) {
@@ -129,14 +137,11 @@ void mui_aa_button_rgb(const uint32_t* token, int role, int state, uint32_t* fac
         t = token[SEL_GUI_TOKEN_TEXT];
         f = state == MUI_AA_SELECTED ? token[SEL_GUI_TOKEN_SURFACE_RAISED] : mui_aa_state_rgb(token, f, state == MUI_AA_DISABLED ? MUI_AA_NORMAL : state);
     } else if (role == MUI_AA_ROLE_TAB) {
-        /* The active tab is the paper (the raised card colour it sits flush against); an idle tab is halfway between the paper and the window surface. */
-        if (state == MUI_AA_SELECTED || state == MUI_AA_PRESSED) {
-            f = token[SEL_GUI_TOKEN_SURFACE_RAISED];
-        } else {
-            uint32_t a = token[SEL_GUI_TOKEN_SURFACE], b = token[SEL_GUI_TOKEN_SURFACE_RAISED];
-            f = mui_aa_state_rgb(token, (((a ^ b) & 0xFEFEFEu) >> 1) + (a & b), state);
-        }
-        t = token[SEL_GUI_TOKEN_TEXT];
+        /* Flat tabs (owner, rig 32 UP-Demo): the face is SURFACE, the strip ground (aatabs_draw), in every state; the active tab is ACCENT ink (plus the
+         * underline aabtn draws), a hovered tab full TEXT, an idle tab TEXT_MUTED. */
+        f = token[SEL_GUI_TOKEN_SURFACE];
+        t = state == MUI_AA_SELECTED || state == MUI_AA_PRESSED ? token[SEL_GUI_TOKEN_ACCENT]
+            : state == MUI_AA_HOVER ? token[SEL_GUI_TOKEN_TEXT] : token[SEL_GUI_TOKEN_TEXT_MUTED];
     } else {
         f = mui_aa_state_rgb(token, token[SEL_GUI_TOKEN_SURFACE_RAISED], state);
         t = token[SEL_GUI_TOKEN_TEXT];

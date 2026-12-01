@@ -50,7 +50,7 @@ static int aanum_state(Object* obj, const aanumeric_data* d) {
 /* Same face rule as the UP-Button (aabtn_face): a NORMAL face equal to the parent card is lifted so the button shows without hover. */
 static void aanum_face(const aanumeric_data* d, int st, uint32_t* face, uint32_t* text) {
     mui_aa_button_rgb(d->aa.tok, MUI_AA_ROLE_NORMAL, st, face, text);
-    if (d->aa.tc && *face == d->aa.bg_rgb) {
+    if (*face == d->aa.bg_rgb) { /* pen screens too, as aabtn_face */
         *face = d->aa.tok[st == MUI_AA_NORMAL ? SEL_GUI_TOKEN_SURFACE_HOVER : SEL_GUI_TOKEN_SURFACE_PRESSED];
     }
 }

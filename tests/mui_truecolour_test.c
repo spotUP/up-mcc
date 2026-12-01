@@ -131,10 +131,14 @@ int main(void) {
     CHECK(mui_aa_truecolour(24, 0, 0) == 0, "24 bit with no RTG library keeps pens");
     CHECK(mui_aa_truecolour(8, 1, 1) == 0, "8 bit keeps pens even with both libraries");
 
+    /* Tall pixels (aspect 512): a radius 4 corner spans 4 columns but only up_rows(4) = 2 rows; square: 4 rows, as before. */
+    CHECK(mui_aa_round_inset(40, 20, 4, 0, 512) > 0 && mui_aa_round_inset(40, 20, 4, 2, 512) == 0, "tall-pixel corner is 2 rows");
+    CHECK(mui_aa_round_inset(40, 20, 4, 3, 256) > 0, "square corner is 4 rows");
     /* tc = 1: spans go out as exact RGB. */
     memset(&r, 0, sizeof r);
     ops.ctx = &r;
     ops.tc = 1;
+    ops.aspect_q8 = 256;
     ops.rect_rgb = r_rgb;
     ops.rect_pen = r_pen_rect;
     ops.pen = r_pen;
@@ -142,7 +146,7 @@ int main(void) {
     CHECK(r.n_pen_ask == 0, "truecolour asked for %d pens", r.n_pen_ask);
     CHECK(r.n_pen_rect == 0, "truecolour made %d pen fills", r.n_pen_rect);
     CHECK(r.n_rgb > 0, "truecolour made no RGB fills");
-    CHECK(r.body_span_w == 80 - 2 * mui_aa_round_inset(80, 24, 8, 12) || r.body_span_w >= 70, "body span width %d", r.body_span_w);
+    CHECK(r.body_span_w == 80 - 2 * mui_aa_round_inset(80, 24, 8, 12, 256) || r.body_span_w >= 70, "body span width %d", r.body_span_w);
     CHECK(r.body_rgb == face && face == 0x2A2A32u, "Play body is %06X, want 2A2A32 exactly", (unsigned)r.body_rgb);
     for (i = 0; i < r.n_rgb && i < MAXREC; i++) {
         CHECK(is_plan_colour(th.token, r.rgb[i], face, text), "span %d colour %06X is neither a Dark token nor a ramp step", i, (unsigned)r.rgb[i]);

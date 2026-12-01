@@ -14,9 +14,10 @@
 extern "C" {
 #endif
 
-/* Pixels left uncovered at the left and right end of row y (0 = top) of a w x h rounded rectangle with corner radius r
- * (clamped to h/2 and w/2). Row centres are sampled against the corner circle; the middle rows return 0. */
-int mui_aa_round_inset(int w, int h, int r, int y);
+/* Pixels left uncovered at the left and right end of row y (0 = top) of a w x h rounded rectangle with corner radius r columns
+ * and up_rows(r, aspect_q8) rows (clamped to h/2 and w/2), so the corner is round on the screen's pixel aspect. Row centres are
+ * sampled against the corner ellipse; the middle rows return 0. */
+int mui_aa_round_inset(int w, int h, int r, int y, int aspect_q8);
 /* I685w (design 5.2 item 1): 1 when the MCC fills write exact RGB (screen of 15+ bits and Picasso96API or cybergraphics open),
  * 0 when they go through palette pens (8 bits or less, or no RTG library). */
 int mui_aa_truecolour(int depth, int have_p96, int have_cgx);
