@@ -400,7 +400,7 @@ static int demo_body(int argc, char** argv) {
     int auto_close = argc > 1 && argv[1] != NULL && strcmp(argv[1], "AUTO") == 0;
     int i, ok = 0, ticks = 0;
     int tier = demo_tier();
-    int mode = argc > 2 && argv[1] != NULL && strcmp(argv[1], "CASE") == 0 ? atoi(argv[2]) : 0; /* RIGCHECK: 1 menustrip, 2 imagedisplay, 3 textarea, 4 Popasl/Popscreen/Popobject, 5 Framedisplay/Popimage/Popframe/Imageadjust/Frameadjust, 6 Pendisplay/Poppen/Penadjust, 7 Dirlist, 8 Volumelist, 9 Scrmodelist, 10 Floattext, 11 Image ByteRun1 body + Amiga+K menu (557), 12 bare Cycle (716), 13 Popobject ObjStrHook (516), 14 Bitmap/Bodychunk/Dtpic/Pixmap/Rawimage (MUI gap B1), 15 Scrollbutton/Coloradjust/Lamp/Crawling (MUI gaps B2 + B4), 16 Register + Title (gap B3), 17 Flexgroup/Qrcode/Graph/Iconimage + Field BetterString options (gap B5), 18 UP-Window + UP-Application (gap B6), 19 Listtree/NList/Thebar (gap B5 rest), 20 Qrcode ECC L/M/Q/H + version 40, 21 Field NoNotify/StayActive/SelectOnActive/InactiveContents + DoAction keys, 22 Flexgroup height-for-width, 23 TextEditor (stub) */
+    int mode = argc > 2 && argv[1] != NULL && strcmp(argv[1], "CASE") == 0 ? atoi(argv[2]) : 0; /* RIGCHECK: 1 menustrip, 2 imagedisplay, 3 textarea, 4 Popasl/Popscreen/Popobject, 5 Framedisplay/Popimage/Popframe/Imageadjust/Frameadjust, 6 Pendisplay/Poppen/Penadjust, 7 Dirlist, 8 Volumelist, 9 Scrmodelist, 10 Floattext, 11 Image ByteRun1 body + Amiga+K menu (557), 12 bare Cycle (716), 13 Popobject ObjStrHook (516), 14 Bitmap/Bodychunk/Dtpic/Pixmap/Rawimage (MUI gap B1), 15 Scrollbutton/Coloradjust/Lamp/Crawling (MUI gaps B2 + B4), 16 Register + Title (gap B3), 17 Flexgroup/Qrcode/Graph/Iconimage + Field BetterString options (gap B5), 18 UP-Window + UP-Application (gap B6), 19 Listtree/NList/Thebar (gap B5 rest), 20 Qrcode ECC L/M/Q/H + version 40, 21 Field NoNotify/StayActive/SelectOnActive/InactiveContents + DoAction keys, 22 Flexgroup height-for-width, 23 TextEditor (stub), 24 Field String attrs, 25 List drag reorder */
 
     memset(obj, 0, sizeof obj);
     MUIMasterBase = OpenLibrary((CONST_STRPTR) "muimaster.library", 19);
@@ -635,6 +635,20 @@ static int demo_body(int argc, char** argv) {
                                       MUIA_TextEditor_MultiColorQuoting, (ULONG)TRUE, MUIA_TextEditor_Keywords, (ULONG) "UP,TextEditor,Amiga", MUIA_TextEditor_AutoClip, (ULONG)TRUE,
                                       MUIA_TextEditor_Rows, 8UL, MUIA_TextEditor_Columns, 60UL, MUIA_TextEditor_InactiveContents, (ULONG) "Click to edit", TAG_DONE);
                     b = label("Shift + arrows select; double click selects a word, triple click a line", UPV_Text_Tone_Muted);
+                } else if (mode == 24) { /* String attrs: Secret, Integer + Accept digits right-aligned, MaxLen 8, Reject space, Format Center + AdvanceOnCR */
+                    a = MUI_NewObject((char*)"UP-Field.mcc", MUIA_String_Secret, (ULONG)TRUE, MUIA_String_Contents, (ULONG) "password", TAG_DONE);
+                    b = MUI_NewObject((char*)"UP-Field.mcc", MUIA_String_Integer, 1200UL, MUIA_String_Accept, (ULONG) "0123456789-", MUIA_String_Format,
+                                      (ULONG)MUIV_String_Format_Right, TAG_DONE);
+                    c = MUI_NewObject((char*)"UP-Field.mcc", MUIA_String_MaxLen, 9UL, MUIA_String_Contents, (ULONG) "max8char", TAG_DONE); /* MaxLen counts the NUL */
+                    d = MUI_NewObject((char*)"UP-Field.mcc", MUIA_String_Reject, (ULONG) " ", MUIA_String_Contents, (ULONG) "no_spaces_here", TAG_DONE);
+                    e = MUI_NewObject((char*)"UP-Field.mcc", MUIA_String_Format, (ULONG)MUIV_String_Format_Center, MUIA_String_AdvanceOnCR, (ULONG)TRUE,
+                                      MUIA_String_Contents, (ULONG) "centred, Return moves on", TAG_DONE);
+                    a = box(FALSE, a, b, c, d, e, label("Secret, digits only, 8 characters, no spaces, centred", UPV_Text_Tone_Muted)); /* stacked: full-width fields */
+                    b = c = d = e = NULL;
+                } else if (mode == 25) { /* List drag reorder: drag a row onto another row of the same list to move it there */
+                    a = MUI_NewObject((char*)"UP-List.mcc", MUIA_List_SourceArray, (ULONG)g_nlist_rows, MUIA_List_DragSortable, (ULONG)TRUE, UPA_List_MaxRows, 4UL,
+                                      MUIA_FixHeightTxt, (ULONG) "\n\n\n\n\n\n\n", TAG_DONE); /* the window opens at its minimum height: 8 text lines hold the four padded rows */
+                    a = box(FALSE, label("Drag a row up or down to reorder", UPV_Text_Tone_Muted), a, NULL, NULL, NULL, NULL); /* stacked: a row beside a label caps the list at one row */
                 } else if (mode == 18) { /* gap B6: this window and the application are UP-Window.mcc and UP-Application.mcc */
                     a = label("UP-Window + UP-Application: themed window background", UPV_Text_Tone_Normal);
                 } else {
