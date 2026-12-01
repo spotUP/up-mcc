@@ -12,7 +12,9 @@
 int aa_visible(Object* obj, int* x0, int* y0, int* x1, int* y1) {
     Object *o = obj, *p = NULL, *win = muiRenderInfo(obj) != NULL ? _win(obj) : NULL;
     int l = _left(obj), t = _top(obj), r = _right(obj), b = _bottom(obj);
-    *x0 = -32768, *y0 = -32768, *x1 = 32767, *y1 = 32767;
+    /* start from the object's own box, not -32768..32767: for a window root the loop below never runs, and the width 65536 that
+     * aa_redraw passed to MUI_AddClipping (WORD) truncated to 0, an empty clip that dropped every self-redraw (UP-Busy, row 1311) */
+    *x0 = l, *y0 = t, *x1 = r, *y1 = b;
     /* a normal child lies inside its parent; only a virtual one sticks out. Stop at the window: the root object's MUIA_Parent is the
      * Window (OpenMUI window.c MUIM_ConnectParent), whose parent is the Application, and neither is an Area: reading _left() of them
      * gave garbage, an empty clip, and aa_redraw dropped every self-redraw of a window root (UP-Busy block never moved, row 1311) */
