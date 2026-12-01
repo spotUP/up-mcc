@@ -9,6 +9,7 @@
 #include "mui_aalisttree_class.h"
 #include "mui_aa_class.h"
 #include "map/up_entries.h"
+#include "mui_aaedit.h"
 
 #include <stdint.h>
 #include <string.h>
@@ -299,17 +300,25 @@ static LONG lt_pos(const aalt_data* d, lt_node* x, LONG a, LONG b, APTR prev) {
     return pi >= a && pi < b ? lt_end(d, pi) : b;
 }
 
+/* A new node, not yet in the array: the name copied after the struct, user data through the ConstructHook. */
+static lt_node* lt_new(aalt_data* d, const char* name, APTR user, ULONG flags) {
+    size_t len = name != NULL ? strlen(name) : 0;
+    lt_node* x = AllocVec(sizeof *x + (ULONG)len + 1, MEMF_CLEAR);
+    if (x == NULL) return NULL;
+    x->tn.tn_Name = (STRPTR)(x + 1);
+    if (len > 0) memcpy(x->tn.tn_Name, name, len);
+    x->tn.tn_Flags = (UWORD)(flags & (TNF_OPEN | TNF_LIST));
+    x->tn.tn_User = lt_construct(d, x->tn.tn_Name, user);
+    return x;
+}
+
 static ULONG lt_insert(Object* obj, aalt_data* d, struct MUIP_Listtree_Insert* m) {
     lt_node *p = lt_listnode(d, m->ListNode), *x;
-    LONG a, b, pos, len = m->Name != NULL ? (LONG)strlen((const char*)m->Name) : 0;
+    LONG a, b, pos;
     (void)obj;
     if (!lt_kids(d, p, &a, &b) || !aa_grow((void**)&d->node, &d->ncap, d->nn + 1, sizeof(lt_node*))) return 0;
-    x = AllocVec(sizeof *x + (ULONG)len + 1, MEMF_CLEAR);
+    x = lt_new(d, (const char*)m->Name, m->User, m->Flags);
     if (x == NULL) return 0;
-    x->tn.tn_Name = (STRPTR)(x + 1);
-    if (len > 0) memcpy(x->tn.tn_Name, m->Name, (size_t)len);
-    x->tn.tn_Flags = (UWORD)(m->Flags & (TNF_OPEN | TNF_LIST));
-    x->tn.tn_User = lt_construct(d, x->tn.tn_Name, m->User);
     pos = lt_pos(d, x, a, b, m->PrevNode);
     x->parent = p;
     x->depth = p != NULL ? p->depth + 1 : 0;
@@ -323,14 +332,16 @@ static ULONG lt_insert(Object* obj, aalt_data* d, struct MUIP_Listtree_Insert* m
     return (ULONG)(uintptr_t)x;
 }
 
+static void lt_free(aalt_data* d, lt_node* x) {
+    if (x == d->active) d->active = NULL;
+    lt_unuser(d, x);
+    if (x->own != NULL) FreeVec(x->own);
+    FreeVec(x);
+}
+
 static void lt_cut(aalt_data* d, LONG a, LONG b) { /* frees nodes [a, b) */
     LONG i;
-    for (i = a; i < b; i++) {
-        if (d->node[i] == d->active) d->active = NULL;
-        lt_unuser(d, d->node[i]);
-        if (d->node[i]->own != NULL) FreeVec(d->node[i]->own);
-        FreeVec(d->node[i]);
-    }
+    for (i = a; i < b; i++) lt_free(d, d->node[i]);
     memmove(&d->node[a], &d->node[b], (size_t)(d->nn - b) * sizeof(lt_node*));
     d->nn -= b - a;
 }
@@ -855,6 +866,164 @@ static ULONG aalt_dispatch_c(struct IClass* cl, Object* obj, Msg msg, int kind) 
 
 /* NListtree ids with the same meaning, message layout and MUIV values as the Listtree ids (NListtree_mcc.h, OpenMUI/Zune nlist): the
  * object runs as UP-Listtree. These tables, ActiveList and Clear are the NListtree coverage; other NListtree ids go to the Group. */
+/* ---- NListtree node methods ---- */
+
+#define NLT_INSERTSTRUCT_DUPS (1 << 11) /* MUIV_NListtree_InsertStruct_Flag_AllowDuplicates (nlist private.h) */
+
+/* A node argument of Move, Exchange, Copy: Head (0) or Tail (-1) child of list, Active (-2), else the node itself; NULL for none. */
+static lt_node* nlt_node(const aalt_data* d, APTR list, APTR v) {
+    LONG t = (LONG)(intptr_t)v, a, b, i, last = -1;
+    if (t == -2) return d->active;
+    if (t != 0 && t != -1) return lt_index(d, (lt_node*)v) >= 0 ? (lt_node*)v : NULL;
+    if (!lt_kids(d, lt_listnode(d, list), &a, &b) || a >= b) return NULL;
+    for (i = a; t == -1 && i < b; i = lt_end(d, i)) last = i;
+    return d->node[t == 0 ? a : last];
+}
+
+/* Puts the n nodes blk (one subtree in preorder, out of the array) among the children of p after prev (Head, Tail, Sorted or a
+ * node). The caller has checked p and grown the array. */
+static void lt_place(aalt_data* d, lt_node** blk, LONG n, lt_node* p, APTR prev) {
+    LONG a, b, pos, j, dd = (p != NULL ? p->depth + 1 : 0) - blk[0]->depth;
+    lt_kids(d, p, &a, &b);
+    pos = lt_pos(d, blk[0], a, b, prev);
+    for (j = 0; j < n; j++) blk[j]->depth += dd;
+    blk[0]->parent = p;
+    memmove(&d->node[pos + n], &d->node[pos], (size_t)(d->nn - pos) * sizeof(lt_node*));
+    memcpy(&d->node[pos], blk, (size_t)n * sizeof(lt_node*));
+    d->nn += n;
+}
+
+/* MUIM_NListtree_Move and _Copy (same layout): the subtree of the old node goes, or a copy of it with user data through the
+ * ConstructHook, into the new list. Returns the moved node or the copy. shortcut: KeepStructure is ignored, the node lands
+ * directly in the new list; add when an app needs its parent path rebuilt. */
+static ULONG nlt_move(aalt_data* d, struct MUIP_NListtree_Move* m, int copy) {
+    lt_node *x = nlt_node(d, m->OldListNode, m->OldTreeNode), *p = lt_listnode(d, m->NewListNode), *q, **blk;
+    LONG i, n, j, k;
+    if (x == NULL || (p != NULL && lt_index(d, p) < 0)) return 0;
+    for (q = p; !copy && q != NULL; q = q->parent) {
+        if (q == x) return 0; /* into its own subtree */
+    }
+    i = lt_index(d, x), n = lt_end(d, i) - i;
+    if (!aa_grow((void**)&d->node, &d->ncap, d->nn + (copy ? n : 0), sizeof(lt_node*))) return 0;
+    blk = AllocVec((ULONG)n * sizeof *blk, MEMF_ANY);
+    if (blk == NULL) return 0;
+    for (j = 0; j < n; j++) {
+        lt_node* s = d->node[i + j];
+        if (!copy) {
+            blk[j] = s;
+            continue;
+        }
+        if ((blk[j] = lt_new(d, lt_name(s), s->tn.tn_User, s->tn.tn_Flags)) == NULL) {
+            while (j > 0) lt_free(d, blk[--j]);
+            FreeVec(blk);
+            return 0;
+        }
+        blk[j]->depth = s->depth;
+        for (k = j - 1; j > 0 && d->node[i + k] != s->parent; k--) {
+        }
+        blk[j]->parent = j > 0 ? blk[k] : NULL;
+    }
+    if (!copy) {
+        memmove(&d->node[i], &d->node[i + n], (size_t)(d->nn - i - n) * sizeof(lt_node*));
+        d->nn -= n;
+    }
+    lt_place(d, blk, n, p, m->NewTreeNode);
+    x = blk[0];
+    FreeVec(blk);
+    lt_refresh(d);
+    return (ULONG)(uintptr_t)x;
+}
+
+/* MUIM_NListtree_Exchange: two nodes, neither inside the other's subtree, swap places with their subtrees. TreeNode2 Up or Down
+ * is the sibling before or after node 1. */
+static ULONG nlt_exchange(aalt_data* d, struct MUIP_NListtree_Exchange* m) {
+    lt_node *x = nlt_node(d, m->ListNode1, m->TreeNode1), *y = NULL, *q, **tmp;
+    LONG t2 = (LONG)(intptr_t)m->TreeNode2, a, b, c, e, k, n1, n2, nm, dx;
+    if (x == NULL) return 0;
+    a = lt_index(d, x), b = lt_end(d, a);
+    if (t2 == MUIV_NListtree_Exchange_TreeNode2_Down) y = b < d->nn && d->node[b]->parent == x->parent ? d->node[b] : NULL;
+    else if (t2 == MUIV_NListtree_Exchange_TreeNode2_Up) {
+        lt_kids(d, x->parent, &c, &e);
+        for (k = c; k < a; k = lt_end(d, k)) y = d->node[k];
+    } else y = nlt_node(d, m->ListNode2, m->TreeNode2);
+    if (y == NULL || y == x) return 0;
+    for (q = y->parent; q != NULL; q = q->parent) {
+        if (q == x) return 0;
+    }
+    for (q = x->parent; q != NULL; q = q->parent) {
+        if (q == y) return 0;
+    }
+    c = lt_index(d, y), e = lt_end(d, c);
+    if (c < a) { /* x's block first */
+        q = x, x = y, y = q;
+        k = a, a = c, c = k;
+        k = b, b = e, e = k;
+    }
+    n1 = b - a, nm = c - b, n2 = e - c;
+    if ((tmp = AllocVec((ULONG)(e - a) * sizeof *tmp, MEMF_ANY)) == NULL) return 0;
+    memcpy(tmp, &d->node[c], (size_t)n2 * sizeof *tmp); /* [x][middle][y] -> [y][middle][x] */
+    memcpy(tmp + n2, &d->node[b], (size_t)nm * sizeof *tmp);
+    memcpy(tmp + n2 + nm, &d->node[a], (size_t)n1 * sizeof *tmp);
+    memcpy(&d->node[a], tmp, (size_t)(e - a) * sizeof *tmp);
+    FreeVec(tmp);
+    dx = y->depth - x->depth;
+    for (k = a; k < a + n2; k++) d->node[k]->depth -= dx;
+    for (k = e - n1; k < e; k++) d->node[k]->depth += dx;
+    q = x->parent, x->parent = y->parent, y->parent = q;
+    lt_refresh(d);
+    return 0;
+}
+
+/* MUIM_NListtree_InsertStruct: Name is a path split at any Delimiter character; missing list nodes are made on the way (each with
+ * User, as NListtree does), the last part is the leaf. Returns the leaf. */
+static ULONG nlt_insertstruct(Object* obj, aalt_data* d, struct MUIP_NListtree_InsertStruct* m) {
+    const char *s = m->Name != NULL ? (const char*)m->Name : "", *dl = m->Delimiter != NULL ? (const char*)m->Delimiter : "/";
+    lt_node* last = NULL;
+    char tok[128];
+    for (;;) {
+        size_t n = strcspn(s, dl), c = n < sizeof tok - 1 ? n : sizeof tok - 1;
+        int leaf = s[n] == '\0';
+        lt_node* f = NULL;
+        memcpy(tok, s, c), tok[c] = '\0';
+        if (!(leaf && (m->Flags & NLT_INSERTSTRUCT_DUPS))) {
+            struct MUIP_Listtree_FindName fm = {MUIM_Listtree_FindName, last, (STRPTR)tok, MUIV_NListtree_FindName_Flag_SameLevel};
+            f = (lt_node*)(uintptr_t)lt_findname(d, &fm, MUIA_NListtree_FindNameHook);
+        }
+        if (f == NULL) {
+            struct MUIP_Listtree_Insert im = {MUIM_Listtree_Insert, (STRPTR)tok, m->User, last, (APTR)(intptr_t)MUIV_Listtree_Insert_PrevNode_Tail,
+                                              (m->Flags & ~(ULONG)NLT_INSERTSTRUCT_DUPS) | (leaf ? 0 : TNF_LIST)};
+            if ((f = (lt_node*)(uintptr_t)lt_insert(obj, d, &im)) == NULL) return 0;
+        }
+        last = f;
+        if (leaf) break;
+        s += n + 1;
+    }
+    return (ULONG)(uintptr_t)last;
+}
+
+/* MUIM_NListtree_CopyToClip: the CopyToClipHook's string, else the node name (shortcut: not every display column; add when an
+ * app needs the columns), onto clipboard unit 0. */
+static ULONG nlt_copytoclip(aalt_data* d, struct MUIP_NListtree_CopyToClip* m) {
+    lt_node* x = (LONG)(intptr_t)m->TreeNode == MUIV_NListtree_CopyToClip_Active ? d->active : nlt_node(d, NULL, m->TreeNode);
+    struct Hook* h = nlt_hook(d, MUIA_NListtree_CopyToClipHook);
+    const char* s;
+    if (x == NULL || m->TreeNode == NULL) return 0;
+    if (h != NULL) {
+        struct MUIP_NListtree_CopyToClipMessage cm = {MUIA_NListtree_CopyToClipHook, &x->tn, m->Pos, m->Unit};
+        s = (const char*)CallHookPkt(h, d->self, &cm);
+    } else s = lt_name(x);
+    if (s != NULL) aaedit_clip_put(s, (int)strlen(s));
+    return 0;
+}
+
+/* MultiTestHook: TRUE when node x may be selected (no hook: always). */
+static int nlt_multitest(aalt_data* d, lt_node* x, LONG seltype, LONG selflags) {
+    struct Hook* h = nlt_hook(d, MUIA_NListtree_MultiTestHook);
+    struct MUIP_NListtree_MultiTestMessage mm = {MUIA_NListtree_MultiTestHook, &x->tn, seltype, selflags,
+                                                (x->tn.tn_Flags & TNF_SELECTED) ? MUIV_NListtree_Select_On : MUIV_NListtree_Select_Off};
+    return h == NULL || CallHookPkt(h, d->self, &mm) != 0;
+}
+
 static const ULONG nlt_attrs[][2] = {
     {MUIA_NListtree_Active, MUIA_Listtree_Active},
     {MUIA_NListtree_CompareHook, MUIA_Listtree_SortHook},
@@ -939,21 +1108,39 @@ static ULONG __attribute__((used)) aanltree_dispatch_c(struct IClass* cl, Object
     case MUIM_NListtree_Redraw:
         lt_refresh(INST_DATA(cl, obj));
         return 0;
-    case MUIM_NListtree_Select: { /* selection is TNF_SELECTED, drawn by the list rows under MultiSelect; shortcut: no MultiTestHook call and no SelectChange notify */
+    case MUIM_NListtree_Select: { /* selection is TNF_SELECTED, drawn by the list rows under MultiSelect; turning a node on asks
+                                   * the MultiTestHook unless Flag_Force; any change sets SelectChange (notify) */
         struct MUIP_NListtree_Select* m = (struct MUIP_NListtree_Select*)msg;
         LONG t = (LONG)(intptr_t)m->TreeNode, st = 0;
+        int changed = 0;
         d = INST_DATA(cl, obj);
         for (i = 0; i < (ULONG)d->nn; i++) {
             lt_node* x = d->node[i];
+            UWORD was = x->tn.tn_Flags;
             if (t == MUIV_NListtree_Select_Active ? x != d->active : t >= 0 || t < MUIV_NListtree_Select_Visible ? &x->tn != m->TreeNode : 0) continue;
-            if (m->SelType == MUIV_NListtree_Select_On || (m->SelType == MUIV_NListtree_Select_Toggle && !(x->tn.tn_Flags & TNF_SELECTED))) x->tn.tn_Flags |= TNF_SELECTED;
-            else if (m->SelType != MUIV_NListtree_Select_Ask) x->tn.tn_Flags &= (UWORD)~TNF_SELECTED;
+            if (m->SelType == MUIV_NListtree_Select_On || (m->SelType == MUIV_NListtree_Select_Toggle && !(x->tn.tn_Flags & TNF_SELECTED))) {
+                if ((m->SelFlags & MUIV_NListtree_Select_Flag_Force) || nlt_multitest(d, x, m->SelType, m->SelFlags)) x->tn.tn_Flags |= TNF_SELECTED;
+            } else if (m->SelType != MUIV_NListtree_Select_Ask) x->tn.tn_Flags &= (UWORD)~TNF_SELECTED;
+            changed |= was != x->tn.tn_Flags;
             st = (x->tn.tn_Flags & TNF_SELECTED) ? MUIV_NListtree_Select_On : MUIV_NListtree_Select_Off;
         }
         if (m->State != NULL) *m->State = st;
         if (m->SelType != MUIV_NListtree_Select_Ask) lt_push_sel(d);
+        if (changed) {
+            d->nlt[nlt_slot(MUIA_NListtree_SelectChange)] = TRUE;
+            SetSuperAttrs(cl, obj, MUIA_NListtree_SelectChange, TRUE, TAG_DONE);
+        }
         return 0;
     }
+    case MUIM_NListtree_Move:
+    case MUIM_NListtree_Copy:
+        return nlt_move(INST_DATA(cl, obj), (struct MUIP_NListtree_Move*)msg, msg->MethodID == MUIM_NListtree_Copy);
+    case MUIM_NListtree_Exchange:
+        return nlt_exchange(INST_DATA(cl, obj), (struct MUIP_NListtree_Exchange*)msg);
+    case MUIM_NListtree_InsertStruct:
+        return nlt_insertstruct(obj, INST_DATA(cl, obj), (struct MUIP_NListtree_InsertStruct*)msg);
+    case MUIM_NListtree_CopyToClip:
+        return nlt_copytoclip(INST_DATA(cl, obj), (struct MUIP_NListtree_CopyToClip*)msg);
     case MUIM_NListtree_NextSelected:
     case MUIM_NListtree_PrevSelected: { /* with no TNF_SELECTED node the active node counts as selected */
         struct MUIS_Listtree_TreeNode** tp = ((struct MUIP_NListtree_NextSelected*)msg)->TreeNode;
@@ -972,8 +1159,11 @@ static ULONG __attribute__((used)) aanltree_dispatch_c(struct IClass* cl, Object
         *tp = (struct MUIS_Listtree_TreeNode*)(intptr_t)-1; /* NextSelected_End and PrevSelected_End */
         return 0;
     }
-    case MUIM_NListtree_MultiTest:
-        return TRUE;
+    case MUIM_NListtree_MultiTest: {
+        struct MUIP_NListtree_MultiTest* m = (struct MUIP_NListtree_MultiTest*)msg;
+        d = INST_DATA(cl, obj);
+        return lt_index(d, (lt_node*)m->TreeNode) < 0 || nlt_multitest(d, (lt_node*)m->TreeNode, m->SelType, m->SelFlags);
+    }
     case MUIM_NListtree_TestPos: { /* shortcut: never hits; add when an app drags onto the tree */
         struct MUI_NListtree_TestPos_Result* q = ((struct MUIP_NListtree_TestPos*)msg)->Result;
         if (q != NULL) memset(q, 0, sizeof(*q)), q->tpr_ListEntry = -1;

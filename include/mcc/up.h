@@ -1392,20 +1392,20 @@ struct MUIP_NListtree_Clear {
 #define MUIA_NListtree_DropTargetPos 0xfec8121aUL    /* ..G always 0 */
 #define MUIA_NListtree_FindUserDataHook 0xfec8121bUL /* IS. struct Hook* (0 on match) or MUIV_NListtree_FindUserDataHook_* */
 #define MUIA_NListtree_ShowTree 0xfec8121cUL         /* ISG BOOL or MUIV_NListtree_ShowTree_Toggle: indent and sign shown */
-#define MUIA_NListtree_SelectChange 0xfec8121dUL     /* ISGN BOOL: set after MUIM_NListtree_Select */
-#define MUIM_NListtree_Exchange 0xfec81105UL
-#define MUIM_NListtree_Move 0xfec81106UL
+#define MUIA_NListtree_SelectChange 0xfec8121dUL     /* ISGN BOOL: set TRUE (notify) when MUIM_NListtree_Select changes a node */
+#define MUIM_NListtree_Exchange 0xfec81105UL         /* nodes with subtrees swap; neither may hold the other */
+#define MUIM_NListtree_Move 0xfec81106UL             /* KeepStructure ignored: lands directly in NewListNode */
 #define MUIM_NListtree_TestPos 0xfec8110cUL          /* Result: always type None */
 #define MUIM_NListtree_Redraw 0xfec8110dUL
 #define MUIM_NListtree_NextSelected 0xfec81110UL
-#define MUIM_NListtree_MultiTest 0xfec81111UL
-#define MUIM_NListtree_Select 0xfec81112UL
-#define MUIM_NListtree_Copy 0xfec81113UL             /* the subtree, user data through the ConstructHook */
-#define MUIM_NListtree_InsertStruct 0xfec81114UL
+#define MUIM_NListtree_MultiTest 0xfec81111UL        /* calls MUIA_NListtree_MultiTestHook (TRUE without one) */
+#define MUIM_NListtree_Select 0xfec81112UL           /* turning on asks MultiTestHook unless Flag_Force */
+#define MUIM_NListtree_Copy 0xfec81113UL             /* the subtree, user data through the ConstructHook; KeepStructure ignored */
+#define MUIM_NListtree_InsertStruct 0xfec81114UL     /* Flags (1<<11) AllowDuplicates for the leaf */
 #define MUIM_NListtree_Active 0xfec81115UL           /* subclass notify method: returns 0 */
 #define MUIM_NListtree_DoubleClick 0xfec81116UL      /* subclass notify method: returns 0 */
 #define MUIM_NListtree_PrevSelected 0xfec81118UL
-#define MUIM_NListtree_CopyToClip 0xfec81119UL       /* Unit is ignored: clipboard unit 0 */
+#define MUIM_NListtree_CopyToClip 0xfec81119UL       /* CopyToClipHook text, else node name; Unit is ignored: clipboard unit 0 */
 #define MUIM_NListtree_FindUserData 0xfec8111aUL
 #define MUIM_NListtree_DropType 0xfec8111eUL         /* *Type = None */
 #define MUIM_NListtree_DropDraw 0xfec8111fUL         /* draws nothing */
