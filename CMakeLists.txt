@@ -112,6 +112,9 @@ list(APPEND MCC_CLASS_LIBS "Flexgroup|src/class/mui_aaflexgroup_class.c|aaflexgr
 list(APPEND MCC_AMIGA_SOURCES src/class/mui_aalisttree_class.c src/class/mui_aathebar_class.c)
 list(APPEND MCC_CLASS_LIBS "Listtree|src/class/mui_aalisttree_class.c|aalisttree_class_desc"
      "NList|src/class/mui_aalisttree_class.c|aanlist_class_desc" "Thebar|src/class/mui_aathebar_class.c|aathebar_class_desc")
+# Gap 5 (audit 2026-12-01): small drop-in MCCs under their UP- names, answering the public ids of the original
+list(APPEND MCC_AMIGA_SOURCES src/class/mui_aabusy_class.c)
+list(APPEND MCC_CLASS_LIBS "Busy|src/class/mui_aabusy_class.c|aabusy_class_desc")
 set(_mcc_lib_sources "")
 foreach(row ${MCC_CLASS_LIBS})
   string(REPLACE "|" ";" cols "${row}")

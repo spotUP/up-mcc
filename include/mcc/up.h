@@ -1354,6 +1354,22 @@ Object* UP_NewPopframe(const struct TagItem* tags);
 Object* UP_NewFrameadjust(const struct TagItem* tags);
 #endif
 
+/* Gap 5: small drop-in MCCs. Each UP-<Name>.mcc answers the public ids of <Name>.mcc (MUI 5 SDK include/mui/<Name>_mcc.h), so an
+ * app switches by class name only. No UPA_ tags of their own.
+ * UP-Busy (Busy.mcc): MUIA_Busy_Speed (ISG LONG, ms per step, default 50; MUIV_Busy_Speed_Off stops, MUIV_Busy_Speed_User steps only
+ * on MUIM_Busy_Move), MUIA_Busy_ShowHideIH (ISG BOOL, stored; the timer always runs only while shown). */
+#ifndef MUIA_Busy_Speed
+#define MUIM_Busy_Move 0x80020001
+#define MUIA_Busy_ShowHideIH 0x800200a9
+#define MUIA_Busy_Speed 0x80020049
+#define MUIV_Busy_Speed_Off 0
+#define MUIV_Busy_Speed_User -1
+#endif
+#define MUIC_UP_Busy "UP-Busy.mcc"
+#if (defined(__amigaos__) || defined(AMIGA)) && (defined(UP_MCC_LIBRARY) || defined(UP_MCC_STATIC_CTORS))
+Object* UP_NewBusy(const struct TagItem* tags);
+#endif
+
 /* Theme token names (I685d2): UPTOK_<id> equals SEL_GUI_TOKEN_<id> for every token of the SEL_GUI_TOKENS list in
  * selecta/uimodel/tokens.h. The names are generated from that list, so a token added or removed there appears or goes here. */
 #include <selecta/uimodel/tokens.h>
