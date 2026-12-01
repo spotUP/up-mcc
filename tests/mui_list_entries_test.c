@@ -1,0 +1,57 @@
+/* up_entries: the MUI List entry model behind UP-List's MUIM_List_* (insert, remove, sort, active tracking). */
+#include <stdio.h>
+#include <string.h>
+
+#include "map/up_entries.h"
+
+static int fails;
+#define CHECK(c)                                                         \
+    do {                                                                 \
+        if (!(c)) {                                                      \
+            printf("[ERROR] %s:%d %s\n", __FILE__, __LINE__, #c);        \
+            fails++;                                                     \
+        }                                                                \
+    } while (0)
+
+static long cmp_str(void* ctx, void* a, void* b) {
+    (void)ctx;
+    return strcmp((const char*)a, (const char*)b);
+}
+
+static int is(void** ent, long n, const char* want) { /* entries joined by spaces */
+    char buf[64] = "";
+    long i;
+    for (i = 0; i < n; i++) {
+        strcat(buf, i ? " " : "");
+        strcat(buf, (const char*)ent[i]);
+    }
+    return strcmp(buf, want) == 0;
+}
+
+int main(void) {
+    void* ent[16];
+    long n = 0, act = -1;
+    up_ent_put(ent, &n, &act, up_ent_inspos(ent, n, act, -3, "b", NULL, NULL), "b");
+    up_ent_put(ent, &n, &act, up_ent_inspos(ent, n, act, 0, "d", NULL, NULL), "d");
+    up_ent_put(ent, &n, &act, up_ent_inspos(ent, n, act, 99, "a", NULL, NULL), "a");
+    CHECK(is(ent, n, "d b a") && act == -1);
+    act = 1; /* b */
+    up_ent_put(ent, &n, &act, up_ent_inspos(ent, n, act, -1, "c", NULL, NULL), "c"); /* Insert_Active: before the active entry */
+    CHECK(is(ent, n, "d c b a") && act == 2 && strcmp((const char*)ent[act], "b") == 0);
+    up_ent_sort(ent, n, &act, cmp_str, NULL);
+    CHECK(is(ent, n, "a b c d") && act == 1);
+    up_ent_put(ent, &n, &act, up_ent_inspos(ent, n, act, -2, "bb", cmp_str, NULL), "bb"); /* Sorted */
+    CHECK(is(ent, n, "a b bb c d") && act == 1);
+    CHECK(strcmp((const char*)up_ent_take(ent, &n, &act, 0), "a") == 0 && is(ent, n, "b bb c d") && act == 0);
+    up_ent_move(ent, n, &act, 0, up_ent_pos(-2, n, act, 0)); /* Move active to Bottom */
+    CHECK(is(ent, n, "bb c d b") && act == 3);
+    CHECK(up_ent_pos(-3, n, act, 3) == -1 && up_ent_pos(-4, n, act, 3) == 2 && up_ent_pos(-1, n, act, 0) == 3);
+    CHECK(up_ent_take(ent, &n, &act, 3) != NULL && act == 2); /* removing the last, active row moves active up */
+    CHECK(up_ent_take(ent, &n, &act, 9) == NULL && n == 3);
+    while (n > 0) {
+        up_ent_take(ent, &n, &act, 0);
+    }
+    CHECK(act == -1);
+    printf(fails ? "[ERROR] mui_list_entries\n" : "[OK] mui_list_entries\n");
+    return fails != 0;
+}

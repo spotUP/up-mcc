@@ -21,6 +21,7 @@
 #include "mui_aa_trace.h"
 #include "mui_aascroller_class.h"
 #include "map/mui_aalistsel.h"
+#include "map/up_entries.h"
 
 #define AAL_TEXT_CAP 160
 #define AAL_WHEEL_UP 0x7A
@@ -52,6 +53,15 @@ typedef struct aalist_data {
     long sel_rows;
     ULONG dis; /* UPA_List_Disabled: bit i = row i */
     int drag_armed, drag_x, drag_y; /* DragType Immediate: a row press waiting for AAL_DRAG_DIST of travel */
+    /* MUI List entry model (MUIM_List_*, MUIA_List_*): on when neither UPA_List_RowHook nor CellHook is given; cell then is &ehook */
+    int mui, con_str, own_pool, quiet;
+    void** ent; /* FreeVec-owned, ecap slots, n entries */
+    LONG ecap, n, inspos;
+    struct Hook ehook;
+    struct Hook *con, *des, *disp, *cmp; /* caller's MUIA_List_*Hook */
+    APTR pool;
+    STRPTR fmt;
+    ULONG title_v; /* MUIA_List_Title: TRUE, or the title string of a list without DisplayHook */
 } aalist_data;
 
 static int aalist_dis(const aalist_data* d, long row) {
@@ -451,6 +461,250 @@ static void aalist_draggable(struct IClass* cl, Object* obj, long drag_type) {
     DoSuperMethodA(cl, obj, (Msg)&m);
 }
 
+/* ---- MUI List entry model (MUIA_List_*, MUIM_List_*): the entry array lives in map/up_entries.c; behaviour follows Zune list.c ---- */
+
+#define AAL_MUI_COLS 64 /* display hook array: MUI allows more columns than UP-List draws, the hook may fill them all */
+
+/* MUIV_List_Active_* to a row (-1 none); a row >= 0 is clamped by the UPA_List_Active path. */
+static long aalist_mui_active(const aalist_data* d, long v) {
+    static const signed char key[] = {MUI_AA_LIST_KEY_HOME, MUI_AA_LIST_KEY_END, MUI_AA_LIST_KEY_UP, MUI_AA_LIST_KEY_DOWN, MUI_AA_LIST_KEY_PAGEUP,
+                                      MUI_AA_LIST_KEY_PAGEDOWN};
+    if (v >= -1 || v < MUIV_List_Active_PageDown) {
+        return v < -1 ? -1 : v;
+    }
+    return mui_aa_list_move(d->active, d->count, d->vis, key[-v - 2]);
+}
+
+/* MUIA_List_Format: the column count only (one per comma, weight 100 each); per-column format options are not drawn. */
+static void aalist_format(aalist_data* d, STRPTR f) {
+    int i;
+    d->fmt = f;
+    d->cols.n = 1;
+    for (; f != NULL && *f; f++) {
+        d->cols.n += *f == ',' && d->cols.n < UP_LIST_COLS;
+    }
+    for (i = 0; i < UP_LIST_COLS; i++) {
+        d->cols.weight[i] = 100;
+        d->cols.sample[i] = NULL;
+    }
+}
+
+/* The MUI ids that OM_NEW and OM_SET share; TRUE when the drawing changed. */
+static int aalist_mui_set(aalist_data* d, struct TagItem* tags) {
+    struct TagItem* t;
+    int changed = 0;
+    while ((t = NextTagItem(&tags)) != NULL) {
+        struct Hook* h = (struct Hook*)(uintptr_t)t->ti_Data;
+        switch (t->ti_Tag) {
+        case MUIA_List_Format: aalist_format(d, (STRPTR)(uintptr_t)t->ti_Data); changed = 1; break;
+        case MUIA_List_Title: d->title_v = t->ti_Data; d->title = t->ti_Data != 0; changed = 1; break;
+        case MUIA_List_Quiet: d->quiet = t->ti_Data != 0; changed |= !d->quiet; break;
+        case MUIA_List_DisplayHook: d->disp = h; changed = 1; break;
+        case MUIA_List_CompareHook: d->cmp = h; break;
+        case MUIA_List_ConstructHook:
+            d->con_str = (LONG)t->ti_Data == MUIV_List_ConstructHook_String;
+            d->con = d->con_str ? NULL : h;
+            break;
+        case MUIA_List_DestructHook: d->des = (LONG)t->ti_Data == MUIV_List_DestructHook_String ? NULL : h; break;
+        }
+    }
+    return changed;
+}
+
+/* The cell hook of a MUI-model list: DisplayHook output (array[-1] holds the row, entry NULL asks the title), else the entry string. */
+static const char* aalist_ent_cell(struct Hook* hook, Object* obj, UP_ListCell* c) {
+    aalist_data* d = hook->h_Data;
+    char* slot[AAL_MUI_COLS + 1];
+    APTR e;
+    (void)obj;
+    if (c->row >= d->n) {
+        return NULL;
+    }
+    e = c->row >= 0 ? d->ent[c->row] : NULL;
+    if (d->disp != NULL) {
+        memset(slot, 0, sizeof slot);
+        slot[0] = (char*)(intptr_t)c->row;
+        CallHookPkt(d->disp, slot + 1, e);
+        return c->col >= 0 && c->col < AAL_MUI_COLS ? slot[1 + c->col] : NULL;
+    }
+    if (c->col != 0) {
+        return NULL;
+    }
+    return e != NULL ? (const char*)e : d->title_v > TRUE ? (const char*)(uintptr_t)d->title_v : NULL;
+}
+
+static APTR aalist_construct(aalist_data* d, APTR e) {
+    if (d->con_str) {
+        size_t len = e != NULL ? strlen((const char*)e) + 1 : 0;
+        APTR c = len > 0 ? AllocVec((ULONG)len, MEMF_ANY) : NULL;
+        if (c != NULL) {
+            memcpy(c, e, len);
+        }
+        return c;
+    }
+    if (d->con == NULL) {
+        return e;
+    }
+    if (d->pool == NULL) { /* no MUIA_List_Pool: the list makes its own, as MUI does, for the hooks to allocate from */
+        d->pool = CreatePool(MEMF_ANY, 2008, 1024);
+        d->own_pool = d->pool != NULL;
+    }
+    return (APTR)CallHookPkt(d->con, d->pool, e);
+}
+
+static void aalist_destruct(aalist_data* d, APTR e) {
+    if (d->con_str) {
+        FreeVec(e);
+    } else if (d->des != NULL) {
+        CallHookPkt(d->des, d->pool, e);
+    }
+}
+
+/* CompareHook gets entry1 in A1 (the message) and entry2 in A2 (the object); without one, string entries sort by Stricmp. */
+static long aalist_ent_cmp(void* ctx, void* a, void* b) {
+    aalist_data* d = ctx;
+    if (d->cmp != NULL) {
+        return (long)CallHookPkt(d->cmp, b, a);
+    }
+    return d->disp == NULL ? (long)Stricmp((CONST_STRPTR)a, (CONST_STRPTR)b) : 0;
+}
+
+/* Publish the new entry count and active row through OM_SET, so the UPA_List_* path clamps, redraws and MUI notifies. */
+static void aalist_ent_changed(Object* obj, aalist_data* d, long act) {
+    SetAttrs(obj, UPA_List_Count, (ULONG)d->n, UPA_List_Active, (ULONG)act, MUIA_List_Entries, (ULONG)d->n, TAG_DONE);
+}
+
+static LONG aalist_insert(Object* obj, aalist_data* d, APTR* ents, LONG count, LONG pos) {
+    long act = d->active, at = -1, i;
+    if (ents == NULL) {
+        return -1;
+    }
+    if (count < 0) {
+        for (count = 0; ents[count] != NULL; count++) {
+        }
+    }
+    if (!aa_grow((void**)&d->ent, &d->ecap, d->n + count, sizeof(void*))) {
+        return -1;
+    }
+    for (i = 0; i < count; i++) {
+        APTR e = aalist_construct(d, ents[i]);
+        if (e == NULL) {
+            continue;
+        }
+        /* one block in source order at pos; Sorted places each entry on its own */
+        at = pos == MUIV_List_Insert_Sorted || at < 0 ? up_ent_inspos(d->ent, d->n, act, pos, e, aalist_ent_cmp, d) : at + 1;
+        up_ent_put(d->ent, &d->n, &act, at, e);
+    }
+    d->inspos = at;
+    aalist_ent_changed(obj, d, act);
+    return at;
+}
+
+/* shortcut: multi-select bits stay on row numbers, not entries, across Insert/Remove/Move; carry them in up_entries when a MUI app needs it. */
+static void aalist_remove(Object* obj, aalist_data* d, LONG pos) {
+    long act = d->active, r;
+    int any = 0;
+    if (pos == MUIV_List_Remove_Selected) {
+        for (r = (d->sel_rows < d->n ? d->sel_rows : d->n) - 1; r >= 0; r--) {
+            if (up_sel_op(d->sel, r, UPV_List_Select_Ask)) {
+                up_sel_op(d->sel, r, UPV_List_Select_Off);
+                aalist_destruct(d, up_ent_take(d->ent, &d->n, &act, r));
+                any = 1;
+            }
+        }
+        pos = MUIV_List_Remove_Active; /* no row selected: the active row goes, as in MUI */
+    }
+    if (!any) {
+        r = pos == MUIV_List_Remove_Active ? act : pos == MUIV_List_Remove_Last ? (long)d->n - 1 : pos;
+        if (r < 0 || r >= d->n) {
+            return;
+        }
+        aalist_destruct(d, up_ent_take(d->ent, &d->n, &act, r));
+    }
+    aalist_ent_changed(obj, d, act);
+}
+
+static void aalist_clear(Object* obj, aalist_data* d) {
+    while (d->n > 0) {
+        aalist_destruct(d, d->ent[--d->n]);
+    }
+    aalist_ent_changed(obj, d, -1);
+}
+
+/* MUIM_List_Exchange (swap) and MUIM_List_Move; MUIV_List_Move_Next/Previous only as the second position. */
+static void aalist_exchange(Object* obj, aalist_data* d, LONG p1, LONG p2, int move) {
+    long act = d->active, a = p1 < MUIV_List_Move_Bottom ? -1 : up_ent_pos(p1, d->n, act, -1), b = a < 0 ? -1 : up_ent_pos(p2, d->n, act, a);
+    if (a < 0 || b < 0 || a == b) {
+        return;
+    }
+    if (move) {
+        up_ent_move(d->ent, d->n, &act, a, b);
+    } else {
+        APTR e = d->ent[a];
+        d->ent[a] = d->ent[b];
+        d->ent[b] = e;
+        act = act == a ? b : act == b ? a : act;
+    }
+    aalist_ent_changed(obj, d, act);
+}
+
+static void aalist_jump(Object* obj, aalist_data* d, LONG pos) {
+    long f;
+    if (pos == MUIV_List_Jump_Down || pos == MUIV_List_Jump_Up) {
+        f = d->first + (pos == MUIV_List_Jump_Down ? 1 : -1);
+    } else {
+        f = mui_aa_list_scroll_to(d->first, d->vis, d->count,
+                                  pos == MUIV_List_Jump_Active ? d->active : pos == MUIV_List_Jump_Bottom ? d->count - 1 : pos);
+    }
+    set(obj, UPA_List_First, (ULONG)(f < 0 ? 0 : f));
+}
+
+static ULONG aalist_mui_method(struct IClass* cl, Object* obj, Msg msg) {
+    aalist_data* d = INST_DATA(cl, obj);
+    switch (msg->MethodID) {
+    case MUIM_List_Insert: {
+        struct MUIP_List_Insert* m = (struct MUIP_List_Insert*)msg;
+        aalist_insert(obj, d, m->entries, m->count, m->pos);
+        return 0;
+    }
+    case MUIM_List_InsertSingle: {
+        struct MUIP_List_InsertSingle* m = (struct MUIP_List_InsertSingle*)msg;
+        return (ULONG)aalist_insert(obj, d, &m->entry, 1, m->pos);
+    }
+    case MUIM_List_Remove: aalist_remove(obj, d, ((struct MUIP_List_Remove*)msg)->pos); return 0;
+    case MUIM_List_Clear: aalist_clear(obj, d); return 0;
+    case MUIM_List_Sort: {
+        long act = d->active;
+        up_ent_sort(d->ent, d->n, &act, aalist_ent_cmp, d);
+        aalist_ent_changed(obj, d, act);
+        return 0;
+    }
+    case MUIM_List_GetEntry: {
+        struct MUIP_List_GetEntry* m = (struct MUIP_List_GetEntry*)msg;
+        long p = m->pos == MUIV_List_GetEntry_Active ? d->active : m->pos;
+        *m->entry = p >= 0 && p < d->n ? d->ent[p] : NULL;
+        return (ULONG)(uintptr_t)*m->entry;
+    }
+    case MUIM_List_Exchange: {
+        struct MUIP_List_Exchange* m = (struct MUIP_List_Exchange*)msg;
+        aalist_exchange(obj, d, m->pos1, m->pos2, 0);
+        return 0;
+    }
+    case MUIM_List_Move: {
+        struct MUIP_List_Move* m = (struct MUIP_List_Move*)msg;
+        aalist_exchange(obj, d, m->from, m->to, 1);
+        return 0;
+    }
+    case MUIM_List_Jump: aalist_jump(obj, d, ((struct MUIP_List_Jump*)msg)->pos); return 0;
+    case MUIM_List_Redraw: /* shortcut: every redraw position repaints the whole list; per-row repaint when a big list flickers */
+        if (aa_live(obj) && !d->quiet) {
+            aa_redraw(obj, MADF_DRAWOBJECT);
+        }
+        return 0;
+    }
+    return DoSuperMethodA(cl, obj, msg);
+}
+
 static ULONG aalist_set(struct IClass* cl, Object* obj, struct opSet* msg) {
     aalist_data* d = INST_DATA(cl, obj);
     struct TagItem *tc = FindTagItem(UPA_List_Count, msg->ops_AttrList), *ta = FindTagItem(UPA_List_Active, msg->ops_AttrList),
@@ -458,6 +712,14 @@ static ULONG aalist_set(struct IClass* cl, Object* obj, struct opSet* msg) {
                    *tp = FindTagItem(UPA_List_Playing, msg->ops_AttrList), *ti = FindTagItem(UPA_List_Input, msg->ops_AttrList),
                    *tdis = FindTagItem(UPA_List_Disabled, msg->ops_AttrList);
     int changed = 0;
+    long was_active = d->active;
+    struct TagItem* tma = FindTagItem(MUIA_List_Active, msg->ops_AttrList);
+    if (tma != NULL) { /* MUIV_List_Active_* resolved in place, as Zune does, so notifications carry the row */
+        tma->ti_Data = (ULONG)aalist_mui_active(d, (long)tma->ti_Data);
+        ta = ta != NULL ? ta : tma;
+    }
+    tf = tf != NULL ? tf : FindTagItem(MUIA_List_First, msg->ops_AttrList);
+    changed |= aalist_mui_set(d, msg->ops_AttrList);
     d->def_col = (long)GetTagData(UPA_List_DefClickColumn, (ULONG)d->def_col, msg->ops_AttrList);
     if (FindTagItem(UPA_List_DragType, msg->ops_AttrList) != NULL) {
         d->drag_type = (long)GetTagData(UPA_List_DragType, 0, msg->ops_AttrList);
@@ -501,9 +763,12 @@ static ULONG aalist_set(struct IClass* cl, Object* obj, struct opSet* msg) {
         d->first = mui_aa_list_clamp_first((long)tf->ti_Data, d->vis, d->count);
         changed = 1;
     }
-    if (changed && aa_live(obj)) {
+    if (changed && aa_live(obj) && !d->quiet) {
         aalist_sync_scroller(obj, d);
         aa_redraw(obj, MADF_DRAWOBJECT);
+    }
+    if (d->active != was_active && tma == NULL) { /* a click, key or UPA_List_Active: MUI notifications on MUIA_List_Active fire too */
+        SetSuperAttrs(cl, obj, MUIA_List_Active, (ULONG)d->active, TAG_DONE);
     }
     return DoSuperMethodA(cl, obj, (Msg)msg);
 }
@@ -523,6 +788,17 @@ static ULONG aalist_get(struct IClass* cl, Object* obj, struct opGet* msg) {
     case UPA_List_DragType: *msg->opg_Storage = (ULONG)d->drag_type; return TRUE;
     case UPA_List_Input: *msg->opg_Storage = (ULONG)!d->no_select; return TRUE;
     case UPA_List_Disabled: *msg->opg_Storage = d->dis; return TRUE;
+    case MUIA_List_Entries: *msg->opg_Storage = (ULONG)(d->mui ? d->n : d->count); return TRUE;
+    case MUIA_List_Active: *msg->opg_Storage = (ULONG)d->active; return TRUE;
+    case MUIA_List_First: *msg->opg_Storage = (ULONG)d->first; return TRUE;
+    case MUIA_List_Visible: *msg->opg_Storage = (ULONG)(aa_live(obj) ? aalist_visible(obj, d) : -1); return TRUE;
+    case MUIA_List_Format: *msg->opg_Storage = (ULONG)(uintptr_t)d->fmt; return TRUE;
+    case MUIA_List_Title: *msg->opg_Storage = d->title_v; return TRUE;
+    case MUIA_List_InsertPosition: *msg->opg_Storage = (ULONG)d->inspos; return TRUE;
+    case MUIA_List_Pool: *msg->opg_Storage = (ULONG)(uintptr_t)d->pool; return TRUE;
+    case MUIA_List_Quiet: *msg->opg_Storage = (ULONG)d->quiet; return TRUE;
+    case MUIA_List_DisplayHook: *msg->opg_Storage = (ULONG)(uintptr_t)d->disp; return TRUE;
+    case MUIA_List_CompareHook: *msg->opg_Storage = (ULONG)(uintptr_t)d->cmp; return TRUE;
     }
     return DoSuperMethodA(cl, obj, (Msg)msg);
 }
@@ -643,6 +919,24 @@ static ULONG aalist_new(struct IClass* cl, Object* obj, struct opSet* msg) {
     }
     d->multi = (long)GetTagData(UPA_List_MultiSelect, UPV_List_MultiSelect_None, t);
     aalist_sel_size(d, count);
+    if (d->row == NULL && d->cell == NULL) { /* no UP row source: a MUI List with its own entries */
+        APTR* src = (APTR*)(uintptr_t)GetTagData(MUIA_List_SourceArray, 0, t);
+        d->mui = 1;
+        d->ehook.h_Entry = (__typeof__(d->ehook.h_Entry))(void (*)(void))HookEntry;
+        d->ehook.h_SubEntry = (__typeof__(d->ehook.h_SubEntry))(void (*)(void))aalist_ent_cell;
+        d->ehook.h_Data = d;
+        d->cell = &d->ehook;
+        d->active = -1;
+        d->inspos = -1;
+        d->pool = (APTR)(uintptr_t)GetTagData(MUIA_List_Pool, 0, t);
+        aalist_mui_set(d, t);
+        if (src != NULL) {
+            aalist_insert(obj, d, src, -1, MUIV_List_Insert_Bottom);
+        }
+        if (!no_select && FindTagItem(MUIA_List_Active, t) != NULL) {
+            set(obj, UPA_List_Active, (ULONG)aalist_mui_active(d, (long)GetTagData(MUIA_List_Active, 0, t)));
+        }
+    }
     return (ULONG)obj;
 }
 
@@ -663,12 +957,37 @@ static ULONG __attribute__((used)) aalist_dispatch_c(struct IClass* cl, Object* 
     case UPM_List_GetRow:
         return aalist_getrow(cl, obj, (UP_ListGetRow*)msg);
     case UPM_List_Select:
+    case MUIM_List_Select: /* same message layout and select values */
         return aalist_select(cl, obj, (UP_ListSelect*)msg);
     case UPM_List_NextSelected:
+    case MUIM_List_NextSelected:
         return aalist_next(cl, obj, (UP_ListNextSelected*)msg);
-    case OM_DISPOSE:
-        FreeVec(((aalist_data*)INST_DATA(cl, obj))->sel); /* FreeVec(NULL) is a no-op */
+    case MUIM_List_Insert:
+    case MUIM_List_InsertSingle:
+    case MUIM_List_Remove:
+    case MUIM_List_Clear:
+    case MUIM_List_Sort:
+    case MUIM_List_GetEntry:
+    case MUIM_List_Exchange:
+    case MUIM_List_Move:
+    case MUIM_List_Jump:
+    case MUIM_List_Redraw:
+        if (((aalist_data*)INST_DATA(cl, obj))->mui) {
+            return aalist_mui_method(cl, obj, msg);
+        }
         break;
+    case OM_DISPOSE: {
+        aalist_data* d = INST_DATA(cl, obj);
+        while (d->n > 0) {
+            aalist_destruct(d, d->ent[--d->n]);
+        }
+        FreeVec(d->ent); /* FreeVec(NULL) is a no-op */
+        if (d->own_pool) {
+            DeletePool(d->pool);
+        }
+        FreeVec(d->sel);
+        break;
+    }
     AA_SHOWN_CASES(aalist_data)
     case MUIM_Setup:
         return aalist_setup(cl, obj, msg);
