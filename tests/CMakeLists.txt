@@ -23,6 +23,10 @@ add_test(NAME mcc-include-check COMMAND "${CMAKE_COMMAND}" "-DMCC_DIR=${MCC_DIR}
   "-DROOTS=${MCC_CHECK_ROOTS}" -P "${PROJECT_SOURCE_DIR}/cmake/mcc_check_includes.cmake")
 set_tests_properties(mcc-include-check PROPERTIES TIMEOUT 30)
 
+# The real C:Installer rejects long strings ("Symbol or String too long").
+add_test(NAME installer-string-length COMMAND "${Python3_EXECUTABLE}" "${MCC_DIR}/tools/check_installer_strings.py" "${MCC_DIR}/dist/Install-UP-MCC")
+set_tests_properties(installer-string-length PROPERTIES TIMEOUT 30)
+
 add_executable(mui_fontprobe_test mui_fontprobe_test.c "${MCC_DIR}/src/map/mui_fontprobe.c")
 target_include_directories(mui_fontprobe_test PRIVATE "${MCC_DIR}/src")
 mcc_test(mui-fontprobe COMMAND mui_fontprobe_test)
