@@ -541,7 +541,7 @@ static int demo_body(int argc, char** argv) {
                     if (b == NULL) {
                         b = label("UP-Title: Title.mui missing", UPV_Text_Tone_Muted);
                     } else {
-                        b = MUI_NewObject((char*)MUIC_Group, MUIA_FillArea, (ULONG)FALSE, MUIA_Group_Child, (ULONG)b,
+                        b = MUI_NewObject((char*)"UP-Panel.mcc", UPA_Panel_Role, (ULONG)UPV_Panel_Role_Surface, MUIA_Group_Child, (ULONG)b, /* pages on the SURFACE paper like the tabs */
                                           MUIA_Group_Child, (ULONG)label("Page one", UPV_Text_Tone_Normal),
                                           MUIA_Group_Child, (ULONG)label("Page two", UPV_Text_Tone_Normal), TAG_DONE);
                     }
