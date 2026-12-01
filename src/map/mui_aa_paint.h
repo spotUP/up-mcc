@@ -14,6 +14,7 @@ extern "C" {
 typedef struct mui_aa_paint_ops {
     void* ctx;
     int tc;
+    int aspect_q8; /* the screen pixel aspect (up_pixel_aspect_q8): round corners take up_rows(radius) rows */
     void (*rect_rgb)(void* ctx, int x0, int y0, int x1, int y1, uint32_t rgb);
     void (*rect_pen)(void* ctx, int x0, int y0, int x1, int y1, long pen);
     long (*pen)(void* ctx, uint32_t rgb);

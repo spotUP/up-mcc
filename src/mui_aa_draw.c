@@ -487,6 +487,7 @@ static void bind_init(mui_aa_paint_ops* ops, struct paint_bind* b, aa_ctx* c, st
     b->rp = rp;
     ops->ctx = b;
     ops->tc = c->tc;
+    ops->aspect_q8 = c->aspect_q8;
     ops->rect_rgb = bind_rect_rgb;
     ops->rect_pen = bind_rect_pen;
     ops->pen = bind_pen;

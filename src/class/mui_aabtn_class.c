@@ -138,7 +138,8 @@ static ULONG aabtn_askminmax(struct IClass* cl, Object* obj, struct MUIP_AskMinM
          * metrics tier; a literal pixel square was taller than the PAL tab strip it sits beside. */
         int fw = d->fixed_w;
         if (fw == 0 && d->flat && d->icon_only) {
-            fw = d->fixed_h != 0 ? d->fixed_h : d->minh; /* the height decides: a wider square grew the row past the strip */
+            fw = (d->fixed_h != 0 ? d->fixed_h : d->minh) * d->m.aspect_q8 / 256; /* the height decides: a wider square grew the row past
+                                                                               * the strip; as columns, so it is square on tall pixels */
         }
         mui_aabtn_minmax((uint32_t)d->minw, (uint32_t)d->minh, (uint32_t)fw, (uint32_t)d->fixed_h, d->role == MUI_AA_ROLE_TOGGLE, &bx); /* I973b */
     }
@@ -234,7 +235,7 @@ static ULONG aabtn_draw(struct IClass* cl, Object* obj, struct MUIP_Draw* msg) {
     w = _mwidth(obj);
     h = _mheight(obj);
     state = aabtn_state(obj, d);
-    rad = (d->flat && w == h) ? w / 2 : d->m.radius; /* a flat square button is a circle */
+    rad = (d->flat && w == h * d->m.aspect_q8 / 256) ? w / 2 : d->m.radius; /* a flat physically square button is a circle */
     aabtn_face(d, state, &face, &text);
     if (d->role == MUI_AA_ROLE_TOGGLE) {
         /* AACheck: the paint plan (mui_aa_check_plan) draws corners, outline and face; the checked box is ACCENT with the ACCENT_TEXT check icon. */
