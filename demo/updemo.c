@@ -487,9 +487,8 @@ static int demo_body(int argc, char** argv) {
                 demo_drop(obj, 2);
                 root = MUI_NewObject((char*)"UP-Panel.mcc", UPA_Panel_Role, (ULONG)UPV_Panel_Role_Panel, MUIA_Group_Child, (ULONG)title_row(&quit_btn),
                                      MUIA_Group_Child, (ULONG)box(TRUE, ctl, obj[4], pbk, NULL, NULL, NULL), MUIA_Group_Child, (ULONG)lib, TAG_DONE);
-            } else { /* 256 lines: controls and playback side by side, the tabs with a page each; no heading (the title bar names it), list,
-                      * Surface panel or welcome line. With the heading and stacked slider labels the root needed 251 px, more than the 256 line
-                      * screen leaves inside the window, and MUI refused to open it. */
+            } else { /* 256 lines: title row, controls and playback side by side, the tabs with a page each; no list, Surface panel or
+                      * welcome line. The borderless window has no title bar, so the title row fits where the bar used to be. */
                 for (i = 11; i < CLASS_COUNT; i++) {
                     demo_drop(obj, i);
                 }
@@ -498,11 +497,10 @@ static int demo_body(int argc, char** argv) {
                 demo_drop(obj, 10);
                 /* The card row keeps its minimum height (VertWeight 0) and both cards stretch to it, so they are top-aligned and equal; the
                  * tabs card ends in a spacer and takes the rest of the screen, so no slack becomes gaps between the rows. */
-                root = MUI_NewObject((char*)"UP-Panel.mcc", UPA_Panel_Role, (ULONG)UPV_Panel_Role_Panel, MUIA_Group_Child,
+                root = MUI_NewObject((char*)"UP-Panel.mcc", UPA_Panel_Role, (ULONG)UPV_Panel_Role_Panel, MUIA_Group_Child, (ULONG)title_row(&quit_btn),
+                                     MUIA_Group_Child,
                                      (ULONG)MUI_NewObject((char*)MUIC_Group, MUIA_Group_Horiz, (ULONG)TRUE, MUIA_FillArea, (ULONG)FALSE, MUIA_VertWeight, 0UL,
-                                                          MUIA_Group_Child, (ULONG)ctl, MUIA_Group_Child, (ULONG)obj[4], MUIA_Group_Child, (ULONG)pbk,
-                                                          /* no heading row at 256 lines: the close button tops the card row */
-                                                          MUIA_Group_Child, (ULONG)box(FALSE, (quit_btn = close_button()), spacer(), NULL, NULL, NULL, NULL), TAG_DONE),
+                                                          MUIA_Group_Child, (ULONG)ctl, MUIA_Group_Child, (ULONG)obj[4], MUIA_Group_Child, (ULONG)pbk, TAG_DONE),
                                      MUIA_Group_Child,
                                      (ULONG)MUI_NewObject((char*)"UP-Panel.mcc", UPA_Panel_Role, (ULONG)UPV_Panel_Role_Raised, MUIA_Group_Child,
                                                           (ULONG)box(FALSE, obj[3], tab_pages(obj[3]), spacer(), NULL, NULL, NULL), TAG_DONE),
