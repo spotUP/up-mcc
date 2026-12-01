@@ -327,16 +327,12 @@ target_link_libraries(up_mcc_prefs PRIVATE sel_mcc_static)
 target_link_options(up_mcc_prefs PRIVATE -nostartfiles)
 up_mcc_lib_skeleton(up_mcc_prefs ${MCC_PREFS_VERSION})
 up_check_no_store(up_mcc_prefs)
-add_custom_target(up_mcc_classes DEPENDS up_mcc_Button up_mcc_Text up_mcc_Panel up_mcc_Tabs up_mcc_Balance up_mcc_Slider up_mcc_Progress
-  up_mcc_Cycle up_mcc_Field up_mcc_Scroller up_mcc_List up_mcc_Checkmark up_mcc_Radio up_mcc_Popstring up_mcc_Poplist up_mcc_Numericbutton up_mcc_Scale up_mcc_Colorfield up_mcc_Palette up_mcc_Image up_mcc_Menu up_mcc_Virtgroup up_mcc_Scrollgroup up_mcc_Textarea up_mcc_Dirlist up_mcc_Volumelist up_mcc_Scrmodelist up_mcc_Rectangle up_mcc_Floattext up_mcc_Knob up_mcc_Levelmeter up_mcc_Popobject up_mcc_Popasl up_mcc_Popscreen up_mcc_prefs)
-
-add_dependencies(up_mcc_classes up_mcc_Pendisplay up_mcc_Poppen up_mcc_Penadjust) # MUI gap D
-add_dependencies(up_mcc_classes up_mcc_Imagedisplay up_mcc_Framedisplay up_mcc_Popimage up_mcc_Popframe up_mcc_Imageadjust up_mcc_Frameadjust) # MUI gap E
-add_dependencies(up_mcc_classes up_mcc_Scrollbutton up_mcc_Coloradjust up_mcc_Lamp up_mcc_Crawling) # MUI gaps B2 + B4
-add_dependencies(up_mcc_classes up_mcc_Menustrip)
-add_dependencies(up_mcc_classes up_mcc_Window up_mcc_Application) # MUI gap B6
-add_dependencies(up_mcc_classes up_mcc_Flexgroup up_mcc_Iconimage up_mcc_Qrcode up_mcc_Graph up_mcc_Listtree up_mcc_NList up_mcc_NListtree up_mcc_Thebar) # MUI gap B5
-add_dependencies(up_mcc_classes up_mcc_Bitmap up_mcc_Bodychunk up_mcc_Dtpic up_mcc_Pixmap up_mcc_Rawimage) # MUI gap B1
+# every row of MCC_CLASS_LIBS, from the same list the up_mcc_<Name> foreach builds: a hand list here drifted and left out
+# NBitmap, Register, Title, Busy, Hyperlink, HotkeyString, NFloattext, NBalance, NListview and Aboutbox (row 1335)
+add_custom_target(up_mcc_classes DEPENDS up_mcc_prefs)
+foreach(n ${_mcc_names})
+  add_dependencies(up_mcc_classes up_mcc_${n})
+endforeach()
 
 # I685k: UP-Demo (demo/updemo.c). Headers: the release set staged here (include/mcc/*.h plus the one header up.h needs,
 # selecta/uimodel/tokens.h, which the release archive carries as Developer/include/selecta/uimodel/tokens.h) and the sfdc headers. No Selecta
