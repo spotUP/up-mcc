@@ -24,5 +24,10 @@ long up_ent_pos(long p, long n, long active, long base);
 typedef unsigned long (*up_hook_fn)(void* hook, void* object, void* message);
 /* Call a MUI CompareHook for "a after b": the hook gets entry1 in A1 (the message) and entry2 in A2 (the object). */
 long up_ent_hook_cmp(up_hook_fn call, void* hook, void* a, void* b);
+/* Columns a DisplayHook may fill: MUI and NList allow 64 (NList DISPLAY_ARRAY_MAX), whatever the list draws. */
+#define UP_ENT_DISP_COLS 64
+/* Call a DisplayHook for row (array[-1] = row, e NULL = title row) into a full-size array and return column col,
+ * NULL when the hook left it empty or col is outside 0..UP_ENT_DISP_COLS-1. */
+const char* up_ent_disp_col(up_hook_fn call, void* hook, long row, void* e, long col);
 
 #endif

@@ -1,5 +1,6 @@
 /* up_entries: the MUI List entry model behind UP-List's MUIM_List_* (insert, remove, sort, active tracking). */
 #include <stdio.h>
+#include <stdint.h>
 #include <string.h>
 
 #include "map/up_entries.h"
@@ -34,6 +35,21 @@ static unsigned long fake_cmp_hook(void* hook, void* object, void* message) {
     return (unsigned long)(long)strcmp((const char*)message, (const char*)object);
 }
 static long cmp_hook(void* ctx, void* a, void* b) { return up_ent_hook_cmp(fake_cmp_hook, ctx, a, b); }
+
+/* A DisplayHook that fills every column MUI allows: column k = names[k % 4], array[-1] must hold the row. */
+static long disp_row;
+static unsigned long fake_disp_hook(void* hook, void* object, void* message) {
+    static const char* names[] = {"w", "x", "y", "z"};
+    char** arr = object;
+    int k;
+    (void)hook;
+    (void)message;
+    disp_row = (long)(intptr_t)arr[-1];
+    for (k = 0; k < UP_ENT_DISP_COLS; k++) {
+        arr[k] = (char*)names[k % 4];
+    }
+    return 0;
+}
 
 int main(void) {
     void* ent[16];
@@ -73,6 +89,10 @@ int main(void) {
         up_ent_sort(h, hn, &ha, cmp_hook, NULL);
         CHECK(is(h, hn, "a b c d"));
     }
+    /* a hook filling all 64 columns stays inside the array; columns past it read as NULL */
+    CHECK(strcmp(up_ent_disp_col(fake_disp_hook, NULL, 7, "e", 63), "z") == 0 && disp_row == 7);
+    CHECK(up_ent_disp_col(fake_disp_hook, NULL, -1, NULL, 70) == NULL && disp_row == -1);
+    CHECK(up_ent_disp_col(fake_disp_hook, NULL, 0, "e", -1) == NULL);
     printf(fails ? "[ERROR] mui_list_entries\n" : "[OK] mui_list_entries\n");
     return fails != 0;
 }

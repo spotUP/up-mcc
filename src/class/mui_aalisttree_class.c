@@ -8,6 +8,7 @@
 
 #include "mui_aalisttree_class.h"
 #include "mui_aa_class.h"
+#include "map/up_entries.h"
 
 #include <stdint.h>
 #include <string.h>
@@ -61,13 +62,13 @@ typedef struct aalt_data {
 static struct MUI_CustomClass *g_listtree_class, *g_nlist_class;
 
 /* Ask the DisplayHook for one row: object = char* array (array[-1] = row), message = the entry (NULL = title row). */
+static unsigned long aalt_call_hook(void* hook, void* object, void* message) {
+    return (unsigned long)CallHookPkt((struct Hook*)hook, object, message);
+}
+
 static const char* aalt_cols(aalt_data* d, LONG row, LONG col, APTR e) {
-    char* slot[AALT_COLS + 1];
-    char** arr = slot + 1;
-    memset(slot, 0, sizeof slot);
-    slot[0] = (char*)(intptr_t)row;
-    CallHookPkt(d->disp, arr, e);
-    return col >= 0 && col < AALT_COLS && arr[col] != NULL ? arr[col] : "";
+    const char* s = col < AALT_COLS ? up_ent_disp_col(aalt_call_hook, d->disp, row, e, col) : NULL;
+    return s != NULL ? s : "";
 }
 
 /* ---- Listtree ---- */

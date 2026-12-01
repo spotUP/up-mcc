@@ -1,6 +1,7 @@
 /* See up_entries.h. Behaviour follows Zune list.c (MUIM_List_Insert/Remove/Move/Exchange/Sort). */
 #include "map/up_entries.h"
 
+#include <stdint.h>
 #include <string.h>
 
 long up_ent_inspos(void* const* ent, long n, long active, long pos, void* e, up_ent_cmp_fn cmp, void* ctx) {
@@ -91,4 +92,12 @@ long up_ent_pos(long p, long n, long active, long base) {
 
 long up_ent_hook_cmp(up_hook_fn call, void* hook, void* a, void* b) {
     return (long)call(hook, b, a);
+}
+
+const char* up_ent_disp_col(up_hook_fn call, void* hook, long row, void* e, long col) {
+    char* slot[UP_ENT_DISP_COLS + 1];
+    memset(slot, 0, sizeof slot);
+    slot[0] = (char*)(intptr_t)row;
+    call(hook, slot + 1, e);
+    return col >= 0 && col < UP_ENT_DISP_COLS ? slot[1 + col] : NULL;
 }

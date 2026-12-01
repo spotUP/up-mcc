@@ -463,7 +463,6 @@ static void aalist_draggable(struct IClass* cl, Object* obj, long drag_type) {
 
 /* ---- MUI List entry model (MUIA_List_*, MUIM_List_*): the entry array lives in map/up_entries.c; behaviour follows Zune list.c ---- */
 
-#define AAL_MUI_COLS 64 /* display hook array: MUI allows more columns than UP-List draws, the hook may fill them all */
 
 /* MUIV_List_Active_* to a row (-1 none); a row >= 0 is clamped by the UPA_List_Active path. */
 static long aalist_mui_active(const aalist_data* d, long v) {
@@ -511,10 +510,13 @@ static int aalist_mui_set(aalist_data* d, struct TagItem* tags) {
     return changed;
 }
 
+static unsigned long aalist_call_hook(void* hook, void* object, void* message) {
+    return (unsigned long)CallHookPkt((struct Hook*)hook, object, message);
+}
+
 /* The cell hook of a MUI-model list: DisplayHook output (array[-1] holds the row, entry NULL asks the title), else the entry string. */
 static const char* aalist_ent_cell(struct Hook* hook, Object* obj, UP_ListCell* c) {
     aalist_data* d = hook->h_Data;
-    char* slot[AAL_MUI_COLS + 1];
     APTR e;
     (void)obj;
     if (c->row >= d->n) {
@@ -522,10 +524,7 @@ static const char* aalist_ent_cell(struct Hook* hook, Object* obj, UP_ListCell* 
     }
     e = c->row >= 0 ? d->ent[c->row] : NULL;
     if (d->disp != NULL) {
-        memset(slot, 0, sizeof slot);
-        slot[0] = (char*)(intptr_t)c->row;
-        CallHookPkt(d->disp, slot + 1, e);
-        return c->col >= 0 && c->col < AAL_MUI_COLS ? slot[1 + c->col] : NULL;
+        return up_ent_disp_col(aalist_call_hook, d->disp, c->row, e, c->col);
     }
     if (c->col != 0) {
         return NULL;
@@ -558,10 +557,6 @@ static void aalist_destruct(aalist_data* d, APTR e) {
     } else if (d->des != NULL) {
         CallHookPkt(d->des, d->pool, e);
     }
-}
-
-static unsigned long aalist_call_hook(void* hook, void* object, void* message) {
-    return (unsigned long)CallHookPkt((struct Hook*)hook, object, message);
 }
 
 /* CompareHook gets entry1 in A1 (the message) and entry2 in A2 (the object); without one, string entries sort by Stricmp. */
