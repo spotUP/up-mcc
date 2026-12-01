@@ -1,8 +1,8 @@
 /* UP-Title (gap B3): a themed subclass of the MUI5 Title class (Title.mui, OpenMUI). Title is a horizontal Group whose children are
  * the tab captions; the program pairs it with a page group through MUIA_Group_ActivePage. UP-Title keeps all of Title's behaviour
  * (Clickable, Closable, Newable, Sortable, Position) and only repaints the row as UP-Tabs draws its tabs (owner, rig 5): flat, every chip
- * in the SURFACE paper, the active one marked by the 2 px ACCENT underline (mui_aa_tabs_line / mui_aa_tabs_rgb). On truecolour Title's
- * own MUIM_Draw (the 3D register bevels) is skipped; the captions take SURFACE as their erase colour because UP-Title answers the
+ * in the SURFACE paper, the active one marked by the 2 px ACCENT underline (mui_aa_tabs_line / mui_aa_tabs_rgb). Title's own
+ * MUIM_Draw (the 3D register bevels) is skipped on every screen; the captions take SURFACE as their erase colour because UP-Title answers the
  * UPA_Panel_Self / UPA_Panel_Role query of ctx_bg as a SURFACE panel would.
  * Title.mui is not part of MUI 3.8: there the class cannot be created and UP_NewTitle returns NULL. */
 #include "mui_aatitle_class.h"
@@ -21,6 +21,7 @@
 #include <proto/utility.h>
 
 #include "mui_aa.h"
+#include "map/mui_theme.h"
 #include "mui_aa_draw.h"
 
 extern struct Library* MUIMasterBase;
@@ -30,9 +31,13 @@ typedef struct aatitle_data {
 } aatitle_data;
 
 static struct MUI_CustomClass* g_class;
+static char g_bg_spec[40]; /* MUIA_Background string; MUI keeps the pointer, so it lives for the process */
 
 static ULONG aatitle_new(struct IClass* cl, Object* obj, struct opSet* msg) {
-    struct TagItem def[] = {{MUIA_FillArea, (ULONG)FALSE}, {TAG_MORE, (ULONG)(uintptr_t)msg->ops_AttrList}};
+    /* OpenMUI's Group paints the gaps between the captions with the object's background whatever MUIA_FillArea says, so the
+     * background is the SURFACE paper: the nearest pen on a pen screen, the exact colour through MUIM_DrawBackground on truecolour */
+    struct TagItem def[] = {{MUIA_Background, (ULONG)g_bg_spec}, {TAG_MORE, (ULONG)(uintptr_t)msg->ops_AttrList}};
+    mui_theme_bg_spec(mui_theme_tokens()[SEL_GUI_TOKEN_SURFACE], g_bg_spec, sizeof g_bg_spec);
     struct opSet ns = *msg;
     ns.ops_AttrList = def;
     return DoSuperMethodA(cl, obj, (Msg)&ns);
@@ -60,7 +65,10 @@ static ULONG aatitle_cleanup(struct IClass* cl, Object* obj, Msg msg) {
 /* Underline geometry follows Title.mui's chip layout: 4 px around each child, along the row bottom. */
 static ULONG aatitle_draw(struct IClass* cl, Object* obj, struct MUIP_Draw* msg) {
     aatitle_data* d = INST_DATA(cl, obj);
-    if ((msg->flags & (MADF_DRAWOBJECT | MADF_DRAWUPDATE)) && d->aa.tc) {
+    /* OpenMUI's MUI_Redraw sends MUIM_Draw with flags 0 and keeps the real draw flags in mad_Flags until Area's
+     * draw copies them into msg->flags, so read both; MUI 3.8 passes them in msg->flags. */
+    ULONG flags = (msg->flags | _flags(obj)) & (MADF_DRAWOBJECT | MADF_DRAWUPDATE);
+    if (flags != 0) {
         struct List* list = NULL;
         Object *state, *child, *parent = NULL;
         ULONG active = 0;
@@ -71,9 +79,8 @@ static ULONG aatitle_draw(struct IClass* cl, Object* obj, struct MUIP_Draw* msg)
             GetAttr(MUIA_Group_ActivePage, parent, &active);
         }
         GetAttr(MUIA_Group_ChildList, obj, (ULONG*)&list);
-        aa_rect(&d->aa, _rp(obj), _mleft(obj), _mtop(obj), _mright(obj), _mbottom(obj), d->aa.tok[SEL_GUI_TOKEN_SURFACE]);
         /* Title's super (Group) draws the captions; Title__MUIM_Draw itself only adds the bevels and the x / + / < > glyphs.
-         * shortcut: Closable, Newable and overflow glyphs are not drawn on truecolour; draw them here when a program needs them. */
+         * shortcut: Closable, Newable and overflow glyphs are not drawn; draw them here when a program needs them. */
         DoSuperMethodA(cl->cl_Super, obj, (Msg)msg);
         state = list != NULL ? (Object*)list->lh_Head : NULL;
         while (state != NULL && (child = NextObject(&state)) != NULL) {
@@ -134,6 +141,15 @@ static ULONG __attribute__((used)) aatitle_dispatch_c(struct IClass* cl, Object*
     }
     case MUIM_Draw:
         return aatitle_draw(cl, obj, (struct MUIP_Draw*)msg);
+    case MUIM_DrawBackground: {
+        aatitle_data* d = INST_DATA(cl, obj);
+        struct MUIP_DrawBackground* m = (struct MUIP_DrawBackground*)msg;
+        if (d->aa.tc && m->width > 0 && m->height > 0) {
+            aa_rect(&d->aa, _rp(obj), m->left, m->top, m->left + m->width - 1, m->top + m->height - 1, d->aa.tok[SEL_GUI_TOKEN_SURFACE]);
+            return TRUE;
+        }
+        break;
+    }
     }
     return DoSuperMethodA(cl, obj, msg);
 }
