@@ -87,6 +87,8 @@ list(APPEND MCC_CLASS_LIBS "Menustrip|src/class/mui_aamenustrip_class.c|aamenust
 list(APPEND MCC_CLASS_LIBS "Bitmap|src/class/mui_aaimage_class.c|aabitmap_class_desc"
   "Bodychunk|src/class/mui_aaimage_class.c|aabodychunk_class_desc" "Dtpic|src/class/mui_aaimage_class.c|aadtpic_class_desc"
   "Pixmap|src/class/mui_aaimage_class.c|aapixmap_class_desc" "Rawimage|src/class/mui_aaimage_class.c|aarawimage_class_desc")
+# audit gap 5: UP-NBitmap is UP-Image under the NBitmap.mcc name
+list(APPEND MCC_CLASS_LIBS "NBitmap|src/class/mui_aaimage_class.c|aanbitmap_class_desc")
 # MUI gaps B2 + B4: Scrollbutton, Coloradjust (UP-Penadjust in Coloradjust mode), Lamp, Crawling (a scrolling UP-Virtgroup)
 list(APPEND MCC_AMIGA_SOURCES src/class/mui_aascrollbutton_class.c src/class/mui_aalamp_class.c)
 list(APPEND MCC_CLASS_LIBS "Scrollbutton|src/class/mui_aascrollbutton_class.c|aascrollbutton_class_desc"

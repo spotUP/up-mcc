@@ -252,6 +252,28 @@ struct MUI_RawimageData {
     ULONG ri_Data[1];
 };
 #endif
+/* UP-NBitmap: UP-Image under the NBitmap.mcc name (public ids of NBitmap_mcc.h). Normal is a file name (Type File) or pixel data
+ * (CLUT8 / RGB24 / ARGB32, drawn as UP-Pixmap); Label, Button, Ghosted, Selected, MaxWidth, MaxHeight and Alpha are accepted and ignored. */
+#ifndef MUIA_NBitmap_Type
+#define MUIA_NBitmap_Type 0xa94f0000UL      /* I LONG: MUIV_NBitmap_Type_* */
+#define MUIA_NBitmap_Label 0xa94f0001UL     /* I STRPTR: ignored */
+#define MUIA_NBitmap_Button 0xa94f0002UL    /* I BOOL: ignored */
+#define MUIA_NBitmap_Normal 0xa94f0003UL    /* I APTR: file name or pixel data; NOT copied for data, must stay valid */
+#define MUIA_NBitmap_Ghosted 0xa94f0004UL   /* I APTR: ignored */
+#define MUIA_NBitmap_Selected 0xa94f0005UL  /* I APTR: ignored */
+#define MUIA_NBitmap_Width 0xa94f0006UL     /* I LONG: pixels per row of the data */
+#define MUIA_NBitmap_Height 0xa94f0007UL    /* I LONG: rows of the data */
+#define MUIA_NBitmap_MaxWidth 0xa94f0008UL  /* I LONG: ignored */
+#define MUIA_NBitmap_MaxHeight 0xa94f0009UL /* I LONG: ignored */
+#define MUIA_NBitmap_CLUT 0xa94f000aUL      /* I ULONG*: 256 0x00RRGGBB entries for CLUT8 */
+#define MUIA_NBitmap_Alpha 0xa94f000bUL     /* I LONG: ignored */
+#define MUIV_NBitmap_Type_File 0
+#define MUIV_NBitmap_Type_DTObject 1
+#define MUIV_NBitmap_Type_CLUT8 2
+#define MUIV_NBitmap_Type_RGB24 3
+#define MUIV_NBitmap_Type_ARGB32 4
+#endif
+#define MUIC_UP_NBitmap "UP-NBitmap.mcc"
 
 /* UP-Menu (MUIC_Menustrip-like, one menu): a UP-Button caption that opens a dark popup list of items under it. Several UP-Menu objects side by
  * side in a horizontal group make a menu strip. One popup window, created at the first open and reused (as UP-Poplist). */
@@ -813,6 +835,7 @@ Object* UP_NewBodychunk(const struct TagItem* tags);
 Object* UP_NewDtpic(const struct TagItem* tags);
 Object* UP_NewPixmap(const struct TagItem* tags);
 Object* UP_NewRawimage(const struct TagItem* tags);
+Object* UP_NewNBitmap(const struct TagItem* tags);
 Object* UP_NewMenu(const struct TagItem* tags);
 Object* UP_NewTextArea(const struct TagItem* tags);
 Object* UP_NewPanel(const struct TagItem* tags);

@@ -59,9 +59,11 @@ typedef struct aaimage_data {
     ULONG got[8];                     /* bit i = pens[i] was obtained and is released at Cleanup */
     UBYTE pens[256];
     aa_ctx aa;
+    int nbtype;     /* MUIA_NBitmap_Type: how MUIA_NBitmap_Normal is read */
+    ULONG nbnormal; /* MUIA_NBitmap_Normal: file name or pixel data, resolved after the tag loop (Type may come later) */
 } aaimage_data;
 
-static struct MUI_CustomClass *g_image_class, *g_bitmap_class, *g_bodychunk_class, *g_dtpic_class, *g_pixmap_class, *g_rawimage_class;
+static struct MUI_CustomClass *g_image_class, *g_bitmap_class, *g_bodychunk_class, *g_dtpic_class, *g_pixmap_class, *g_rawimage_class, *g_nbitmap_class;
 
 static struct BitMap* aaimage_src(aaimage_data* d) {
     return d->remap_bm != NULL ? d->remap_bm : d->user_bm != NULL ? d->user_bm : d->body_bm != NULL ? d->body_bm : d->dt_bm;
@@ -368,7 +370,7 @@ static void aaimage_rawimage(aaimage_data* d, const struct MUI_RawimageData* ri)
 /* Every picture attribute of a tag list into d; TRUE when one was there. */
 static int aaimage_tags(aaimage_data* d, struct TagItem* tags) {
     struct TagItem *state = tags, *ti;
-    int seen = 0;
+    int seen = 0, nb = 0;
     while ((ti = NextTagItem(&state)) != NULL) {
         ULONG v = ti->ti_Data;
         switch (ti->ti_Tag) {
@@ -413,9 +415,32 @@ static int aaimage_tags(aaimage_data* d, struct TagItem* tags) {
         case MUIA_Pixmap_CompressedSize: d->psize = v; break;
         case MUIA_Pixmap_Alpha: break; /* shortcut: global alpha ignored, the picture is drawn opaque; upgrade with alpha blending */
         case MUIA_Rawimage_Data: aaimage_rawimage(d, (const struct MUI_RawimageData*)v); break;
+        case MUIA_NBitmap_Type: d->nbtype = (int)v; nb = 1; break;
+        case MUIA_NBitmap_Normal: d->nbnormal = v; nb = 1; break;
+        case MUIA_NBitmap_Width: d->bw = (int)v; break;
+        case MUIA_NBitmap_Height: d->bh = (int)v; break;
+        case MUIA_NBitmap_CLUT: d->pclut = (const ULONG*)v; break;
+        /* shortcut: Label/Button frame, Ghosted/Selected pictures, MaxWidth/MaxHeight scaling and Alpha are ignored; the Normal
+         * picture is drawn in every state. Upgrade by drawing Selected while MUIA_Selected and Ghosted while MUIA_Disabled. */
+        case MUIA_NBitmap_Label:
+        case MUIA_NBitmap_Button:
+        case MUIA_NBitmap_Ghosted:
+        case MUIA_NBitmap_Selected:
+        case MUIA_NBitmap_MaxWidth:
+        case MUIA_NBitmap_MaxHeight:
+        case MUIA_NBitmap_Alpha: break;
         default: continue;
         }
         seen = 1;
+    }
+    if (nb && d->nbnormal != 0) { /* NBitmap: Type File names a picture file, CLUT8/RGB24/ARGB32 are Pixmap data (format = type - 2) */
+        if (d->nbtype == MUIV_NBitmap_Type_File) {
+            memset(d->file, 0, sizeof d->file);
+            strncpy(d->file, (const char*)d->nbnormal, sizeof d->file - 1);
+        } else if (d->nbtype >= MUIV_NBitmap_Type_CLUT8 && d->nbtype <= MUIV_NBitmap_Type_ARGB32) {
+            d->pdata = (const UBYTE*)d->nbnormal;
+            d->pformat = d->nbtype - MUIV_NBitmap_Type_CLUT8;
+        } /* shortcut: Type DTObject (a caller-made datatype object) draws nothing; upgrade by taking its bitmap via PDTM_* */
     }
     return seen;
 }
@@ -538,9 +563,10 @@ IMAGE_CLASS(aabodychunk, g_bodychunk_class, UP_NewBodychunk)
 IMAGE_CLASS(aadtpic, g_dtpic_class, UP_NewDtpic)
 IMAGE_CLASS(aapixmap, g_pixmap_class, UP_NewPixmap)
 IMAGE_CLASS(aarawimage, g_rawimage_class, UP_NewRawimage)
+IMAGE_CLASS(aanbitmap, g_nbitmap_class, UP_NewNBitmap)
 
 void mui_aaimage_class_free(void) {
-    struct MUI_CustomClass** all[] = {&g_image_class, &g_bitmap_class, &g_bodychunk_class, &g_dtpic_class, &g_pixmap_class, &g_rawimage_class};
+    struct MUI_CustomClass** all[] = {&g_image_class, &g_bitmap_class, &g_bodychunk_class, &g_dtpic_class, &g_pixmap_class, &g_rawimage_class, &g_nbitmap_class};
     for (unsigned i = 0; i < sizeof all / sizeof all[0]; i++) {
         if (*all[i] != NULL) {
             MUI_DeleteCustomClass(*all[i]);

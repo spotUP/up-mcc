@@ -43,6 +43,7 @@ extern const struct aa_class_desc aaimagedisplay_class_desc, aaframedisplay_clas
     aadirlist_class_desc, aavolumelist_class_desc, aascrmodelist_class_desc;
 extern const struct aa_class_desc aamenustrip_class_desc; /* UP-Menustrip */
 extern const struct aa_class_desc aabitmap_class_desc, aabodychunk_class_desc, aadtpic_class_desc, aapixmap_class_desc, aarawimage_class_desc; /* MUI gap B1 */
+extern const struct aa_class_desc aanbitmap_class_desc; /* audit gap 5: UP-Image under the NBitmap.mcc name */
 extern const struct aa_class_desc aaregister_class_desc, aatitle_class_desc; /* B3 */
 extern const struct aa_class_desc aawindow_class_desc, aaapplication_class_desc; /* B6 */
 extern const struct aa_class_desc aaflexgroup_class_desc, aaiconimage_class_desc, aaqrcode_class_desc, aagraph_class_desc, aalisttree_class_desc, aanlist_class_desc,
