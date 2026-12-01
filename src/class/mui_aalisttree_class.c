@@ -500,6 +500,7 @@ static const ULONG nl_attrs[][2] = {
     {MUIA_NList_DestructHook, MUIA_List_DestructHook},
     {MUIA_NList_DisplayHook, MUIA_List_DisplayHook},
     {MUIA_NList_DragSortable, MUIA_List_DragSortable},
+    {MUIA_NList_DropMark, MUIA_List_DropMark},
     {MUIA_NList_Entries, MUIA_List_Entries},
     {MUIA_NList_First, MUIA_List_First},
     {MUIA_NList_Format, MUIA_List_Format},
@@ -893,15 +894,39 @@ static void lt_place(aalt_data* d, lt_node** blk, LONG n, lt_node* p, APTR prev)
     d->nn += n;
 }
 
+/* KeepStructure: the list nodes from the root down to a are found by name under *p, or made there (user data through the
+ * ConstructHook, as InsertStruct does); *p ends on the copy of a. FALSE when a list node cannot be made. */
+static int nlt_keep(Object* obj, aalt_data* d, lt_node* a, lt_node** p) {
+    lt_node* f;
+    if (a == NULL) return 1;
+    if (!nlt_keep(obj, d, a->parent, p)) return 0;
+    {
+        struct MUIP_Listtree_FindName fm = {MUIM_Listtree_FindName, *p, (STRPTR)lt_name(a), MUIV_NListtree_FindName_Flag_SameLevel};
+        f = (lt_node*)(uintptr_t)lt_findname(d, &fm, MUIA_NListtree_FindNameHook);
+    }
+    if (f == NULL) {
+        struct MUIP_Listtree_Insert im = {MUIM_Listtree_Insert, (STRPTR)lt_name(a), a->tn.tn_User, *p,
+                                          (APTR)(intptr_t)MUIV_Listtree_Insert_PrevNode_Tail, TNF_LIST | (a->tn.tn_Flags & TNF_OPEN)};
+        f = (lt_node*)(uintptr_t)lt_insert(obj, d, &im);
+    }
+    *p = f;
+    return f != NULL;
+}
+
 /* MUIM_NListtree_Move and _Copy (same layout): the subtree of the old node goes, or a copy of it with user data through the
- * ConstructHook, into the new list. Returns the moved node or the copy. shortcut: KeepStructure is ignored, the node lands
- * directly in the new list; add when an app needs its parent path rebuilt. */
-static ULONG nlt_move(aalt_data* d, struct MUIP_NListtree_Move* m, int copy) {
+ * ConstructHook, into the new list; with KeepStructure under its parent path rebuilt there (nlt_keep), at the tail. Returns the
+ * moved node or the copy. */
+static ULONG nlt_move(Object* obj, aalt_data* d, struct MUIP_NListtree_Move* m, int copy) {
     lt_node *x = nlt_node(d, m->OldListNode, m->OldTreeNode), *p = lt_listnode(d, m->NewListNode), *q, **blk;
+    APTR prev = m->NewTreeNode;
     LONG i, n, j, k;
     if (x == NULL || (p != NULL && lt_index(d, p) < 0)) return 0;
     for (q = p; !copy && q != NULL; q = q->parent) {
         if (q == x) return 0; /* into its own subtree */
+    }
+    if (m->Flags & MUIV_NListtree_Move_Flag_KeepStructure) { /* same bit as Copy_Flag_KeepStructure */
+        if (!nlt_keep(obj, d, x->parent, &p)) return 0;
+        prev = (APTR)(intptr_t)MUIV_Listtree_Insert_PrevNode_Tail;
     }
     i = lt_index(d, x), n = lt_end(d, i) - i;
     if (!aa_grow((void**)&d->node, &d->ncap, d->nn + (copy ? n : 0), sizeof(lt_node*))) return 0;
@@ -927,7 +952,7 @@ static ULONG nlt_move(aalt_data* d, struct MUIP_NListtree_Move* m, int copy) {
         memmove(&d->node[i], &d->node[i + n], (size_t)(d->nn - i - n) * sizeof(lt_node*));
         d->nn -= n;
     }
-    lt_place(d, blk, n, p, m->NewTreeNode);
+    lt_place(d, blk, n, p, prev);
     x = blk[0];
     FreeVec(blk);
     lt_refresh(d);
@@ -1134,7 +1159,7 @@ static ULONG __attribute__((used)) aanltree_dispatch_c(struct IClass* cl, Object
     }
     case MUIM_NListtree_Move:
     case MUIM_NListtree_Copy:
-        return nlt_move(INST_DATA(cl, obj), (struct MUIP_NListtree_Move*)msg, msg->MethodID == MUIM_NListtree_Copy);
+        return nlt_move(obj, INST_DATA(cl, obj), (struct MUIP_NListtree_Move*)msg, msg->MethodID == MUIM_NListtree_Copy);
     case MUIM_NListtree_Exchange:
         return nlt_exchange(INST_DATA(cl, obj), (struct MUIP_NListtree_Exchange*)msg);
     case MUIM_NListtree_InsertStruct:

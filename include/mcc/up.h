@@ -1215,6 +1215,7 @@ struct MUIP_Listtree_Sort { /* layout as MUIP_NListtree_Sort (nlist NListtree_mc
 #define MUIA_NList_MultiSelect 0x9d51004a  /* I.. LONG: same values as MUIA_Listview_MultiSelect */
 #define MUIA_NList_TitleClick 0x9d51009B   /* ISGN LONG: column of the last title click */
 #define MUIA_NList_DragSortable 0x9d510054 /* ISG BOOL: drag a row to move it */
+#define MUIA_NList_DropMark 0x9d510055     /* ..G LONG: row a sortable drag would land on, -1 none */
 #define MUIA_NList_Active 0x9d51004c       /* ISGN LONG: active row, MUIV_NList_Active_Off none */
 #define MUIA_NList_ConstructHook 0x9d510051 /* I.. only MUIV_NList_ConstructHook_String (copy the strings) is supported */
 #define MUIA_NList_DisplayHook 0x9d510053  /* I.. struct Hook*: object char** array (array[-1] = row), message the entry */
@@ -1394,13 +1395,13 @@ struct MUIP_NListtree_Clear {
 #define MUIA_NListtree_ShowTree 0xfec8121cUL         /* ISG BOOL or MUIV_NListtree_ShowTree_Toggle: indent and sign shown */
 #define MUIA_NListtree_SelectChange 0xfec8121dUL     /* ISGN BOOL: set TRUE (notify) when MUIM_NListtree_Select changes a node */
 #define MUIM_NListtree_Exchange 0xfec81105UL         /* nodes with subtrees swap; neither may hold the other */
-#define MUIM_NListtree_Move 0xfec81106UL             /* KeepStructure ignored: lands directly in NewListNode */
+#define MUIM_NListtree_Move 0xfec81106UL             /* KeepStructure rebuilds the parent path, by name, in NewListNode */
 #define MUIM_NListtree_TestPos 0xfec8110cUL          /* Result: always type None */
 #define MUIM_NListtree_Redraw 0xfec8110dUL
 #define MUIM_NListtree_NextSelected 0xfec81110UL
 #define MUIM_NListtree_MultiTest 0xfec81111UL        /* calls MUIA_NListtree_MultiTestHook (TRUE without one) */
 #define MUIM_NListtree_Select 0xfec81112UL           /* turning on asks MultiTestHook unless Flag_Force */
-#define MUIM_NListtree_Copy 0xfec81113UL             /* the subtree, user data through the ConstructHook; KeepStructure ignored */
+#define MUIM_NListtree_Copy 0xfec81113UL             /* the subtree, user data through the ConstructHook; KeepStructure as Move */
 #define MUIM_NListtree_InsertStruct 0xfec81114UL     /* Flags (1<<11) AllowDuplicates for the leaf */
 #define MUIM_NListtree_Active 0xfec81115UL           /* subclass notify method: returns 0 */
 #define MUIM_NListtree_DoubleClick 0xfec81116UL      /* subclass notify method: returns 0 */

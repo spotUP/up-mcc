@@ -64,6 +64,7 @@ typedef struct aalist_data {
     STRPTR fmt;
     ULONG title_v; /* MUIA_List_Title: TRUE, or the title string of a list without DisplayHook */
     int drag_sort;    /* MUIA_List_DragSortable: a row dragged onto this list moves to the drop row */
+    long drop_mark;   /* MUIA_List_DropMark: the row a sortable drag would land on, -1 when no drag is over the list */
     long title_click; /* UPA_List_TitleClick: column of the last title row click, -1 none */
 } aalist_data;
 
@@ -252,6 +253,16 @@ static void aalist_draw_row(Object* obj, aalist_data* d, struct RastPort* rp, lo
     }
 }
 
+/* The drop mark of a sortable drag: an accent line on the edge of drop_mark the moved row lands next to (MUIM_List_Move). */
+static void aalist_draw_mark(aalist_data* d, struct RastPort* rp, int l, int w, int y, long vis) {
+    long r = d->drop_mark;
+    if (r < d->first || r >= d->first + vis || r >= d->count) {
+        return;
+    }
+    y += (int)(r - d->first) * d->m.row_h + (r > d->active ? d->m.row_h - 2 : 0);
+    aa_round_fill(&d->aa, rp, l, y, w, 2, 0, d->aa.tok[SEL_GUI_TOKEN_ACCENT]);
+}
+
 static ULONG aalist_draw(struct IClass* cl, Object* obj, struct MUIP_Draw* msg) {
     aalist_data* d = INST_DATA(cl, obj);
     struct RastPort* rp;
@@ -294,6 +305,7 @@ static ULONG aalist_draw(struct IClass* cl, Object* obj, struct MUIP_Draw* msg) 
             }
         }
         d->dirty[0] = d->dirty[1] = -1;
+        aalist_draw_mark(d, rp, l, w, y0 + th_h, vis);
         return 0;
     }
     d->dirty[0] = d->dirty[1] = -1;
@@ -317,6 +329,7 @@ static ULONG aalist_draw(struct IClass* cl, Object* obj, struct MUIP_Draw* msg) 
     for (k = 0; k < vis && d->first + k < d->count; k++) {
         aalist_draw_row(obj, d, rp, d->first + k, l, w, y0 + th_h + (int)k * d->m.row_h, n, cw, th, 0);
     }
+    aalist_draw_mark(d, rp, l, w, y0 + th_h, vis);
     return 0;
 }
 
@@ -804,6 +817,7 @@ static ULONG aalist_get(struct IClass* cl, Object* obj, struct opGet* msg) {
     case UPA_List_Disabled: *msg->opg_Storage = d->dis; return TRUE;
     case UPA_List_TitleClick: *msg->opg_Storage = (ULONG)d->title_click; return TRUE;
     case MUIA_List_DragSortable: *msg->opg_Storage = (ULONG)d->drag_sort; return TRUE;
+    case MUIA_List_DropMark: *msg->opg_Storage = (ULONG)d->drop_mark; return TRUE;
     case MUIA_List_Entries: *msg->opg_Storage = (ULONG)(d->mui ? d->n : d->count); return TRUE;
     case MUIA_List_Active: *msg->opg_Storage = (ULONG)d->active; return TRUE;
     case MUIA_List_First: *msg->opg_Storage = (ULONG)d->first; return TRUE;
@@ -895,17 +909,55 @@ static ULONG aalist_dragquery(struct IClass* cl, Object* obj, struct MUIP_DragQu
     return DoSuperMethodA(cl, obj, (Msg)m);
 }
 
-/* shortcut: no drop mark is drawn while dragging (MUIA_List_ShowDropMarks); add one if a sortable list needs it */
+/* The row a sortable drag at window y lands on: past the rows, the last one below them, the first above. */
+static long aalist_drop_row(Object* obj, aalist_data* d, LONG y) {
+    long r = mui_aa_list_row_at(&d->m, (int)(y - _mtop(obj)) - aalist_title_h(d), d->first, d->count);
+    if (r < 0) {
+        r = y > _mtop(obj) + aalist_title_h(d) ? d->n - 1 : 0;
+    }
+    return r;
+}
+
+/* Move the drop mark to r (-1 erases it): the two rows it touches repaint through the hover-row path of aalist_draw. */
+static void aalist_set_mark(Object* obj, aalist_data* d, long r) {
+    if (r == d->drop_mark) {
+        return;
+    }
+    d->dirty[0] = d->drop_mark;
+    d->dirty[1] = r;
+    d->drop_mark = r;
+    if (aa_live(obj)) {
+        aa_redraw(obj, MADF_DRAWUPDATE);
+    }
+}
+
+/* MUIM_DragReport (Zune list.c): draw only when MUI says update, else ask to be called again with it. */
+static ULONG aalist_dragreport(struct IClass* cl, Object* obj, struct MUIP_DragReport* m) {
+    aalist_data* d = INST_DATA(cl, obj);
+    if (m->obj != obj || !d->drag_sort || !d->mui) {
+        return DoSuperMethodA(cl, obj, (Msg)m);
+    }
+    if (!m->update) {
+        return MUIV_DragReport_Refresh;
+    }
+    aalist_set_mark(obj, d, aalist_drop_row(obj, d, m->y));
+    return MUIV_DragReport_Continue;
+}
+
+/* MUIM_DragFinish: the drag left the list or ended, the mark goes. */
+static ULONG aalist_dragfinish(struct IClass* cl, Object* obj, struct MUIP_DragFinish* m) {
+    aalist_set_mark(obj, INST_DATA(cl, obj), -1);
+    return DoSuperMethodA(cl, obj, (Msg)m);
+}
+
 static ULONG aalist_dragdrop(struct IClass* cl, Object* obj, struct MUIP_DragDrop* m) {
     aalist_data* d = INST_DATA(cl, obj);
     long r;
     if (m->obj != obj || !d->drag_sort || !d->mui) {
         return DoSuperMethodA(cl, obj, (Msg)m);
     }
-    r = mui_aa_list_row_at(&d->m, (int)(m->y - _mtop(obj)) - aalist_title_h(d), d->first, d->count);
-    if (r < 0) { /* past the rows: below the last one, above the first */
-        r = m->y > _mtop(obj) + aalist_title_h(d) ? d->n - 1 : 0;
-    }
+    aalist_set_mark(obj, d, -1);
+    r = aalist_drop_row(obj, d, m->y);
     if (d->active >= 0 && r >= 0 && r != d->active) {
         DoMethod(obj, MUIM_List_Move, (ULONG)d->active, (ULONG)r);
     }
@@ -957,6 +1009,7 @@ static ULONG aalist_new(struct IClass* cl, Object* obj, struct opSet* msg) {
     d->def_col = (long)GetTagData(UPA_List_DefClickColumn, 0, t);
     d->drag_type = (long)GetTagData(UPA_List_DragType, 0, t);
     d->title_click = -1;
+    d->drop_mark = -1;
     d->multi = (long)GetTagData(UPA_List_MultiSelect, UPV_List_MultiSelect_None, t);
     aalist_sel_size(d, count);
     if (d->row == NULL && d->cell == NULL) { /* no UP row source: a MUI List with its own entries */
@@ -1046,6 +1099,10 @@ static ULONG __attribute__((used)) aalist_dispatch_c(struct IClass* cl, Object* 
         return aalist_dragquery(cl, obj, (struct MUIP_DragQuery*)msg);
     case MUIM_DragDrop:
         return aalist_dragdrop(cl, obj, (struct MUIP_DragDrop*)msg);
+    case MUIM_DragReport:
+        return aalist_dragreport(cl, obj, (struct MUIP_DragReport*)msg);
+    case MUIM_DragFinish:
+        return aalist_dragfinish(cl, obj, (struct MUIP_DragFinish*)msg);
     }
     return DoSuperMethodA(cl, obj, msg);
 }
