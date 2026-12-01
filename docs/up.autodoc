@@ -3573,10 +3573,10 @@
 *
 ******/
 
-/****** UP-TextArea.mcc/UPA_TextArea_Text ******
+/****** UP-Textarea.mcc/UPA_TextArea_Text ******
 *
 *   NAME
-*       UPA_TextArea_Text -- attribute of UP-TextArea.mcc
+*       UPA_TextArea_Text -- attribute of UP-Textarea.mcc
 *
 *   FUNCTION
 *       STRPTR: the text. A set copies the string in (cut at the capacity); a get returns the object's own NUL terminated buffer, valid until the next edit. Notifies on every change: notify with MUIV_EveryTime, the pointer stays the same
@@ -3588,14 +3588,14 @@
 *       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
 *
 *   SEE ALSO
-*       <mcc/up.h>, UP-TextArea.mcc
+*       <mcc/up.h>, UP-Textarea.mcc
 *
 ******/
 
-/****** UP-TextArea.mcc/UPA_TextArea_MaxLen ******
+/****** UP-Textarea.mcc/UPA_TextArea_MaxLen ******
 *
 *   NAME
-*       UPA_TextArea_MaxLen -- attribute of UP-TextArea.mcc
+*       UPA_TextArea_MaxLen -- attribute of UP-Textarea.mcc
 *
 *   FUNCTION
 *       LONG: capacity in bytes, default 1024 (a value below 1 gives the default); longer text is cut. Fixed at creation, a get returns the capacity
@@ -3607,14 +3607,14 @@
 *       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
 *
 *   SEE ALSO
-*       <mcc/up.h>, UP-TextArea.mcc
+*       <mcc/up.h>, UP-Textarea.mcc
 *
 ******/
 
-/****** UP-TextArea.mcc/UPA_TextArea_Placeholder ******
+/****** UP-Textarea.mcc/UPA_TextArea_Placeholder ******
 *
 *   NAME
-*       UPA_TextArea_Placeholder -- attribute of UP-TextArea.mcc
+*       UPA_TextArea_Placeholder -- attribute of UP-Textarea.mcc
 *
 *   FUNCTION
 *       STRPTR: hint drawn while the text is empty and the object is not active. The string is not copied and must outlive the object
@@ -3626,14 +3626,14 @@
 *       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
 *
 *   SEE ALSO
-*       <mcc/up.h>, UP-TextArea.mcc
+*       <mcc/up.h>, UP-Textarea.mcc
 *
 ******/
 
-/****** UP-TextArea.mcc/UPA_TextArea_Error ******
+/****** UP-Textarea.mcc/UPA_TextArea_Error ******
 *
 *   NAME
-*       UPA_TextArea_Error -- attribute of UP-TextArea.mcc
+*       UPA_TextArea_Error -- attribute of UP-Textarea.mcc
 *
 *   FUNCTION
 *       BOOL: draw the outline in the ERROR token colour, over the focus ring,
@@ -3647,14 +3647,14 @@
 *       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
 *
 *   SEE ALSO
-*       <mcc/up.h>, UP-TextArea.mcc
+*       <mcc/up.h>, UP-Textarea.mcc
 *
 ******/
 
-/****** UP-TextArea.mcc/UPM_TextArea_Redraw ******
+/****** UP-Textarea.mcc/UPM_TextArea_Redraw ******
 *
 *   NAME
-*       UPM_TextArea_Redraw -- method of UP-TextArea.mcc
+*       UPM_TextArea_Redraw -- method of UP-Textarea.mcc
 *
 *   FUNCTION
 *       Method, internal: the window's active object changed, repaint the outline. The class installs the notify on MUIA_Window_ActiveObject itself; callers do not send it
@@ -3666,7 +3666,7 @@
 *       Send with DoMethod; see FUNCTION for the return value.
 *
 *   SEE ALSO
-*       <mcc/up.h>, UP-TextArea.mcc
+*       <mcc/up.h>, UP-Textarea.mcc
 *
 ******/
 
@@ -4618,10 +4618,10 @@
 *
 ******/
 
-/****** UP-TextArea.mcc/UPA_TextArea_LookupCmd ******
+/****** UP-Textarea.mcc/UPA_TextArea_LookupCmd ******
 *
 *   NAME
-*       UPA_TextArea_LookupCmd -- attribute of UP-TextArea.mcc
+*       UPA_TextArea_LookupCmd -- attribute of UP-Textarea.mcc
 *
 *   FUNCTION
 *       STRPTR: command TypeAndSpell runs for each typed word through SystemTags. As in TextEditor.mcc it may be a template whose first %s becomes the word; without %s it runs as "<cmd> <word>". The word is unknown, and DisplayBeep sounds, when the return code is not 0 or the command sets ENV:Found to 0. Copied.
@@ -4633,14 +4633,14 @@
 *       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
 *
 *   SEE ALSO
-*       <mcc/up.h>, UP-TextArea.mcc, UPA_TextArea_SuggestCmd
+*       <mcc/up.h>, UP-Textarea.mcc, UPA_TextArea_SuggestCmd
 *
 ******/
 
-/****** UP-TextArea.mcc/UPA_TextArea_SuggestCmd ******
+/****** UP-Textarea.mcc/UPA_TextArea_SuggestCmd ******
 *
 *   NAME
-*       UPA_TextArea_SuggestCmd -- attribute of UP-TextArea.mcc
+*       UPA_TextArea_SuggestCmd -- attribute of UP-Textarea.mcc
 *
 *   FUNCTION
 *       STRPTR: command for SuggestWord. As in TextEditor.mcc it may be a template whose first %s becomes the word, and the command writes its suggestions to T:Matches, one per line; without %s it runs as "<cmd> <word>" with its output sent to T:Matches. Each press replaces the word with the next line. Copied.
@@ -4652,7 +4652,7 @@
 *       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
 *
 *   SEE ALSO
-*       <mcc/up.h>, UP-TextArea.mcc, UPA_TextArea_LookupCmd
+*       <mcc/up.h>, UP-Textarea.mcc, UPA_TextArea_LookupCmd
 *
 ******/
 
@@ -4781,5 +4781,631 @@
 *
 *   SEE ALSO
 *       <mcc/up.h>, UP-Menu.mcc, UPA_Menu_Cancelled, UPM_Menu_PushClose
+*
+******/
+
+/****** UP-NBitmap.mcc/UP-NBitmap.mcc ******
+*
+*   NAME
+*       UP-NBitmap.mcc -- MUI class
+*
+*   FUNCTION
+*       UP-Image under the NBitmap.mcc name (public ids of NBitmap_mcc.h). Normal is a file name (type File) or pixel data
+*       (CLUT8, RGB24, ARGB32 with Width and Height). Attributes marked ignored are accepted and stored nowhere.
+*
+*   TAGS AND METHODS
+*       Ids from <mcc/up.h>; the letters give the access (I = initial, S = set, G = get) where the header states them.
+*       MUIA_NBitmap_Type = 0xa94f0000UL -- I LONG: MUIV_NBitmap_Type_*
+*       MUIA_NBitmap_Label = 0xa94f0001UL -- I STRPTR: ignored
+*       MUIA_NBitmap_Button = 0xa94f0002UL -- I BOOL: ignored
+*       MUIA_NBitmap_Normal = 0xa94f0003UL -- I APTR: file name or pixel data; NOT copied for data, must stay valid
+*       MUIA_NBitmap_Ghosted = 0xa94f0004UL -- I APTR: ignored
+*       MUIA_NBitmap_Selected = 0xa94f0005UL -- I APTR: ignored
+*       MUIA_NBitmap_Width = 0xa94f0006UL -- I LONG: pixels per row of the data
+*       MUIA_NBitmap_Height = 0xa94f0007UL -- I LONG: rows of the data
+*       MUIA_NBitmap_MaxWidth = 0xa94f0008UL -- I LONG: ignored
+*       MUIA_NBitmap_MaxHeight = 0xa94f0009UL -- I LONG: ignored
+*       MUIA_NBitmap_CLUT = 0xa94f000aUL -- I ULONG*: 256 0x00RRGGBB entries for CLUT8
+*       MUIA_NBitmap_Alpha = 0xa94f000bUL -- I LONG: ignored
+*       MUIV_NBitmap_Type_File = 0
+*       MUIV_NBitmap_Type_DTObject = 1
+*       MUIV_NBitmap_Type_CLUT8 = 2
+*       MUIV_NBitmap_Type_RGB24 = 3
+*       MUIV_NBitmap_Type_ARGB32 = 4
+*
+*   NOTES
+*       Create it with MUI_NewObject("UP-NBitmap.mcc", ...) or UP_NewNBitmap.
+*
+*   SEE ALSO
+*       <mcc/up.h>
+*
+******/
+
+/****** UP-Listtree.mcc/UP-Listtree.mcc ******
+*
+*   NAME
+*       UP-Listtree.mcc -- MUI class
+*
+*   FUNCTION
+*       Third-party Listtree.mcc ids answered by a Group around a UP-List with its UP-Scroller. Nodes are kept in one preorder
+*       array; a row is the name indented two spaces per level, with a plus sign for a closed list node and a minus sign for an
+*       open one. A double click or Return on a list node opens or closes it.
+*
+*   TAGS AND METHODS
+*       Ids from <mcc/up.h>; the letters give the access (I = initial, S = set, G = get) where the header states them.
+*       MUIA_Listtree_Active = 0x80020020 -- ISG struct MUIS_Listtree_TreeNode*: active node, NULL none (notifies)
+*       MUIA_Listtree_Quiet = 0x8002000a -- .S. BOOL: no redraw while TRUE
+*       MUIM_Listtree_GetEntry = 0x8002002b
+*       MUIM_Listtree_Remove = 0x80020012
+*       MUIM_Listtree_Insert = 0x80020011
+*       MUIM_Listtree_Open = 0x8002001e
+*       MUIM_Listtree_Close = 0x8002001f
+*       MUIM_Listtree_GetNr = 0x8002000e
+*       MUIV_Listtree_Insert_ListNode_Root = 0
+*       MUIV_Listtree_Insert_ListNode_Active = (-2)
+*       MUIV_Listtree_Insert_PrevNode_Head = 0
+*       MUIV_Listtree_Insert_PrevNode_Tail = (-1)
+*       MUIV_Listtree_Insert_Flags_Active = (1 << 13)
+*       MUIV_Listtree_GetEntry_ListNode_Root = 0
+*       MUIV_Listtree_GetEntry_ListNode_Active = (-2)
+*       MUIV_Listtree_GetEntry_Position_Head = 0
+*       MUIV_Listtree_GetEntry_Position_Tail = (-1)
+*       MUIV_Listtree_GetEntry_Position_Active = (-2)
+*       MUIV_Listtree_GetEntry_Position_Next = (-3)
+*       MUIV_Listtree_GetEntry_Position_Previous = (-4)
+*       MUIV_Listtree_GetEntry_Position_Parent = (-5)
+*       MUIV_Listtree_Remove_TreeNode_Active = (-2)
+*       MUIV_Listtree_Remove_TreeNode_All = (-3)
+*       MUIV_Listtree_Open_TreeNode_Active = (-2)
+*       MUIV_Listtree_Open_TreeNode_All = (-3)
+*       MUIV_Listtree_Close_TreeNode_Active = (-2)
+*       MUIV_Listtree_Close_TreeNode_All = (-3)
+*       MUIA_Listtree_DoubleClick = 0x8002000d -- ISGN LONG: MUIV_Listtree_DoubleClick_*; notifies the mode on a double click (id: AROS Listtree_mcc.h)
+*       MUIA_Listtree_SortHook = 0x80020010 -- ISG struct Hook* (hook, node1, node2) or MUIV_Listtree_SortHook_*
+*       MUIA_Listtree_Format = 0x80020014 -- I.. STRPTR: only the column count (commas + 1, at most 5) is used
+*       MUIA_Listtree_Title = 0x80020015 -- I.. TRUE = ask the display hook with node NULL, else the STRPTR of column 0
+*       MUIA_Listtree_ConstructHook = 0x80020016 -- I.. struct Hook* (hook, pool NULL, user) returns the user data, or _String
+*       MUIA_Listtree_DestructHook = 0x80020017 -- I.. struct Hook* (hook, pool NULL, user), or _String
+*       MUIA_Listtree_DisplayHook = 0x80020018 -- I.. struct Hook* (hook, char** array (array[-1] = row), tree node or NULL)
+*       MUIM_Listtree_Rename = 0x8002000c
+*       MUIM_Listtree_Sort = 0x80020029 -- as MUI SDK Listtree_mcc.h (m68k-amigaos/include/mui)
+*       MUIM_Listtree_FindName = 0x8002003c
+*       MUIV_Listtree_ConstructHook_String = (-1) -- = MUIV_NListtree_*Hook_String (nlist NListtree_mcc.h)
+*       MUIV_Listtree_DestructHook_String = (-1) -- = MUIV_NListtree_*Hook_String (nlist NListtree_mcc.h)
+*       MUIV_Listtree_SortHook_Head = 0 -- = MUIV_NListtree_CompareHook_* (nlist NListtree_mcc.h, Listtree-compatible)
+*       MUIV_Listtree_SortHook_Tail = (-1)
+*       MUIV_Listtree_SortHook_LeavesTop = (-2)
+*       MUIV_Listtree_SortHook_LeavesMixed = (-3)
+*       MUIV_Listtree_SortHook_LeavesBottom = (-4)
+*       MUIV_Listtree_DoubleClick_Off = (-1) -- = MUIV_NListtree_DoubleClick_* (nlist NListtree_mcc.h, Listtree-compatible)
+*       MUIV_Listtree_DoubleClick_All = (-2) -- notify on every node, a list opens or closes
+*       MUIV_Listtree_DoubleClick_Tree = (-3) -- notify on lists only
+*       MUIV_Listtree_DoubleClick_NoTrigger = (-4) -- notify on every node, lists do not open or close
+*       MUIV_Listtree_DoubleClick_Default = MUIV_Listtree_DoubleClick_All -- UP name for the start value
+*       MUIV_Listtree_FindName_ListNode_Root = 0
+*       MUIV_Listtree_FindName_ListNode_Active = (-2)
+*       MUIV_Listtree_FindName_Flags_Visible = (1 << 14)
+*       MUIV_Listtree_FindName_Flags_SameLevel = (1 << 15)
+*       MUIV_Listtree_Rename_TreeNode_Active = (-2)
+*       MUIV_Listtree_Rename_Flags_User = (1 << 8)
+*       MUIV_Listtree_Rename_Flags_NoRefresh = (1 << 9)
+*       MUIV_Listtree_Insert_PrevNode_Sorted = (-4)
+*
+*   NOTES
+*       Create it with MUI_NewObject("UP-Listtree.mcc", ...).
+*
+*   SEE ALSO
+*       <mcc/up.h>
+*
+******/
+
+/****** UP-NList.mcc/UP-NList.mcc ******
+*
+*   NAME
+*       UP-NList.mcc -- MUI class
+*
+*   FUNCTION
+*       NList.mcc ids answered by a Group around a UP-List with its UP-Scroller. Entries are pointers, or AllocVec'd copies
+*       under MUIV_NList_ConstructHook_String. A display hook gives the column texts; without one an entry is the STRPTR of
+*       column 0. NList extras such as wrapping are ignored.
+*
+*   TAGS AND METHODS
+*       Ids from <mcc/up.h>; the letters give the access (I = initial, S = set, G = get) where the header states them.
+*       MUIA_NList_DoubleClick = 0x9d510047 -- ..GN LONG: row of the last double click or Return (notifies every time)
+*       MUIA_NList_Input = 0x9d510049 -- I.. BOOL: rows can be selected (default TRUE)
+*       MUIA_NList_MultiSelect = 0x9d51004a -- I.. LONG: same values as MUIA_Listview_MultiSelect
+*       MUIA_NList_TitleClick = 0x9d51009B -- ISGN LONG: column of the last title click
+*       MUIA_NList_DragSortable = 0x9d510054 -- ISG BOOL: drag a row to move it
+*       MUIA_NList_DropMark = 0x9d510055 -- ..G LONG: row a sortable drag would land on, -1 none
+*       MUIA_NList_Active = 0x9d51004c -- ISGN LONG: active row, MUIV_NList_Active_Off none
+*       MUIA_NList_ConstructHook = 0x9d510051 -- I.. only MUIV_NList_ConstructHook_String (copy the strings) is supported
+*       MUIA_NList_DisplayHook = 0x9d510053 -- I.. struct Hook*: object char** array (array[-1] = row), message the entry
+*       MUIA_NList_Entries = 0x9d510056 -- ..G LONG
+*       MUIA_NList_First = 0x9d510057 -- ..G LONG: first shown row
+*       MUIA_NList_Format = 0x9d510058 -- I.. STRPTR: only the column count (commas + 1, at most 5) is used
+*       MUIA_NList_Quiet = 0x9d51005f -- .S. BOOL
+*       MUIA_NList_SourceArray = 0x9d510061 -- I.. APTR*: NULL-terminated entries
+*       MUIA_NList_Title = 0x9d510062 -- I.. TRUE = ask the display hook with entry NULL, else the STRPTR of column 0
+*       MUIM_NList_Clear = 0x9d510070
+*       MUIM_NList_Exchange = 0x9d510073 -- layout unverified: pos1, pos2 as MUIM_List_Exchange
+*       MUIM_NList_GetEntry = 0x9d510074
+*       MUIM_NList_Insert = 0x9d510075
+*       MUIM_NList_InsertSingle = 0x9d510076
+*       MUIM_NList_Jump = 0x9d510077 -- layout unverified: pos
+*       MUIM_NList_NextSelected = 0x9d510079 -- layout unverified: as MUIM_List_NextSelected
+*       MUIM_NList_Redraw = 0x9d51007a
+*       MUIM_NList_Remove = 0x9d51007b
+*       MUIM_NList_Select = 0x9d51007c -- layout unverified: as MUIM_List_Select
+*       MUIV_NList_Insert_Top = 0
+*       MUIV_NList_Insert_Active = (-1)
+*       MUIV_NList_Insert_Sorted = (-2)
+*       MUIV_NList_Insert_Bottom = (-3)
+*       MUIV_NList_Remove_First = 0
+*       MUIV_NList_Remove_Active = (-1)
+*       MUIV_NList_Remove_Last = (-2)
+*       MUIV_NList_GetEntry_Active = (-1)
+*       MUIV_NList_Active_Off = (-1)
+*       MUIV_NList_ConstructHook_String = (-1)
+*       MUIA_NList_DestructHook = 0x9d510052 -- IS struct Hook*: as MUIA_List_DestructHook
+*       MUIA_NList_Pool = 0x9d51005c -- IG APTR: as MUIA_List_Pool
+*       MUIA_NList_InsertPosition = 0x9d510059 -- G LONG: index of the last insert
+*       MUIA_NList_Visible = 0x9d510063 -- G LONG: visible rows, -1 while hidden
+*       MUIM_NList_Move = 0x9d510078 -- as MUIM_List_Move
+*       MUIM_NList_ReplaceSingle = 0x9d510081
+*       MUIM_NList_InsertSingleWrap = 0x9d510083 -- wrapcol and align are ignored
+*       MUIM_NList_GetPos = 0x9d510096
+*       MUIM_NList_SetActive = 0x9d5100A7 -- MUIV_NList_SetActive_Jump_Center is ignored
+*       MUIV_NList_GetPos_Start = (-1)
+*       MUIV_NList_GetPos_End = (-1)
+*       MUIV_NList_SetActive_Entry = (1 << 0)
+*       MUIV_NList_SetActive_Jump_Center = (1 << 1)
+*       MUIA_NList_CompareHook = 0x9d510050 -- ISG struct Hook* (hook, entry1, entry2): < 0 puts entry1 first; without it strings use Stricmp
+*       MUIM_NList_Sort = 0x9d51007d
+*       MUIM_NList_PrevSelected = 0x9d510093 -- NList_mcc.h (amiga-mui nlist master)
+*       MUIV_NList_PrevSelected_Start = (-1)
+*       MUIV_NList_PrevSelected_End = (-1)
+*
+*   NOTES
+*       Create it with MUI_NewObject("UP-NList.mcc", ...).
+*
+*   SEE ALSO
+*       <mcc/up.h>
+*
+******/
+
+/****** UP-NListtree.mcc/UP-NListtree.mcc ******
+*
+*   NAME
+*       UP-NListtree.mcc -- MUI class
+*
+*   FUNCTION
+*       NListtree.mcc ids answered with the same tree engine as UP-Listtree: message layouts, TNF_ flags and MUIV values are
+*       those of the Listtree ids. Hooks are called as NListtree does.
+*
+*   TAGS AND METHODS
+*       Ids from <mcc/up.h>; the letters give the access (I = initial, S = set, G = get) where the header states them.
+*       MUIA_NListtree_Active = 0xfec81201UL -- ISGN struct MUIS_Listtree_TreeNode*: active node, NULL none
+*       MUIA_NListtree_ActiveList = 0xfec81202UL -- ..G list node of the active node, 0 root
+*       MUIA_NListtree_ConstructHook = 0xfec81204UL -- I.. struct Hook* or MUIV_NListtree_ConstructHook_String
+*       MUIA_NListtree_DestructHook = 0xfec81205UL -- I.. struct Hook* or MUIV_NListtree_DestructHook_String
+*       MUIA_NListtree_DisplayHook = 0xfec81206UL -- I.. struct Hook*: message struct MUIP_NListtree_DisplayMessage
+*       MUIA_NListtree_DoubleClick = 0xfec81207UL -- ISGN MUIV_NListtree_DoubleClick_*; notifies the node double clicked
+*       MUIA_NListtree_Format = 0xfec8120bUL -- I.. STRPTR: only the column count (commas + 1, at most 5) is used
+*       MUIA_NListtree_Quiet = 0xfec8120dUL -- .S. BOOL
+*       MUIA_NListtree_CompareHook = 0xfec8120eUL -- IS struct Hook* or MUIV_NListtree_CompareHook_* (= MUIV_Listtree_SortHook_*)
+*       MUIA_NListtree_Title = 0xfec8120fUL -- I.. BOOL: ask the display hook with TreeNode NULL
+*       MUIM_NListtree_Open = 0xfec81101UL
+*       MUIM_NListtree_Close = 0xfec81102UL
+*       MUIM_NListtree_Insert = 0xfec81103UL
+*       MUIM_NListtree_Remove = 0xfec81104UL
+*       MUIM_NListtree_Rename = 0xfec81107UL
+*       MUIM_NListtree_FindName = 0xfec81108UL
+*       MUIM_NListtree_GetEntry = 0xfec81109UL
+*       MUIM_NListtree_GetNr = 0xfec8110aUL
+*       MUIM_NListtree_Sort = 0xfec8110bUL
+*       MUIM_NListtree_Clear = 0xfec8111bUL -- ListNode and Flags are ignored: every node goes
+*       MUIV_NListtree_ConstructHook_String = (-1)
+*       MUIV_NListtree_DestructHook_String = (-1)
+*       MUIV_NListtree_ActiveList_Off = 0
+*       MUIA_NListtree_CloseHook = 0xfec81203UL -- IS. struct Hook*: struct MUIP_NListtree_CloseMessage, after a node closes
+*       MUIA_NListtree_DragDropSort = 0xfec81208UL -- IS. BOOL: stored only (drag sort is UP-List's, not yet the tree's)
+*       MUIA_NListtree_DupNodeName = 0xfec81209UL -- IS. BOOL: stored only, names are always copied
+*       MUIA_NListtree_EmptyNodes = 0xfec8120aUL -- IS. BOOL: stored only
+*       MUIA_NListtree_OpenHook = 0xfec8120cUL -- IS. struct Hook*: struct MUIP_NListtree_OpenMessage, after a node opens
+*       MUIA_NListtree_TreeColumn = 0xfec81210UL -- ISG ULONG: the column showing the tree indent and sign
+*       MUIA_NListtree_AutoVisible = 0xfec81211UL -- ISG MUIV_NListtree_AutoVisible_*: stored only
+*       MUIA_NListtree_FindNameHook = 0xfec81212UL -- IS. struct Hook* (0 on match) or MUIV_NListtree_FindNameHook_*
+*       MUIA_NListtree_MultiSelect = 0xfec81213UL -- I.. MUIV_NListtree_MultiSelect_*: selection is TNF_SELECTED
+*       MUIA_NListtree_MultiTestHook = 0xfec81214UL -- IS. struct Hook*: struct MUIP_NListtree_MultiTestMessage, TRUE allows
+*       MUIA_NListtree_CopyToClipHook = 0xfec81217UL -- IS. struct Hook* (returns STRPTR) or MUIV_NListtree_CopyToClipHook_Default
+*       MUIA_NListtree_DropType = 0xfec81218UL -- ..G MUIV_NListtree_DropType_*: always None
+*       MUIA_NListtree_DropTarget = 0xfec81219UL -- ..G always 0
+*       MUIA_NListtree_DropTargetPos = 0xfec8121aUL -- ..G always 0
+*       MUIA_NListtree_FindUserDataHook = 0xfec8121bUL -- IS. struct Hook* (0 on match) or MUIV_NListtree_FindUserDataHook_*
+*       MUIA_NListtree_ShowTree = 0xfec8121cUL -- ISG BOOL or MUIV_NListtree_ShowTree_Toggle: indent and sign shown
+*       MUIA_NListtree_SelectChange = 0xfec8121dUL -- ISGN BOOL: set TRUE (notify) when MUIM_NListtree_Select changes a node
+*       MUIM_NListtree_Exchange = 0xfec81105UL -- nodes with subtrees swap; neither may hold the other
+*       MUIM_NListtree_Move = 0xfec81106UL -- KeepStructure rebuilds the parent path, by name, in NewListNode
+*       MUIM_NListtree_TestPos = 0xfec8110cUL -- Result: always type None
+*       MUIM_NListtree_Redraw = 0xfec8110dUL
+*       MUIM_NListtree_NextSelected = 0xfec81110UL
+*       MUIM_NListtree_MultiTest = 0xfec81111UL -- calls MUIA_NListtree_MultiTestHook (TRUE without one)
+*       MUIM_NListtree_Select = 0xfec81112UL -- turning on asks MultiTestHook unless Flag_Force
+*       MUIM_NListtree_Copy = 0xfec81113UL -- the subtree, user data through the ConstructHook; KeepStructure as Move
+*       MUIM_NListtree_InsertStruct = 0xfec81114UL -- Flags (1<<11) AllowDuplicates for the leaf
+*       MUIM_NListtree_Active = 0xfec81115UL -- subclass notify method: returns 0
+*       MUIM_NListtree_DoubleClick = 0xfec81116UL -- subclass notify method: returns 0
+*       MUIM_NListtree_PrevSelected = 0xfec81118UL
+*       MUIM_NListtree_CopyToClip = 0xfec81119UL -- CopyToClipHook text, else node name; Unit is ignored: clipboard unit 0
+*       MUIM_NListtree_FindUserData = 0xfec8111aUL
+*       MUIM_NListtree_DropType = 0xfec8111eUL -- *Type = None
+*       MUIM_NListtree_DropDraw = 0xfec8111fUL -- draws nothing
+*       MUIM_NListtree_Construct = 0xfec81120UL
+*       MUIM_NListtree_Destruct = 0xfec81121UL
+*       MUIM_NListtree_Display = 0xfec81122UL
+*       MUIM_NListtree_Compare = 0xfec81123UL
+*       MUIV_NListtree_Active_Off = 0
+*       MUIV_NListtree_Active_Parent = (-2)
+*       MUIV_NListtree_Active_First = (-3)
+*       MUIV_NListtree_Active_FirstVisible = (-4)
+*       MUIV_NListtree_Active_LastVisible = (-5)
+*       MUIV_NListtree_AutoVisible_Off = 0
+*       MUIV_NListtree_AutoVisible_Normal = 1
+*       MUIV_NListtree_AutoVisible_FirstOpen = 2
+*       MUIV_NListtree_AutoVisible_Expand = 3
+*       MUIV_NListtree_CopyToClipHook_Default = 0
+*       MUIV_NListtree_DropType_None = 0
+*       MUIV_NListtree_DropType_Above = 1
+*       MUIV_NListtree_DropType_Below = 2
+*       MUIV_NListtree_DropType_Onto = 3
+*       MUIV_NListtree_DropType_Sorted = 4
+*       MUIV_NListtree_FindNameHook_CaseSensitive = 0
+*       MUIV_NListtree_FindNameHook_CaseInsensitive = (-1)
+*       MUIV_NListtree_FindNameHook_Part = (-2)
+*       MUIV_NListtree_FindNameHook_PartCaseInsensitive = (-3)
+*       MUIV_NListtree_FindNameHook_PointerCompare = (-4)
+*       MUIV_NListtree_FindUserDataHook_CaseSensitive = 0
+*       MUIV_NListtree_FindUserDataHook_CaseInsensitive = (-1)
+*       MUIV_NListtree_FindUserDataHook_Part = (-2)
+*       MUIV_NListtree_FindUserDataHook_PartCaseInsensitive = (-3)
+*       MUIV_NListtree_FindUserDataHook_PointerCompare = (-4)
+*       MUIV_NListtree_MultiSelect_None = 0
+*       MUIV_NListtree_MultiSelect_Default = 1
+*       MUIV_NListtree_MultiSelect_Shifted = 2
+*       MUIV_NListtree_MultiSelect_Always = 3
+*       MUIV_NListtree_ShowTree_Toggle = (-1)
+*       MUIV_NListtree_Exchange_TreeNode1_Head = 0
+*       MUIV_NListtree_Exchange_TreeNode1_Tail = (-1)
+*       MUIV_NListtree_Exchange_TreeNode1_Active = (-2)
+*       MUIV_NListtree_Exchange_TreeNode2_Head = 0
+*       MUIV_NListtree_Exchange_TreeNode2_Tail = (-1)
+*       MUIV_NListtree_Exchange_TreeNode2_Active = (-2)
+*       MUIV_NListtree_Exchange_TreeNode2_Up = (-5)
+*       MUIV_NListtree_Exchange_TreeNode2_Down = (-6)
+*       MUIV_NListtree_FindName_Flag_SameLevel = (1 << 15)
+*       MUIV_NListtree_FindName_Flag_Visible = (1 << 14)
+*       MUIV_NListtree_FindName_Flag_Activate = (1 << 13)
+*       MUIV_NListtree_FindName_Flag_Selected = (1 << 11)
+*       MUIV_NListtree_FindName_Flag_StartNode = (1 << 10)
+*       MUIV_NListtree_FindName_Flag_Reverse = (1 << 9)
+*       MUIV_NListtree_FindUserData_Flag_SameLevel = (1 << 15)
+*       MUIV_NListtree_FindUserData_Flag_Visible = (1 << 14)
+*       MUIV_NListtree_FindUserData_Flag_Activate = (1 << 13)
+*       MUIV_NListtree_FindUserData_Flag_Selected = (1 << 11)
+*       MUIV_NListtree_FindUserData_Flag_StartNode = (1 << 10)
+*       MUIV_NListtree_FindUserData_Flag_Reverse = (1 << 9)
+*       MUIV_NListtree_Move_OldTreeNode_Head = 0
+*       MUIV_NListtree_Move_OldTreeNode_Tail = (-1)
+*       MUIV_NListtree_Move_OldTreeNode_Active = (-2)
+*       MUIV_NListtree_Move_NewTreeNode_Head = 0
+*       MUIV_NListtree_Move_NewTreeNode_Tail = (-1)
+*       MUIV_NListtree_Move_NewTreeNode_Sorted = (-4)
+*       MUIV_NListtree_Move_Flag_KeepStructure = (1 << 13)
+*       MUIV_NListtree_Copy_SourceTreeNode_Head = 0
+*       MUIV_NListtree_Copy_SourceTreeNode_Tail = (-1)
+*       MUIV_NListtree_Copy_SourceTreeNode_Active = (-2)
+*       MUIV_NListtree_Copy_DestTreeNode_Head = 0
+*       MUIV_NListtree_Copy_DestTreeNode_Tail = (-1)
+*       MUIV_NListtree_Copy_DestTreeNode_Sorted = (-4)
+*       MUIV_NListtree_Copy_Flag_KeepStructure = (1 << 13)
+*       MUIV_NListtree_TestPos_Result_None = 0
+*       MUIV_NListtree_Redraw_Active = (-1)
+*       MUIV_NListtree_Redraw_All = (-2)
+*       MUIV_NListtree_Redraw_Flag_Nr = (1 << 15)
+*       MUIV_NListtree_Select_Active = (-1)
+*       MUIV_NListtree_Select_All = (-2)
+*       MUIV_NListtree_Select_Visible = (-3)
+*       MUIV_NListtree_Select_Off = 0
+*       MUIV_NListtree_Select_On = 1
+*       MUIV_NListtree_Select_Toggle = 2
+*       MUIV_NListtree_Select_Ask = 3
+*       MUIV_NListtree_Select_Flag_Force = (1 << 15)
+*       MUIV_NListtree_NextSelected_Start = (-1)
+*       MUIV_NListtree_NextSelected_End = (-1)
+*       MUIV_NListtree_PrevSelected_Start = (-1)
+*       MUIV_NListtree_PrevSelected_End = (-1)
+*       MUIV_NListtree_CopyToClip_Active = (-1)
+*
+*   NOTES
+*       Create it with MUI_NewObject("UP-NListtree.mcc", ...).
+*
+*   SEE ALSO
+*       <mcc/up.h>
+*
+******/
+
+/****** UP-Thebar.mcc/UP-Thebar.mcc ******
+*
+*   NAME
+*       UP-Thebar.mcc -- MUI class
+*
+*   FUNCTION
+*       A horizontal Group of buttons built from MUIA_TheBar_Buttons, answering the TheBar.mcc ids an application uses to drive
+*       its toolbar. Images per state (normal, selected, disabled): brushes, then picture files through UP-Dtpic, then a strip
+*       file cut in cells, then a strip brush cut in cells. A button without any image is an UP-Button. ViewMode, LabelPos and
+*       DragBar are settable.
+*
+*   TAGS AND METHODS
+*       Ids from <mcc/up.h>; the letters give the access (I = initial, S = set, G = get) where the header states them.
+*       MUIM_TheBar_Sort = 0xF76B0236 -- LONG obj[]: button IDs in the new order, ending in -1
+*       MUIA_TheBar_Images = 0xF76B0238 -- I.. struct MUIS_TheBar_Brush**: one brush per image index
+*       MUIA_TheBar_Pics = 0xF76B0239 -- I.. STRPTR*: one file name per image index (loaded by UP-Dtpic), NULL-ended
+*       MUIA_TheBar_PicsDrawer = 0xF76B023A -- I.. STRPTR: drawer joined in front of each Pics name
+*       MUIA_TheBar_Strip = 0xF76B0241 -- I.. STRPTR: picture file (datatypes, ARGB), cells cut by StripRows/Cols/HSpace/VSpace
+*       MUIA_TheBar_StripBrush = 0xF76B0242 -- I.. struct MUIS_TheBar_Brush*: cells cut by StripRows/Cols/HSpace/VSpace
+*       MUIA_TheBar_LabelPos = 0xF76B0245 -- ISG MUIV_TheBar_LabelPos_*: a set moves the labels live
+*       MUIA_TheBar_DragBar = 0xF76B0247 -- ISG BOOL: a grip bar in front of the buttons, added or removed live
+*       MUIA_TheBar_StripRows = 0xF76B025B
+*       MUIA_TheBar_StripCols = 0xF76B025C
+*       MUIA_TheBar_StripHSpace = 0xF76B025D
+*       MUIA_TheBar_StripVSpace = 0xF76B025E
+*       MUIA_TheBar_SelImages = 0xF76B0253 -- I.. struct MUIS_TheBar_Brush**: selected-state images, as Images
+*       MUIA_TheBar_DisImages = 0xF76B0254 -- I.. disabled-state images, as Images
+*       MUIA_TheBar_SelPics = 0xF76B0255 -- I.. STRPTR*: selected-state files, as Pics
+*       MUIA_TheBar_DisPics = 0xF76B0256 -- I.. STRPTR*: disabled-state files, as Pics
+*       MUIA_TheBar_SelStrip = 0xF76B0257 -- I.. STRPTR: selected-state strip file, as Strip
+*       MUIA_TheBar_DisStrip = 0xF76B0258 -- I.. STRPTR: disabled-state strip file, as Strip
+*       MUIA_TheBar_SelStripBrush = 0xF76B0259 -- I.. struct MUIS_TheBar_Brush*: selected-state strip, as StripBrush
+*       MUIA_TheBar_DisStripBrush = 0xF76B025A -- I.. struct MUIS_TheBar_Brush*: disabled-state strip, as StripBrush
+*       MUIV_TheBar_LabelPos_Bottom = 0
+*       MUIV_TheBar_LabelPos_Top = 1
+*       MUIV_TheBar_LabelPos_Right = 2
+*       MUIV_TheBar_LabelPos_Left = 3
+*       MUIM_TheBar_AddButton = 0xF76B022F -- struct MUIP_TheBar_AddButton
+*       MUIM_TheBar_GetObject = 0xF76B0231 -- struct MUIP_TheBar_GetObject: the button Object* of ID
+*       MUIM_TheBar_DoOnButton = 0xF76B0232 -- struct MUIP_TheBar_DoOnButton: method and args sent to the button of ID
+*       MUIM_TheBar_SetAttr = 0xF76B0233 -- struct MUIP_TheBar_SetAttr: MUIV_TheBar_Attr_*
+*       MUIM_TheBar_GetAttr = 0xF76B0234 -- struct MUIP_TheBar_GetAttr
+*       MUIM_TheBar_Clear = 0xF76B0235 -- removes every button
+*       MUIM_TheBar_Remove = 0xF76B0237 -- struct MUIP_TheBar_Remove
+*       MUIM_TheBar_Notify = 0xF76B0239 -- struct MUIP_TheBar_Notify: MUIM_Notify on the button of ID
+*       MUIM_TheBar_NoNotifySetAttr = 0xF76B023B
+*       MUIA_TheBar_Buttons = 0xF76B0237 -- I struct MUIS_TheBar_Button*, img MUIV_TheBar_End ends it; obj is filled
+*       MUIA_TheBar_ViewMode = 0xF76B023B -- ISG: MUIV_TheBar_ViewMode_*; Text = label only, Gfx = image only, TextGfx = both
+*       MUIV_TheBar_Attr_Hide = 0xF76B022C
+*       MUIV_TheBar_Attr_Sleep = 0xF76B022D
+*       MUIV_TheBar_Attr_Disabled = 0xF76B022E
+*       MUIV_TheBar_Attr_Selected = 0xF76B022F
+*       MUIV_TheBar_ViewMode_TextGfx = 0
+*       MUIV_TheBar_ViewMode_Gfx = 1
+*       MUIV_TheBar_ViewMode_Text = 2
+*       MUIV_TheBar_ButtonFlag_NoClick = (1 << 0)
+*       MUIV_TheBar_ButtonFlag_Immediate = (1 << 1)
+*       MUIV_TheBar_ButtonFlag_Toggle = (1 << 2)
+*       MUIV_TheBar_ButtonFlag_Disabled = (1 << 3)
+*       MUIV_TheBar_ButtonFlag_Selected = (1 << 4)
+*       MUIV_TheBar_ButtonFlag_Sleep = (1 << 5)
+*       MUIV_TheBar_ButtonFlag_Hide = (1 << 6)
+*       MUIV_TheBar_End = ((ULONG)-1)
+*       MUIV_TheBar_BarSpacer = ((ULONG)-2)
+*       MUIV_TheBar_ButtonSpacer = ((ULONG)-3)
+*       MUIV_TheBar_ImageSpacer = ((ULONG)-4)
+*
+*   NOTES
+*       Create it with MUI_NewObject("UP-Thebar.mcc", ...).
+*
+*   SEE ALSO
+*       <mcc/up.h>
+*
+******/
+
+/****** UP-Busy.mcc/UP-Busy.mcc ******
+*
+*   NAME
+*       UP-Busy.mcc -- MUI class
+*
+*   FUNCTION
+*       Busy.mcc equivalent: an indeterminate progress bar, an Accent block that slides across a Surface Pressed track.
+*       MUIA_Busy_Speed is the milliseconds between two steps (default 50); MUIV_Busy_Speed_Off stops it and
+*       MUIV_Busy_Speed_User steps only on MUIM_Busy_Move. The timer runs only while the object is shown.
+*
+*   TAGS AND METHODS
+*       Ids from <mcc/up.h>; the letters give the access (I = initial, S = set, G = get) where the header states them.
+*       MUIM_Busy_Move = 0x80020001
+*       MUIA_Busy_ShowHideIH = 0x800200a9
+*       MUIA_Busy_Speed = 0x80020049
+*       MUIV_Busy_Speed_Off = 0
+*       MUIV_Busy_Speed_User = -1
+*
+*   NOTES
+*       Create it with MUI_NewObject("UP-Busy.mcc", ...) or UP_NewBusy.
+*
+*   SEE ALSO
+*       <mcc/up.h>
+*
+******/
+
+/****** UP-Hyperlink.mcc/UP-Hyperlink.mcc ******
+*
+*   NAME
+*       UP-Hyperlink.mcc -- MUI class
+*
+*   FUNCTION
+*       Hyperlink.mcc equivalent: a UP-Text subclass in the Link tone (Accent). The URI is also the text when no
+*       MUIA_Text_Contents is given, and the tooltip. A click sends MUIM_Hyperlink_Follow, which opens the URI through
+*       openurl.library; MUIM_Hyperlink_Copy puts it on the clipboard; Encode and Decode percent-encode and decode.
+*
+*   TAGS AND METHODS
+*       Ids from <mcc/up.h>; the letters give the access (I = initial, S = set, G = get) where the header states them.
+*       MUIA_Hyperlink_URI = 0xfed10033
+*       MUIA_Hyperlink_HoverTip = 0xfed10036
+*       MUIA_Hyperlink_Text = MUIA_Text_Contents
+*       MUIA_Hyperlink_SetMax = MUIA_Text_SetMax
+*       MUIM_Hyperlink_Follow = 0xfed10034
+*       MUIM_Hyperlink_Copy = 0xfed10035
+*       MUIM_Hyperlink_Encode = 0xfed10037
+*       MUIM_Hyperlink_Decode = 0xfed10038
+*       MUIV_Hyperlink_Encode_Count = NULL
+*
+*   NOTES
+*       Create it with MUI_NewObject("UP-Hyperlink.mcc", ...) or UP_NewHyperlink.
+*
+*   SEE ALSO
+*       <mcc/up.h>
+*
+******/
+
+/****** UP-HotkeyString.mcc/UP-HotkeyString.mcc ******
+*
+*   NAME
+*       UP-HotkeyString.mcc -- MUI class
+*
+*   FUNCTION
+*       UP-Field under another name (every MUIA_String_ and MUIA_BetterString_ id). While MUIA_HotkeyString_Snoop is on, key
+*       presses replace the text with the commodities description of the key, for example "lshift control f1".
+*       MUIA_HotkeyString_IX is stored only.
+*
+*   TAGS AND METHODS
+*       Ids from <mcc/up.h>; the letters give the access (I = initial, S = set, G = get) where the header states them.
+*       MUIA_HotkeyString_Snoop = 0xad001000UL
+*       MUIA_HotkeyString_IX = 0xad001002UL
+*
+*   NOTES
+*       Create it with MUI_NewObject("UP-HotkeyString.mcc", ...) or UP_NewHotkeyString.
+*
+*   SEE ALSO
+*       <mcc/up.h>
+*
+******/
+
+/****** UP-NFloattext.mcc/UP-NFloattext.mcc ******
+*
+*   NAME
+*       UP-NFloattext.mcc -- MUI class
+*
+*   FUNCTION
+*       UP-Floattext under the NFloattext.mcc name. Text, SkipChars, TabSize and Justify are the Floattext twins; Align
+*       ALIGN_JUSTIFY (0x0400) justifies, centre and right draw left; GetEntry gives the pos'th wrapped line.
+*
+*   TAGS AND METHODS
+*       Ids from <mcc/up.h>; the letters give the access (I = initial, S = set, G = get) where the header states them.
+*       MUIA_NFloattext_Text = 0x9d5100a1UL -- ISG STRPTR: as MUIA_Floattext_Text
+*       MUIA_NFloattext_SkipChars = 0x9d5100a2UL -- ISG char*: as MUIA_Floattext_SkipChars
+*       MUIA_NFloattext_TabSize = 0x9d5100a3UL -- ISG ULONG: as MUIA_Floattext_TabSize
+*       MUIA_NFloattext_Justify = 0x9d5100a4UL -- ISG BOOL: as MUIA_Floattext_Justify
+*       MUIA_NFloattext_Align = 0x9d5100a5UL -- ISG LONG: ALIGN_JUSTIFY justifies, the rest left
+*       MUIM_NFloattext_GetEntry = 0x9d5100afUL
+*
+*   NOTES
+*       Create it with MUI_NewObject("UP-NFloattext.mcc", ...).
+*
+*   SEE ALSO
+*       <mcc/up.h>
+*
+******/
+
+/****** UP-NBalance.mcc/UP-NBalance.mcc ******
+*
+*   NAME
+*       UP-NBalance.mcc -- MUI class
+*
+*   FUNCTION
+*       UP-Balance under the NBalance.mcc name. MUIA_NBalance_Pointer is accepted and reads Off.
+*
+*   TAGS AND METHODS
+*       Ids from <mcc/up.h>; the letters give the access (I = initial, S = set, G = get) where the header states them.
+*       MUIA_NBalance_Pointer = 0xa95f0000UL -- IS. LONG MUIV_NBalance_Pointer_*: ignored, reads Off
+*       MUIV_NBalance_Pointer_Off = 0
+*       MUIV_NBalance_Pointer_Standard = 1
+*
+*   NOTES
+*       Create it with MUI_NewObject("UP-NBalance.mcc", ...).
+*
+*   SEE ALSO
+*       <mcc/up.h>
+*
+******/
+
+/****** UP-NListview.mcc/UP-NListview.mcc ******
+*
+*   NAME
+*       UP-NListview.mcc -- MUI class
+*
+*   FUNCTION
+*       A Group around a UP-NList, given as MUIA_NListview_NList or made from the NListview's own tags. NList methods, NList
+*       attributes and MUIM_Notify on NList attributes sent to it go to the list. Vert and Horiz scroll bar attributes are
+*       accepted and ignored (the list keeps its one vertical scroller); VSB_Width and HSB_Height read 0.
+*
+*   TAGS AND METHODS
+*       Ids from <mcc/up.h>; the letters give the access (I = initial, S = set, G = get) where the header states them.
+*       MUIA_NListview_NList = 0x9d510020UL -- I.G Object*: the list; a UP-NList is made when none is given
+*       MUIA_NListview_Vert_ScrollBar = 0x9d510021UL -- ISG LONG MUIV_NListview_VSB_*: ignored
+*       MUIA_NListview_Horiz_ScrollBar = 0x9d510022UL -- ISG LONG MUIV_NListview_HSB_*: ignored
+*       MUIA_NListview_VSB_Width = 0x9d510023UL -- ..G LONG: 0
+*       MUIA_NListview_HSB_Height = 0x9d510024UL -- ..G LONG: 0
+*       MUIV_NListview_VSB_Default = 5
+*       MUIV_NListview_HSB_Default = 5
+*
+*   NOTES
+*       Create it with MUI_NewObject("UP-NListview.mcc", ...) or UP_NewNListview.
+*
+*   SEE ALSO
+*       <mcc/up.h>
+*
+******/
+
+/****** UP-Aboutbox.mcc/UP-Aboutbox.mcc ******
+*
+*   NAME
+*       UP-Aboutbox.mcc -- MUI class
+*
+*   FUNCTION
+*       Aboutbox.mcc equivalent: a Window subclass built from UP-Image, UP-Text and UP-Button. Shows the application's Title (or
+*       Version), Copyright, Author and Description, read when the window opens. A Close button and the close gadget set
+*       MUIA_Window_Open FALSE. LogoData and LogoFallbackMode are accepted and ignored.
+*
+*   TAGS AND METHODS
+*       Ids from <mcc/up.h>; the letters give the access (I = initial, S = set, G = get) where the header states them.
+*       MUIA_Aboutbox_Credits = 0xfed10001
+*       MUIA_Aboutbox_LogoData = 0xfed10002
+*       MUIA_Aboutbox_LogoFallbackMode = 0xfed10003
+*       MUIA_Aboutbox_LogoFile = 0xfed10004
+*       MUIA_Aboutbox_Build = 0xfed1001e
+*       MUIV_Aboutbox_LogoFallbackMode_NoLogo = 0
+*       MUIV_Aboutbox_LogoFallbackMode_Auto = MAKE_ID('D', 'E', 'I', '\0')
+*
+*   NOTES
+*       Create it with MUI_NewObject("UP-Aboutbox.mcc", ...) or UP_NewAboutbox.
+*
+*   SEE ALSO
+*       <mcc/up.h>
+*
+******/
+/****** UP-List.mcc/UPA_List_TitleClick ******
+*
+*   NAME
+*       UPA_List_TitleClick -- attribute of UP-List.mcc
+*
+*   FUNCTION
+*       LONG: column of the last title row click. It notifies on every click, also on the same column twice (NList TitleClick).
+*
+*   INPUTS
+*       UPA_List_TitleClick - access G. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-List.mcc
 *
 ******/
