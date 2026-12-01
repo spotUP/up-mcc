@@ -124,6 +124,15 @@
     )
     (copyfiles (source (tackon #src "Themes/OpenMUI/Dark.prefs")) (dest "ENVARC:OpenMUI") (newname "global.prefs"))
     (copyfiles (source (tackon #src "Themes/OpenMUI/Dark.prefs")) (dest "ENV:OpenMUI") (newname "global.prefs"))
+    ; The OpenMUI theme files "Up Rough Dark" and "Up Rough Light" (staged by the release script) go to the Themes drawer of ENVARC: and ENV:OpenMUI.
+    (if (= 2 (exists (tackon #src "Themes/OpenMUI/Themes") (noreq)))
+      (
+        (makedir "ENVARC:OpenMUI/Themes")
+        (makedir "ENV:OpenMUI/Themes")
+        (copyfiles (source (tackon #src "Themes/OpenMUI/Themes")) (dest "ENVARC:OpenMUI/Themes") (pattern "#?.prefs"))
+        (copyfiles (source (tackon #src "Themes/OpenMUI/Themes")) (dest "ENV:OpenMUI/Themes") (pattern "#?.prefs"))
+      )
+    )
   )
 )
 
