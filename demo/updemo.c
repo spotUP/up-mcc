@@ -9,9 +9,9 @@
  * Backend: the demo uses whatever the classes pick. Without ttengine they fall back to PLAIN text; the success criterion is the same
  * (gate item 3), so there is no switch here.
  * Gate item 2 (live theme reload from UP-MCC.mcp, row I685n): the token store and the retheme list live in up-mcc.library, so a
- * Save in the prefs recolours this window. Run: UP-Demo [QUIT | AUTO | HOLD]. No argument: the window stays open until the close
- * gadget. QUIT closes it at once, AUTO after about 3 s (scripted runs), HOLD is the default plus a [RECT] listing of the widget boxes.
- * I1349: the window covers the screen and the content is one of three tiers by screen height (256, 512, 700+ lines), so it opens under MUI 3.8
+ * Save in the prefs recolours this window. Run: UP-Demo [QUIT | AUTO | HOLD]. No argument: the window stays open until its x button,
+ * Esc or Ctrl-C. QUIT closes it at once, AUTO after about 3 s (scripted runs), HOLD is the default plus a [RECT] listing of the widget boxes.
+ * I1349: the window opens on Workbench at 70x80 percent (at least its content minimum) and the content is one of three tiers by screen height (256, 512, 700+ lines), so it opens under MUI 3.8
  * (which refuses a window whose minimum size exceeds the screen) without a Scrollgroup; the program asks for 48 KB of stack (MUI 5 warns below 32000). */
 #include <stdio.h>
 #include <stdlib.h>
@@ -314,7 +314,7 @@ static int demo_tier(void) {
 
 static int demo_body(int argc, char** argv) {
     Object* obj[CLASS_COUNT];
-    Object *app = NULL, *win, *root, *content = NULL;
+    Object *app = NULL, *win, *root, *content = NULL, *quit_btn = NULL;
     ULONG sigs = 0, is_open = 0;
     int quit_now = argc > 1 && argv[1] != NULL && strcmp(argv[1], "QUIT") == 0;
     int hold = argc > 1 && argv[1] != NULL && strcmp(argv[1], "HOLD") == 0;
@@ -497,14 +497,24 @@ static int demo_body(int argc, char** argv) {
         }
         if (root != NULL) {
             content = root;
-            /* borderless like the other UP apps (UpRough ui_amiga.c shell window): an UP-Panel Popup root, no Intuition gadgets */
-            root = MUI_NewObject((char*)"UP-Panel.mcc", UPA_Panel_Role, (ULONG)UPV_Panel_Role_Surface, UPA_Panel_Popup, (ULONG)TRUE, MUIA_Group_Child, (ULONG)content, TAG_DONE);
+            if (mode == 0) { /* the release packer's close button (UpRough ui_amiga.c quit_btn): flat icon-only "x", top right; a column, so no tier gets taller */
+                quit_btn = MUI_NewObject((char*)"UP-Button.mcc", UPA_Button_Role, (ULONG)UPV_Button_Role_Ghost, UPA_Button_Icon, (ULONG) "x",
+                                         UPA_Button_IconOnly, (ULONG)TRUE, UPA_Button_Flat, (ULONG)TRUE, TAG_DONE);
+                if (quit_btn != NULL) {
+                    content = box(TRUE, content, box(FALSE, quit_btn, spacer(), NULL, NULL, NULL, NULL), NULL, NULL, NULL, NULL);
+                }
+            }
+            /* borderless like the other UP apps (UpRough ui_amiga.c shell window): an UP-Panel Popup root, no Intuition gadgets; it resizes from its grip */
+            root = MUI_NewObject((char*)"UP-Panel.mcc", UPA_Panel_Role, (ULONG)UPV_Panel_Role_Surface, UPA_Panel_Popup, (ULONG)TRUE, UPA_Panel_SizeGrip, (ULONG)TRUE,
+                                 MUIA_Group_Child, (ULONG)content, TAG_DONE);
         }
         win = root == NULL ? NULL
                            : MUI_NewObject((char*)MUIC_Window, MUIA_Window_Title, (ULONG) "UP-Demo", MUIA_Window_ID, 0x55504431, MUIA_Window_Borderless, (ULONG)TRUE,
                                            MUIA_Window_DragBar, (ULONG)FALSE, MUIA_Window_CloseGadget, (ULONG)FALSE, MUIA_Window_SizeGadget, (ULONG)FALSE,
-                                           MUIA_Window_DepthGadget, (ULONG)FALSE, MUIA_Window_Width, (ULONG)MUIV_Window_Width_Screen(100),
-                                           MUIA_Window_Height, (ULONG)MUIV_Window_Height_Screen(100),
+                                           MUIA_Window_DepthGadget, (ULONG)FALSE, MUIA_Window_Width, (ULONG)MUIV_Window_Width_Screen(70),
+                                           /* not the whole screen: a borderless window that covered Workbench looked like a screen of its own */
+                                           MUIA_Window_Height, (ULONG)MUIV_Window_Height_Screen(80), MUIA_Window_LeftEdge, (ULONG)MUIV_Window_LeftEdge_Centered,
+                                           MUIA_Window_TopEdge, (ULONG)MUIV_Window_TopEdge_Centered,
                                            MUIA_Window_RootObject, (ULONG)root, TAG_DONE);
         if (win != NULL) {
             app = MUI_NewObject((char*)MUIC_Application, MUIA_Application_Title, (ULONG) "UP-Demo", MUIA_Application_Base,
@@ -523,6 +533,9 @@ static int demo_body(int argc, char** argv) {
             DoMethod(win, MUIM_Notify, MUIA_Window_CloseRequest, TRUE, (ULONG)app, 2UL, MUIM_Application_ReturnID,
                      (ULONG)MUIV_Application_ReturnID_Quit);
             /* no close gadget on a borderless window: Esc quits (Ctrl-C still does from a shell) */
+            if (quit_btn != NULL) {
+                DoMethod(quit_btn, MUIM_Notify, MUIA_Pressed, FALSE, (ULONG)app, 2UL, MUIM_Application_ReturnID, (ULONG)MUIV_Application_ReturnID_Quit);
+            }
             DoMethod(win, MUIM_Notify, MUIA_Window_InputEvent, (ULONG) "esc", (ULONG)app, 2UL, MUIM_Application_ReturnID, (ULONG)MUIV_Application_ReturnID_Quit);
             SetAttrs(win, MUIA_Window_Open, TRUE, TAG_DONE);
             GetAttr(MUIA_Window_Open, win, &is_open);
