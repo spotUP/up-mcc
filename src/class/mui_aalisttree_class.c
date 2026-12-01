@@ -22,7 +22,7 @@
 
 extern struct Library* MUIMasterBase;
 
-enum { AALT_K_TREE, AALT_K_NLIST };
+enum { AALT_K_TREE, AALT_K_NLIST, AALT_K_NLTREE }; /* NLTREE: the tree, entered through the NListtree id tables */
 
 /* private notify targets: the list's active and picked rows land here first */
 #define AALT_Row UP_TAG(UP_CLS_LISTTREE, 0x01)
@@ -57,17 +57,28 @@ typedef struct aalt_data {
     struct Hook *con, *des;   /* Listtree Construct/DestructHook (copy covers the _String values) */
     ULONG sortv;              /* Listtree SortHook: a Hook* or MUIV_Listtree_SortHook_* */
     LONG ltdbl;               /* MUIA_Listtree_DoubleClick mode */
+    Object* self;             /* the object NListtree hooks get */
 } aalt_data;
 
-static struct MUI_CustomClass *g_listtree_class, *g_nlist_class;
+static struct MUI_CustomClass *g_listtree_class, *g_nlist_class, *g_nltree_class;
 
 /* Ask the DisplayHook for one row: object = char* array (array[-1] = row), message = the entry (NULL = title row). */
 static unsigned long aalt_call_hook(void* hook, void* object, void* message) {
     return (unsigned long)CallHookPkt((struct Hook*)hook, object, message);
 }
 
+/* NListtree DisplayHook: hook = the data, object = the array (array[-1] = row), message = the node (NULL = title row). */
+static unsigned long nlt_call_hook(void* hook, void* object, void* message) {
+    static STRPTR pre[UP_ENT_DISP_COLS];
+    aalt_data* d = hook;
+    struct MUIP_NListtree_DisplayMessage m = {MUIA_NListtree_DisplayHook, message, (LONG)(intptr_t)((STRPTR*)object)[-1], object, pre};
+    memset(pre, 0, sizeof pre);
+    return (unsigned long)CallHookPkt(d->disp, d->self, &m);
+}
+
 static const char* aalt_cols(aalt_data* d, LONG row, LONG col, APTR e) {
-    const char* s = col < AALT_COLS ? up_ent_disp_col(aalt_call_hook, d->disp, row, e, col) : NULL;
+    int nlt = d->kind == AALT_K_NLTREE;
+    const char* s = col < AALT_COLS ? up_ent_disp_col(nlt ? nlt_call_hook : aalt_call_hook, nlt ? (void*)d : (void*)d->disp, row, e, col) : NULL;
     return s != NULL ? s : "";
 }
 
@@ -75,12 +86,16 @@ static const char* aalt_cols(aalt_data* d, LONG row, LONG col, APTR e) {
 
 static const char* lt_name(const lt_node* x) { return x->tn.tn_Name != NULL ? (const char*)x->tn.tn_Name : ""; }
 
-static APTR lt_construct(aalt_data* d, APTR u) { /* ConstructHook: (hook, pool NULL, user data) */
+static APTR lt_construct(aalt_data* d, STRPTR name, APTR u) { /* ConstructHook: (hook, pool NULL, user data) */
     if (d->copy && u != NULL) {
         size_t len = strlen((const char*)u) + 1;
         APTR c = AllocVec((ULONG)len, MEMF_ANY);
         if (c != NULL) memcpy(c, u, len);
         return c;
+    }
+    if (d->con != NULL && d->kind == AALT_K_NLTREE) {
+        struct MUIP_NListtree_ConstructMessage m = {MUIA_NListtree_ConstructHook, name, u, NULL, 0};
+        return (APTR)CallHookPkt(d->con, d->self, &m);
     }
     return d->con != NULL ? (APTR)CallHookPkt(d->con, NULL, u) : u;
 }
@@ -88,7 +103,10 @@ static APTR lt_construct(aalt_data* d, APTR u) { /* ConstructHook: (hook, pool N
 static void lt_unuser(aalt_data* d, lt_node* x) { /* DestructHook: (hook, pool NULL, user data) */
     if (x->tn.tn_User != NULL) {
         if (d->copy) FreeVec(x->tn.tn_User);
-        else if (d->des != NULL) CallHookPkt(d->des, NULL, x->tn.tn_User);
+        else if (d->des != NULL && d->kind == AALT_K_NLTREE) {
+            struct MUIP_NListtree_DestructMessage m = {MUIA_NListtree_DestructHook, x->tn.tn_Name, x->tn.tn_User, NULL, 0};
+            CallHookPkt(d->des, d->self, &m);
+        } else if (d->des != NULL) CallHookPkt(d->des, NULL, x->tn.tn_User);
     }
     x->tn.tn_User = NULL;
 }
@@ -103,6 +121,10 @@ static LONG lt_cmp(const aalt_data* d, lt_node* x, lt_node* y) {
     if (s == MUIV_Listtree_SortHook_LeavesTop && lx != ly) return lx ? 1 : -1;
     if (s == MUIV_Listtree_SortHook_LeavesBottom && lx != ly) return lx ? -1 : 1;
     if (s >= MUIV_Listtree_SortHook_LeavesBottom && s <= MUIV_Listtree_SortHook_LeavesTop) return (LONG)Stricmp((CONST_STRPTR)lt_name(x), (CONST_STRPTR)lt_name(y));
+    if (d->kind == AALT_K_NLTREE) { /* NListtree CompareHook */
+        struct MUIP_NListtree_CompareMessage m = {MUIA_NListtree_CompareHook, &x->tn, &y->tn, 0};
+        return (LONG)CallHookPkt((struct Hook*)(uintptr_t)d->sortv, d->self, &m);
+    }
     return (LONG)CallHookPkt((struct Hook*)(uintptr_t)d->sortv, x, y);
 }
 
@@ -196,7 +218,7 @@ static ULONG lt_insert(Object* obj, aalt_data* d, struct MUIP_Listtree_Insert* m
     x->tn.tn_Name = (STRPTR)(x + 1);
     if (len > 0) memcpy(x->tn.tn_Name, m->Name, (size_t)len);
     x->tn.tn_Flags = (UWORD)(m->Flags & (TNF_OPEN | TNF_LIST));
-    x->tn.tn_User = lt_construct(d, m->User);
+    x->tn.tn_User = lt_construct(d, x->tn.tn_Name, m->User);
     if ((LONG)(uintptr_t)m->PrevNode == MUIV_Listtree_Insert_PrevNode_Sorted) {
         for (pos = a; pos < b; pos = lt_end(d, pos)) { /* step over the direct children */
             if (lt_cmp(d, x, d->node[pos]) < 0) break;
@@ -317,7 +339,7 @@ static ULONG lt_rename(aalt_data* d, struct MUIP_Listtree_Rename* m) {
     if (lt_index(d, x) < 0) return 0;
     if (m->Flags & MUIV_Listtree_Rename_Flags_User) {
         lt_unuser(d, x);
-        x->tn.tn_User = lt_construct(d, m->NewName);
+        x->tn.tn_User = lt_construct(d, x->tn.tn_Name, m->NewName);
     } else {
         size_t len = m->NewName != NULL ? strlen((const char*)m->NewName) + 1 : 1;
         STRPTR s = AllocVec((ULONG)len, MEMF_CLEAR);
@@ -395,16 +417,10 @@ static const ULONG nl_methods[][3] = {
 #define NL_COUNT(a) (sizeof(a) / sizeof((a)[0]))
 
 /* The MUI List id for an NList id (a MUI List id given to the NList maps to itself), 0 when the list does not take it. */
-static ULONG nl_attr(ULONG id) {
-    ULONG i;
-    for (i = 0; i < NL_COUNT(nl_attrs); i++) {
-        if (nl_attrs[i][0] == id || nl_attrs[i][1] == id) return nl_attrs[i][1];
-    }
-    return 0;
-}
+static ULONG nl_attr(ULONG id) { return up_ent_idmap((const unsigned long*)nl_attrs[0], NL_COUNT(nl_attrs), 2, id, 1); }
 
-/* A copy of tags with the list's ids translated and the rest dropped; FreeVec it. */
-static struct TagItem* nl_xlat(struct TagItem* tags) {
+/* A copy of tags with ids translated through map (2 words a row, n rows): the rest dropped, or kept with keep; FreeVec it. */
+static struct TagItem* aalt_xlat(struct TagItem* tags, const ULONG* map, long rows, int keep) {
     struct TagItem *t, *w = tags, *out;
     ULONG n = 0;
     while (NextTagItem(&w) != NULL) n++;
@@ -412,8 +428,8 @@ static struct TagItem* nl_xlat(struct TagItem* tags) {
     if (out == NULL) return NULL;
     n = 0, w = tags;
     while ((t = NextTagItem(&w)) != NULL) {
-        ULONG id = nl_attr(t->ti_Tag);
-        if (id != 0) out[n].ti_Tag = id, out[n++].ti_Data = t->ti_Data;
+        ULONG id = up_ent_idmap((const unsigned long*)map, rows, 2, t->ti_Tag, !keep);
+        if (id != 0 || keep) out[n].ti_Tag = id != 0 ? id : t->ti_Tag, out[n++].ti_Data = t->ti_Data;
     }
     out[n].ti_Tag = TAG_DONE, out[n].ti_Data = 0;
     return out;
@@ -433,11 +449,12 @@ static void aalt_tags(Object* obj, struct IClass* cl, aalt_data* d, struct TagIt
         LONG v = (LONG)t->ti_Data;
         switch (t->ti_Tag) {
         case AALT_Row: /* the list's active row moved */
-            if (d->kind == AALT_K_TREE) {
+            if (d->kind != AALT_K_NLIST) {
                 lt_node* x = v >= 0 && v < d->nvis ? d->node[d->vis[v]] : NULL;
                 if (x != d->active) {
                     d->active = x;
-                    SetSuperAttrs(cl, obj, MUIA_Listtree_Active, (ULONG)(uintptr_t)x, MUIA_List_Active, (ULONG)v, TAG_DONE);
+                    SetSuperAttrs(cl, obj, MUIA_Listtree_Active, (ULONG)(uintptr_t)x, MUIA_List_Active, (ULONG)v,
+                                  d->kind == AALT_K_NLTREE ? MUIA_NListtree_Active : TAG_IGNORE, (ULONG)(uintptr_t)x, TAG_DONE);
                 }
             } else { /* the trigger may be a MUIV_List_Active_* value: read the row the list settled on */
                 v = -1;
@@ -449,7 +466,7 @@ static void aalt_tags(Object* obj, struct IClass* cl, aalt_data* d, struct TagIt
             }
             break;
         case AALT_Pick: /* double click or Return */
-            if (d->kind == AALT_K_TREE) {
+            if (d->kind != AALT_K_NLIST) {
                 int list = d->active != NULL && (d->active->tn.tn_Flags & TNF_LIST);
                 if (list && d->ltdbl != MUIV_Listtree_DoubleClick_Off && d->ltdbl != MUIV_Listtree_DoubleClick_NoTrigger) {
                     d->active->tn.tn_Flags ^= TNF_OPEN;
@@ -458,7 +475,8 @@ static void aalt_tags(Object* obj, struct IClass* cl, aalt_data* d, struct TagIt
                 if (d->ltdbl == MUIV_Listtree_DoubleClick_Off || (d->ltdbl == MUIV_Listtree_DoubleClick_Tree && !list)) {
                     SetSuperAttrs(cl, obj, MUIA_Listview_DoubleClick, TRUE, TAG_DONE);
                 } else {
-                    SetSuperAttrs(cl, obj, MUIA_Listtree_DoubleClick, (ULONG)d->ltdbl, MUIA_Listview_DoubleClick, TRUE, TAG_DONE);
+                    SetSuperAttrs(cl, obj, MUIA_Listtree_DoubleClick, (ULONG)d->ltdbl, MUIA_Listview_DoubleClick, TRUE,
+                                  d->kind == AALT_K_NLTREE ? MUIA_NListtree_DoubleClick : TAG_IGNORE, (ULONG)(uintptr_t)d->active, TAG_DONE);
                 }
             } else {
                 d->dbl = v;
@@ -466,7 +484,7 @@ static void aalt_tags(Object* obj, struct IClass* cl, aalt_data* d, struct TagIt
             }
             break;
         case MUIA_Listtree_Active:
-            if (d->kind == AALT_K_TREE) {
+            if (d->kind != AALT_K_NLIST) {
                 lt_node* x = lt_index(d, (lt_node*)t->ti_Data) >= 0 ? (lt_node*)t->ti_Data : NULL;
                 d->active = x;
                 for (x = x != NULL ? x->parent : NULL; x != NULL; x = x->parent) x->tn.tn_Flags |= TNF_OPEN; /* show it */
@@ -482,7 +500,7 @@ static void aalt_tags(Object* obj, struct IClass* cl, aalt_data* d, struct TagIt
         case MUIA_Listtree_Quiet:
             r = d->quiet;
             d->quiet = v != 0;
-            if (r && !d->quiet && d->kind == AALT_K_TREE) lt_refresh(d);
+            if (r && !d->quiet && d->kind != AALT_K_NLIST) lt_refresh(d);
             break;
         }
     }
@@ -505,12 +523,12 @@ static ULONG aalt_new(struct IClass* cl, Object* obj, struct opSet* msg, int kin
     }
     d = INST_DATA(cl, obj);
     memset(d, 0, sizeof *d);
-    d->kind = kind, d->nactive = -1, d->cols = 1;
+    d->kind = kind, d->nactive = -1, d->cols = 1, d->self = obj;
     d->hook.h_Entry = (__typeof__(d->hook.h_Entry))(void (*)(void))HookEntry;
     d->hook.h_SubEntry = (__typeof__(d->hook.h_SubEntry))(void (*)(void))lt_text;
     d->hook.h_Data = d;
     {
-        int tree = kind == AALT_K_TREE;
+        int tree = kind != AALT_K_NLIST;
         const char* f = (const char*)GetTagData(tree ? MUIA_Listtree_Format : MUIA_NList_Format, 0, tags);
         ULONG ti = GetTagData(tree ? MUIA_Listtree_Title : MUIA_NList_Title, 0, tags);
         LONG ch = (LONG)GetTagData(tree ? MUIA_Listtree_ConstructHook : MUIA_NList_ConstructHook, 0, tags);
@@ -540,7 +558,7 @@ static ULONG aalt_new(struct IClass* cl, Object* obj, struct opSet* msg, int kin
         } else { /* no row or cell hook: the UP-List runs the MUI List model with the translated NList tags */
             tl[k].ti_Tag = UPA_List_MultiSelect, tl[k++].ti_Data = GetTagData(MUIA_NList_MultiSelect, UPV_List_MultiSelect_None, tags);
             tl[k].ti_Tag = UPA_List_Input, tl[k++].ti_Data = GetTagData(MUIA_NList_Input, TRUE, tags);
-            xl = nl_xlat(tags);
+            xl = aalt_xlat(tags, nl_attrs[0], NL_COUNT(nl_attrs), 0);
             if (xl == NULL) {
                 CoerceMethod(cl, obj, OM_DISPOSE);
                 return 0;
@@ -576,7 +594,7 @@ static ULONG aalt_new(struct IClass* cl, Object* obj, struct opSet* msg, int kin
     }
     d->list = list;
     /* NList: the MUI List model publishes MUIA_List_Active for clicks, keys and inserts alike */
-    DoMethod(list, MUIM_Notify, kind == AALT_K_TREE ? UPA_List_Active : MUIA_List_Active, MUIV_EveryTime, (ULONG)obj, 3, MUIM_Set, AALT_Row, MUIV_TriggerValue);
+    DoMethod(list, MUIM_Notify, kind != AALT_K_NLIST ? UPA_List_Active : MUIA_List_Active, MUIV_EveryTime, (ULONG)obj, 3, MUIM_Set, AALT_Row, MUIV_TriggerValue);
     DoMethod(list, MUIM_Notify, UPA_List_Picked, MUIV_EveryTime, (ULONG)obj, 3, MUIM_Set, AALT_Pick, MUIV_TriggerValue);
     if (kind == AALT_K_NLIST) GetAttr(MUIA_List_Active, list, (ULONG*)&d->nactive);
     return (ULONG)obj;
@@ -585,7 +603,7 @@ static ULONG aalt_new(struct IClass* cl, Object* obj, struct opSet* msg, int kin
 static ULONG aalt_get(struct IClass* cl, Object* obj, struct opGet* msg) {
     aalt_data* d = INST_DATA(cl, obj);
     ULONG* s = msg->opg_Storage;
-    if (d->kind == AALT_K_TREE) {
+    if (d->kind != AALT_K_NLIST) {
         switch (msg->opg_AttrID) {
         case MUIA_Listtree_Active: *s = (ULONG)(uintptr_t)d->active; return TRUE;
         case MUIA_Listtree_Quiet: *s = (ULONG)d->quiet; return TRUE;
@@ -638,6 +656,19 @@ static ULONG aalt_nlist_method(aalt_data* d, Msg msg, int* done) {
         SetAttrs(d->list, MUIA_List_Active, (ULONG)pos, TAG_DONE);
         return TRUE;
     }
+    case MUIM_NList_PrevSelected: { /* the selected row before *pos (Start: from the last row), End when none */
+        struct MUIP_NList_PrevSelected* m = (APTR)msg;
+        LONG n = 0, on;
+        if (m->pos == NULL) return FALSE;
+        GetAttr(MUIA_List_Entries, d->list, (ULONG*)&n);
+        for (pos = *m->pos == MUIV_NList_PrevSelected_Start || *m->pos > n ? n - 1 : *m->pos - 1; pos >= 0; pos--) {
+            on = 0;
+            DoMethod(d->list, MUIM_List_Select, (ULONG)pos, (ULONG)MUIV_List_Select_Ask, (ULONG)(uintptr_t)&on);
+            if (on) break;
+        }
+        *m->pos = pos >= 0 ? pos : MUIV_NList_PrevSelected_End;
+        return TRUE;
+    }
     case MUIM_NList_ReplaceSingle: {
         struct MUIP_NList_ReplaceSingle* m = (APTR)msg;
         GetAttr(MUIA_List_Active, d->list, (ULONG*)&act);
@@ -680,7 +711,7 @@ static ULONG aalt_dispatch_c(struct IClass* cl, Object* obj, Msg msg, int kind) 
         d = INST_DATA(cl, obj);
         aalt_tags(obj, cl, d, ((struct opSet*)msg)->ops_AttrList);
         if (kind == AALT_K_NLIST && d->list != NULL) {
-            struct TagItem* xl = nl_xlat(((struct opSet*)msg)->ops_AttrList);
+            struct TagItem* xl = aalt_xlat(((struct opSet*)msg)->ops_AttrList, nl_attrs[0], NL_COUNT(nl_attrs), 0);
             if (xl != NULL && xl[0].ti_Tag != TAG_DONE) SetAttrsA(d->list, xl);
             if (xl != NULL) FreeVec(xl);
         }
@@ -689,7 +720,7 @@ static ULONG aalt_dispatch_c(struct IClass* cl, Object* obj, Msg msg, int kind) 
         return aalt_get(cl, obj, (struct opGet*)msg);
     }
     d = INST_DATA(cl, obj);
-    if (kind == AALT_K_TREE) {
+    if (kind != AALT_K_NLIST) {
         switch (msg->MethodID) {
         case MUIM_Listtree_Insert: return lt_insert(obj, d, (struct MUIP_Listtree_Insert*)msg);
         case MUIM_Listtree_Remove: return lt_remove(d, (struct MUIP_Listtree_Remove*)msg);
@@ -711,6 +742,77 @@ static ULONG aalt_dispatch_c(struct IClass* cl, Object* obj, Msg msg, int kind) 
     return DoSuperMethodA(cl, obj, msg);
 }
 
+/* ---- NListtree ---- */
+
+/* NListtree ids with the same meaning, message layout and MUIV values as the Listtree ids (NListtree_mcc.h, OpenMUI/Zune nlist): the
+ * object runs as UP-Listtree. These tables, ActiveList and Clear are the NListtree coverage; other NListtree ids go to the Group. */
+static const ULONG nlt_attrs[][2] = {
+    {MUIA_NListtree_Active, MUIA_Listtree_Active},
+    {MUIA_NListtree_CompareHook, MUIA_Listtree_SortHook},
+    {MUIA_NListtree_ConstructHook, MUIA_Listtree_ConstructHook},
+    {MUIA_NListtree_DestructHook, MUIA_Listtree_DestructHook},
+    {MUIA_NListtree_DisplayHook, MUIA_Listtree_DisplayHook},
+    {MUIA_NListtree_DoubleClick, MUIA_Listtree_DoubleClick},
+    {MUIA_NListtree_Format, MUIA_Listtree_Format},
+    {MUIA_NListtree_Quiet, MUIA_Listtree_Quiet},
+    {MUIA_NListtree_Title, MUIA_Listtree_Title},
+};
+
+/* NListtree method, Listtree method, message size in ULONGs. */
+static const ULONG nlt_methods[][3] = {
+    {MUIM_NListtree_Close, MUIM_Listtree_Close, 4},
+    {MUIM_NListtree_FindName, MUIM_Listtree_FindName, 4},
+    {MUIM_NListtree_GetEntry, MUIM_Listtree_GetEntry, 4},
+    {MUIM_NListtree_GetNr, MUIM_Listtree_GetNr, 3},
+    {MUIM_NListtree_Insert, MUIM_Listtree_Insert, 6},
+    {MUIM_NListtree_Open, MUIM_Listtree_Open, 4},
+    {MUIM_NListtree_Remove, MUIM_Listtree_Remove, 4},
+    {MUIM_NListtree_Rename, MUIM_Listtree_Rename, 4},
+    {MUIM_NListtree_Sort, MUIM_Listtree_Sort, 3},
+};
+
+static ULONG __attribute__((used)) aanltree_dispatch_c(struct IClass* cl, Object* obj, Msg msg) {
+    ULONG w[6] = {0}, r, i;
+    aalt_data* d;
+    switch (msg->MethodID) {
+    case OM_NEW:
+    case OM_SET: { /* the tags with NListtree ids as Listtree ids; the Group's own tags stay */
+        struct opSet s = *(struct opSet*)msg;
+        struct TagItem* xl = aalt_xlat(s.ops_AttrList, nlt_attrs[0], NL_COUNT(nlt_attrs), 1);
+        if (xl == NULL) return 0;
+        s.ops_AttrList = xl;
+        r = aalt_dispatch_c(cl, obj, (Msg)&s, AALT_K_TREE);
+        if (msg->MethodID == OM_NEW && r != 0) ((aalt_data*)INST_DATA(cl, (Object*)r))->kind = AALT_K_NLTREE;
+        FreeVec(xl);
+        return r;
+    }
+    case OM_GET: {
+        struct opGet g = *(struct opGet*)msg;
+        d = INST_DATA(cl, obj);
+        if (g.opg_AttrID == MUIA_NListtree_ActiveList) {
+            *g.opg_Storage = (ULONG)(uintptr_t)lt_listnode(d, (APTR)(intptr_t)-2); /* NULL (ActiveList_Off) for the root */
+            return TRUE;
+        }
+        g.opg_AttrID = up_ent_idmap((const unsigned long*)nlt_attrs[0], NL_COUNT(nlt_attrs), 2, g.opg_AttrID, 1);
+        if (g.opg_AttrID != 0) return aalt_dispatch_c(cl, obj, (Msg)&g, AALT_K_TREE);
+        break;
+    }
+    case MUIM_NListtree_Clear:
+        d = INST_DATA(cl, obj);
+        aalt_clear(d);
+        lt_refresh(d);
+        return 0;
+    }
+    for (i = 0; i < NL_COUNT(nlt_methods); i++) {
+        if (nlt_methods[i][0] == msg->MethodID) {
+            memcpy(w, msg, nlt_methods[i][2] * sizeof(ULONG));
+            w[0] = nlt_methods[i][1];
+            return aalt_dispatch_c(cl, obj, (Msg)w, AALT_K_TREE);
+        }
+    }
+    return aalt_dispatch_c(cl, obj, msg, AALT_K_TREE);
+}
+
 static ULONG __attribute__((used)) aalisttree_dispatch_c(struct IClass* cl, Object* obj, Msg msg) {
     return aalt_dispatch_c(cl, obj, msg, AALT_K_TREE);
 }
@@ -720,14 +822,19 @@ static ULONG __attribute__((used)) aanlist_dispatch_c(struct IClass* cl, Object*
 
 extern ULONG aalisttree_dispatch(void);
 extern ULONG aanlist_dispatch(void);
+extern ULONG aanltree_dispatch(void);
 const struct aa_class_desc aalisttree_class_desc = {MUIC_Group, sizeof(aalt_data), aalisttree_dispatch, &g_listtree_class};
 const struct aa_class_desc aanlist_class_desc = {MUIC_Group, sizeof(aalt_data), aanlist_dispatch, &g_nlist_class};
+const struct aa_class_desc aanltree_class_desc = {MUIC_Group, sizeof(aalt_data), aanltree_dispatch, &g_nltree_class};
 __asm__(".section .text._aalisttree_dispatch,\"ax\"\n.even\n.globl _aalisttree_dispatch\n_aalisttree_dispatch:\n"
         "\tmove.l a1,-(sp)\n\tmove.l a2,-(sp)\n\tmove.l a0,-(sp)\n"
         "\tjbsr _aalisttree_dispatch_c\n\tlea 12(sp),sp\n\trts\n.text\n"
         ".section .text._aanlist_dispatch,\"ax\"\n.even\n.globl _aanlist_dispatch\n_aanlist_dispatch:\n"
         "\tmove.l a1,-(sp)\n\tmove.l a2,-(sp)\n\tmove.l a0,-(sp)\n"
-        "\tjbsr _aanlist_dispatch_c\n\tlea 12(sp),sp\n\trts\n.text\n");
+        "\tjbsr _aanlist_dispatch_c\n\tlea 12(sp),sp\n\trts\n.text\n"
+        ".section .text._aanltree_dispatch,\"ax\"\n.even\n.globl _aanltree_dispatch\n_aanltree_dispatch:\n"
+        "\tmove.l a1,-(sp)\n\tmove.l a2,-(sp)\n\tmove.l a0,-(sp)\n"
+        "\tjbsr _aanltree_dispatch_c\n\tlea 12(sp),sp\n\trts\n.text\n");
 
 static Object* aalt_make(struct MUI_CustomClass** slot, const struct aa_class_desc* desc, const struct TagItem* tags) {
     if (*slot == NULL) {
@@ -747,6 +854,10 @@ Object* UP_NewNList(const struct TagItem* tags) {
     return aalt_make(&g_nlist_class, &aanlist_class_desc, tags);
 }
 
+Object* UP_NewNListtree(const struct TagItem* tags) {
+    return aalt_make(&g_nltree_class, &aanltree_class_desc, tags);
+}
+
 void mui_aalisttree_class_free(void) {
     if (g_listtree_class != NULL) {
         MUI_DeleteCustomClass(g_listtree_class);
@@ -755,5 +866,9 @@ void mui_aalisttree_class_free(void) {
     if (g_nlist_class != NULL) {
         MUI_DeleteCustomClass(g_nlist_class);
         g_nlist_class = NULL;
+    }
+    if (g_nltree_class != NULL) {
+        MUI_DeleteCustomClass(g_nltree_class);
+        g_nltree_class = NULL;
     }
 }

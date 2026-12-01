@@ -1096,6 +1096,7 @@ Object* UP_NewTitle(const struct TagItem* tags);
 #define UP_CLS_THEBAR 0x48
 #define MUIC_UP_Listtree "UP-Listtree.mcc"
 #define MUIC_UP_NList "UP-NList.mcc"
+#define MUIC_UP_NListtree "UP-NListtree.mcc"
 #define MUIC_UP_Thebar "UP-Thebar.mcc"
 #ifndef MUIA_Listtree_Active
 #define MUIA_Listtree_Active 0x80020020 /* ISG struct MUIS_Listtree_TreeNode*: active node, NULL none (notifies) */
@@ -1316,6 +1317,71 @@ struct MUIP_NList_Jump {
     LONG pos;
 };
 #endif
+#ifndef MUIA_NListtree_Active
+/* NListtree.mcc ids UP-NListtree answers (NListtree_mcc.h, OpenMUI/Zune nlist include/mui). Message layouts, TNF_* flags and MUIV
+ * values are those of the Listtree ids above, which UP-NListtree runs them as. Hooks are called as NListtree does:
+ * CallHookPkt(hook, object, message) with the message's HookID the attribute id. */
+#define MUIA_NListtree_Active 0xfec81201UL        /* ISGN struct MUIS_Listtree_TreeNode*: active node, NULL none */
+#define MUIA_NListtree_ActiveList 0xfec81202UL    /* ..G list node of the active node, 0 root */
+#define MUIA_NListtree_ConstructHook 0xfec81204UL /* I.. struct Hook* or MUIV_NListtree_ConstructHook_String */
+#define MUIA_NListtree_DestructHook 0xfec81205UL  /* I.. struct Hook* or MUIV_NListtree_DestructHook_String */
+#define MUIA_NListtree_DisplayHook 0xfec81206UL   /* I.. struct Hook*: message struct MUIP_NListtree_DisplayMessage */
+#define MUIA_NListtree_DoubleClick 0xfec81207UL   /* ISGN MUIV_NListtree_DoubleClick_*; notifies the node double clicked */
+#define MUIA_NListtree_Format 0xfec8120bUL        /* I.. STRPTR: only the column count (commas + 1, at most 5) is used */
+#define MUIA_NListtree_Quiet 0xfec8120dUL         /* .S. BOOL */
+#define MUIA_NListtree_CompareHook 0xfec8120eUL   /* IS struct Hook* or MUIV_NListtree_CompareHook_* (= MUIV_Listtree_SortHook_*) */
+#define MUIA_NListtree_Title 0xfec8120fUL         /* I.. BOOL: ask the display hook with TreeNode NULL */
+#define MUIM_NListtree_Open 0xfec81101UL
+#define MUIM_NListtree_Close 0xfec81102UL
+#define MUIM_NListtree_Insert 0xfec81103UL
+#define MUIM_NListtree_Remove 0xfec81104UL
+#define MUIM_NListtree_Rename 0xfec81107UL
+#define MUIM_NListtree_FindName 0xfec81108UL
+#define MUIM_NListtree_GetEntry 0xfec81109UL
+#define MUIM_NListtree_GetNr 0xfec8110aUL
+#define MUIM_NListtree_Sort 0xfec8110bUL
+#define MUIM_NListtree_Clear 0xfec8111bUL         /* ListNode and Flags are ignored: every node goes */
+#define MUIV_NListtree_ConstructHook_String (-1)
+#define MUIV_NListtree_DestructHook_String (-1)
+#define MUIV_NListtree_ActiveList_Off 0
+struct MUIP_NListtree_ConstructMessage {
+    ULONG HookID;
+    STRPTR Name;
+    APTR UserData, MemPool;
+    ULONG Flags;
+};
+struct MUIP_NListtree_DestructMessage {
+    ULONG HookID;
+    STRPTR Name;
+    APTR UserData, MemPool;
+    ULONG Flags;
+};
+struct MUIP_NListtree_CompareMessage {
+    ULONG HookID;
+    struct MUIS_Listtree_TreeNode *TreeNode1, *TreeNode2;
+    LONG SortType;
+};
+struct MUIP_NListtree_DisplayMessage {
+    ULONG HookID;
+    struct MUIS_Listtree_TreeNode* TreeNode;
+    LONG EntryPos;
+    STRPTR *Array, *Preparse;
+};
+struct MUIP_NListtree_Clear {
+    ULONG MethodID;
+    APTR ListNode;
+    ULONG Flags;
+};
+#endif
+#ifndef MUIM_NList_PrevSelected
+#define MUIM_NList_PrevSelected 0x9d510093 /* NList_mcc.h (amiga-mui nlist master) */
+#define MUIV_NList_PrevSelected_Start (-1)
+#define MUIV_NList_PrevSelected_End (-1)
+struct MUIP_NList_PrevSelected {
+    ULONG MethodID;
+    LONG* pos;
+};
+#endif
 #ifndef MUIA_TheBar_Images
 #define MUIM_TheBar_Sort 0xF76B0236       /* LONG obj[]: button IDs in the new order, ending in -1 */
 #define MUIA_TheBar_Images 0xF76B0238     /* I.. struct MUIS_TheBar_Brush**: one brush per image index */
@@ -1417,6 +1483,7 @@ Object* UP_NewQrcode(const struct TagItem* tags);
 Object* UP_NewGraph(const struct TagItem* tags);
 Object* UP_NewListtree(const struct TagItem* tags);
 Object* UP_NewNList(const struct TagItem* tags);
+Object* UP_NewNListtree(const struct TagItem* tags);
 Object* UP_NewThebar(const struct TagItem* tags);
 #endif
 
