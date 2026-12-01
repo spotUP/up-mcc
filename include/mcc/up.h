@@ -976,7 +976,7 @@ Object* UP_NewMenustrip(const struct TagItem* tags);
 
 /* MUI gaps B2 + B4 (2026-11-30): UP-Scrollbutton (MUIC_Scrollbutton), UP-Coloradjust (MUIC_Coloradjust by name: UP-Penadjust with
  * UPA_Penadjust_Coloradjust), UP-Lamp (MUI5 Lamp.mcc, MUIA_Lamp_* ids), UP-Crawling (MUIC_Crawling: a Virtgroup that scrolls its
- * contents up one pixel per IntuiTick and wraps). */
+ * contents up one pixel per 100 ms and wraps). */
 #define UP_CLS_SCROLLBUTTON 0x3B
 #define UP_CLS_COLORADJUST 0x3C
 #define UP_CLS_LAMP 0x3D

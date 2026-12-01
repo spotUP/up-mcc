@@ -30,7 +30,8 @@ typedef struct aavirtgroup_data {
     int live;    /* between MUIM_Setup and MUIM_Cleanup */
     int shown;   /* between MUIM_Show and MUIM_Hide: only then may the scroll touch the rastport */
     int ticker;  /* UP-Crawling: ticks left before the next line (CRAWL_DELAY at Setup) */
-    struct MUI_EventHandlerNode ehn; /* UP-Crawling: IDCMP_INTUITICKS while shown */
+    Object* app; /* UP-Crawling: non-NULL while the tick timer hangs off the application */
+    struct MUI_InputHandlerNode ihn; /* UP-Crawling: 100 ms timer while shown (IntuiTicks reach only the active window) */
 } aavirtgroup_data;
 
 static struct MUI_CustomClass* g_class;
@@ -256,7 +257,7 @@ static ULONG aavirtgroup_new(struct IClass* cl, Object* obj, struct opSet* ops) 
 static ULONG aavirtgroup_dispatch_any(struct IClass* cl, Object* obj, Msg msg);
 
 /* UP-Crawling (MUI5 Crawling.mcc): a UP-Virtgroup that, CRAWL_DELAY ticks after Setup, scrolls its contents up one pixel per
- * IntuiTick while they are taller than the view, and starts over at the top. No attributes of its own. */
+ * 100 ms timer tick while they are taller than the view, and starts over at the top. No attributes of its own. */
 static ULONG __attribute__((used)) aacrawling_dispatch_c(struct IClass* cl, Object* obj, Msg msg) {
     aavirtgroup_data* d;
     ULONG r;
@@ -269,26 +270,27 @@ static ULONG __attribute__((used)) aacrawling_dispatch_c(struct IClass* cl, Obje
     case MUIM_Show:
         r = aavirtgroup_dispatch_any(cl, obj, msg);
         d = INST_DATA(cl, obj);
-        d->ehn.ehn_Priority = 0, d->ehn.ehn_Flags = 0, d->ehn.ehn_Object = obj, d->ehn.ehn_Class = cl;
-        d->ehn.ehn_Events = IDCMP_INTUITICKS;
-        DoMethod(_win(obj), MUIM_Window_AddEventHandler, (ULONG)&d->ehn);
+        if (d->app == NULL) { /* a timer, as OpenMUI crawling.c: IDCMP_INTUITICKS come only to the active window, so an inactive one never crawled */
+            d->ihn.ihn_Object = obj, d->ihn.ihn_Flags = MUIIHNF_TIMER, d->ihn.ihn_Millis = 100, d->ihn.ihn_Method = UPM_Shared_Fire;
+            d->app = _app(obj);
+            DoMethod(d->app, MUIM_Application_AddInputHandler, (ULONG)&d->ihn);
+        }
         return r;
     case MUIM_Hide:
-        DoMethod(_win(obj), MUIM_Window_RemEventHandler, (ULONG)&((aavirtgroup_data*)INST_DATA(cl, obj))->ehn);
-        return aavirtgroup_dispatch_any(cl, obj, msg);
-    case MUIM_HandleEvent: {
-        struct IntuiMessage* im = ((struct MUIP_HandleEvent*)msg)->imsg;
         d = INST_DATA(cl, obj);
-        if (im == NULL || im->Class != IDCMP_INTUITICKS) {
-            break;
+        if (d->app != NULL) {
+            DoMethod(d->app, MUIM_Application_RemInputHandler, (ULONG)&d->ihn);
+            d->app = NULL;
         }
+        return aavirtgroup_dispatch_any(cl, obj, msg);
+    case UPM_Shared_Fire:
+        d = INST_DATA(cl, obj);
         if (d->ticker > 0) {
             d->ticker--;
         } else if (d->ch > _mheight(obj)) {
             set(obj, UPA_Virtgroup_Top, (ULONG)(d->top + 1 + _mheight(obj) > d->ch ? 0 : d->top + 1));
         }
         return 0;
-    }
     }
     return aavirtgroup_dispatch_any(cl, obj, msg);
 }
