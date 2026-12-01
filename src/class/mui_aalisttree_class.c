@@ -362,13 +362,17 @@ static const ULONG nl_attrs[][2] = {
     {MUIA_NList_Active, MUIA_List_Active},
     {MUIA_NList_CompareHook, MUIA_List_CompareHook},
     {MUIA_NList_ConstructHook, MUIA_List_ConstructHook},
+    {MUIA_NList_DestructHook, MUIA_List_DestructHook},
     {MUIA_NList_DisplayHook, MUIA_List_DisplayHook},
     {MUIA_NList_Entries, MUIA_List_Entries},
     {MUIA_NList_First, MUIA_List_First},
     {MUIA_NList_Format, MUIA_List_Format},
+    {MUIA_NList_InsertPosition, MUIA_List_InsertPosition},
+    {MUIA_NList_Pool, MUIA_List_Pool},
     {MUIA_NList_Quiet, MUIA_List_Quiet},
     {MUIA_NList_SourceArray, MUIA_List_SourceArray},
     {MUIA_NList_Title, MUIA_List_Title},
+    {MUIA_NList_Visible, MUIA_List_Visible},
 };
 
 /* NList method, MUI List method, message size in ULONGs: the MUI List message is a prefix of the NList one. The NList method coverage. */
@@ -378,7 +382,9 @@ static const ULONG nl_methods[][3] = {
     {MUIM_NList_GetEntry, MUIM_List_GetEntry, 3},
     {MUIM_NList_Insert, MUIM_List_Insert, 4},
     {MUIM_NList_InsertSingle, MUIM_List_InsertSingle, 3},
+    {MUIM_NList_InsertSingleWrap, MUIM_List_InsertSingle, 3},
     {MUIM_NList_Jump, MUIM_List_Jump, 2},
+    {MUIM_NList_Move, MUIM_List_Move, 3},
     {MUIM_NList_NextSelected, MUIM_List_NextSelected, 2},
     {MUIM_NList_Redraw, MUIM_List_Redraw, 2},
     {MUIM_NList_Remove, MUIM_List_Remove, 2},
@@ -599,14 +605,57 @@ static ULONG aalt_get(struct IClass* cl, Object* obj, struct opGet* msg) {
 }
 
 /* Forward an NList method to the inner UP-List as its MUI List twin. */
+/* The index of entry e from index from on, -1 when absent. */
+static LONG nl_find(Object* list, APTR e, LONG from) {
+    APTR x;
+    for (; from >= 0; from++) {
+        x = NULL;
+        DoMethod(list, MUIM_List_GetEntry, (ULONG)from, (ULONG)(uintptr_t)&x);
+        if (x == NULL) return -1;
+        if (x == e) return from;
+    }
+    return -1;
+}
+
 static ULONG aalt_nlist_method(aalt_data* d, Msg msg, int* done) {
     ULONG i, w[5] = {0};
+    LONG pos, act = -1;
+    *done = 1;
+    if (d->list == NULL) {
+        *done = 0;
+        return 0;
+    }
+    switch (msg->MethodID) { /* the NList methods with no MUI List twin, built from the list's own methods */
+    case MUIM_NList_GetPos: {
+        struct MUIP_NList_GetPos* m = (APTR)msg;
+        if (m->pos == NULL) return FALSE;
+        *m->pos = nl_find(d->list, m->entry, *m->pos + 1); /* Start is -1, so the search begins at 0 */
+        return TRUE;
+    }
+    case MUIM_NList_SetActive: {
+        struct MUIP_NList_SetActive* m = (APTR)msg;
+        pos = m->flags & MUIV_NList_SetActive_Entry ? nl_find(d->list, (APTR)(intptr_t)m->pos, 0) : m->pos;
+        SetAttrs(d->list, MUIA_List_Active, (ULONG)pos, TAG_DONE);
+        return TRUE;
+    }
+    case MUIM_NList_ReplaceSingle: {
+        struct MUIP_NList_ReplaceSingle* m = (APTR)msg;
+        GetAttr(MUIA_List_Active, d->list, (ULONG*)&act);
+        pos = m->pos == MUIV_NList_Insert_Active ? act : m->pos;
+        APTR x = NULL;
+        if (pos >= 0) DoMethod(d->list, MUIM_List_GetEntry, (ULONG)pos, (ULONG)(uintptr_t)&x);
+        if (m->entry == NULL || x == NULL) return FALSE; /* no entry at pos */
+        DoMethod(d->list, MUIM_List_Remove, (ULONG)pos);
+        DoMethod(d->list, MUIM_List_InsertSingle, (ULONG)(uintptr_t)m->entry, (ULONG)pos);
+        if (act == pos) SetAttrs(d->list, MUIA_List_Active, (ULONG)act, TAG_DONE);
+        return TRUE;
+    }
+    }
     for (i = 0; i < NL_COUNT(nl_methods); i++) {
         if (nl_methods[i][0] == msg->MethodID) {
-            *done = 1;
             memcpy(w, msg, nl_methods[i][2] * sizeof(ULONG));
             w[0] = nl_methods[i][1];
-            return d->list != NULL ? DoMethodA(d->list, (Msg)w) : 0;
+            return DoMethodA(d->list, (Msg)w);
         }
     }
     *done = 0;

@@ -1223,6 +1223,46 @@ struct MUIP_NList_GetEntry {
     APTR* entry;
 };
 #endif
+#ifndef MUIA_NList_DestructHook
+/* NList ids UP-NList passes to its MUI List model (MUI List semantics; NList extras such as wrapping are ignored). */
+#define MUIA_NList_DestructHook 0x9d510052 /* IS struct Hook*: as MUIA_List_DestructHook */
+#define MUIA_NList_Pool 0x9d51005c /* IG APTR: as MUIA_List_Pool */
+#define MUIA_NList_InsertPosition 0x9d510059 /* G LONG: index of the last insert */
+#define MUIA_NList_Visible 0x9d510063 /* G LONG: visible rows, -1 while hidden */
+#define MUIM_NList_Move 0x9d510078 /* as MUIM_List_Move */
+#define MUIM_NList_ReplaceSingle 0x9d510081
+#define MUIM_NList_InsertSingleWrap 0x9d510083 /* wrapcol and align are ignored */
+#define MUIM_NList_GetPos 0x9d510096
+#define MUIM_NList_SetActive 0x9d5100A7 /* MUIV_NList_SetActive_Jump_Center is ignored */
+#define MUIV_NList_GetPos_Start (-1)
+#define MUIV_NList_GetPos_End (-1)
+#define MUIV_NList_SetActive_Entry (1 << 0)
+#define MUIV_NList_SetActive_Jump_Center (1 << 1)
+struct MUIP_NList_Move {
+    ULONG MethodID;
+    LONG from, to;
+};
+struct MUIP_NList_ReplaceSingle {
+    ULONG MethodID;
+    APTR entry;
+    LONG pos, wrapcol, align;
+};
+struct MUIP_NList_InsertSingleWrap {
+    ULONG MethodID;
+    APTR entry;
+    LONG pos, wrapcol, align;
+};
+struct MUIP_NList_GetPos {
+    ULONG MethodID;
+    APTR entry;
+    LONG* pos;
+};
+struct MUIP_NList_SetActive {
+    ULONG MethodID;
+    LONG pos;
+    ULONG flags;
+};
+#endif
 #ifndef MUIA_NList_CompareHook
 #define MUIA_NList_CompareHook 0x9d510050 /* ISG struct Hook* (hook, entry1, entry2): < 0 puts entry1 first; without it strings use Stricmp */
 #define MUIM_NList_Sort 0x9d51007d
