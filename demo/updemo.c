@@ -35,6 +35,12 @@
 
 struct Library* MUIMasterBase;
 
+#ifndef MUIA_Window_Borderless
+#define MUIA_Window_Borderless 0x80429d2bUL
+#endif
+#ifndef MUIA_Window_InputEvent
+#define MUIA_Window_InputEvent 0x804247d8UL
+#endif
 #define DEMO_STACK_BYTES 49152UL /* I1343: MUI 5 warns below 32000; libnix does not honour a __stack cookie in this build */
 /* I1352: every failure shows a requester that names the cause and the fix, then the demo exits with rc 20 (the [ERROR] line
  * stays for the rig). muimaster is open when a MUI_Request would work, but the demo fails exactly when MUI is the problem,
@@ -176,7 +182,9 @@ static Object* tab_pages(Object* tabs) {
     Object* grp;
     int i;
     for (i = 0; i < 4; i++) {
-        pg[i] = box(FALSE, label(g_page_lines[i][0], UPV_Text_Tone_Normal), label(g_page_lines[i][1], UPV_Text_Tone_Muted), NULL, NULL, NULL, NULL);
+        /* each page scrolls in an UP-Scrollgroup, so a page taller than the space left on a 256 line screen stays reachable under the tabs */
+        pg[i] = MUI_NewObject((char*)MUIC_UP_Scrollgroup, MUIA_Group_Child,
+                              (ULONG)box(FALSE, label(g_page_lines[i][0], UPV_Text_Tone_Normal), label(g_page_lines[i][1], UPV_Text_Tone_Muted), NULL, NULL, NULL, NULL), TAG_DONE);
     }
     grp = MUI_NewObject((char*)MUIC_Group, MUIA_Group_PageMode, (ULONG)TRUE, MUIA_Group_Child, (ULONG)pg[0], MUIA_Group_Child, (ULONG)pg[1], MUIA_Group_Child, (ULONG)pg[2],
                         MUIA_Group_Child, (ULONG)pg[3], TAG_DONE);
@@ -489,9 +497,13 @@ static int demo_body(int argc, char** argv) {
         }
         if (root != NULL) {
             content = root;
+            /* borderless like the other UP apps (UpRough ui_amiga.c shell window): an UP-Panel Popup root, no Intuition gadgets */
+            root = MUI_NewObject((char*)"UP-Panel.mcc", UPA_Panel_Role, (ULONG)UPV_Panel_Role_Surface, UPA_Panel_Popup, (ULONG)TRUE, MUIA_Group_Child, (ULONG)content, TAG_DONE);
         }
         win = root == NULL ? NULL
-                           : MUI_NewObject((char*)MUIC_Window, MUIA_Window_Title, (ULONG) "UP-Demo", MUIA_Window_ID, 0x55504431, MUIA_Window_Width, (ULONG)MUIV_Window_Width_Screen(100),
+                           : MUI_NewObject((char*)MUIC_Window, MUIA_Window_Title, (ULONG) "UP-Demo", MUIA_Window_ID, 0x55504431, MUIA_Window_Borderless, (ULONG)TRUE,
+                                           MUIA_Window_DragBar, (ULONG)FALSE, MUIA_Window_CloseGadget, (ULONG)FALSE, MUIA_Window_SizeGadget, (ULONG)FALSE,
+                                           MUIA_Window_DepthGadget, (ULONG)FALSE, MUIA_Window_Width, (ULONG)MUIV_Window_Width_Screen(100),
                                            MUIA_Window_Height, (ULONG)MUIV_Window_Height_Screen(100),
                                            MUIA_Window_RootObject, (ULONG)root, TAG_DONE);
         if (win != NULL) {
@@ -510,6 +522,8 @@ static int demo_body(int argc, char** argv) {
         } else {
             DoMethod(win, MUIM_Notify, MUIA_Window_CloseRequest, TRUE, (ULONG)app, 2UL, MUIM_Application_ReturnID,
                      (ULONG)MUIV_Application_ReturnID_Quit);
+            /* no close gadget on a borderless window: Esc quits (Ctrl-C still does from a shell) */
+            DoMethod(win, MUIM_Notify, MUIA_Window_InputEvent, (ULONG) "esc", (ULONG)app, 2UL, MUIM_Application_ReturnID, (ULONG)MUIV_Application_ReturnID_Quit);
             SetAttrs(win, MUIA_Window_Open, TRUE, TAG_DONE);
             GetAttr(MUIA_Window_Open, win, &is_open);
             if (!is_open) {
