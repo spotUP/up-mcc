@@ -560,11 +560,15 @@ static void aalist_destruct(aalist_data* d, APTR e) {
     }
 }
 
+static unsigned long aalist_call_hook(void* hook, void* object, void* message) {
+    return (unsigned long)CallHookPkt((struct Hook*)hook, object, message);
+}
+
 /* CompareHook gets entry1 in A1 (the message) and entry2 in A2 (the object); without one, string entries sort by Stricmp. */
 static long aalist_ent_cmp(void* ctx, void* a, void* b) {
     aalist_data* d = ctx;
     if (d->cmp != NULL) {
-        return (long)CallHookPkt(d->cmp, b, a);
+        return up_ent_hook_cmp(aalist_call_hook, d->cmp, a, b);
     }
     return d->disp == NULL ? (long)Stricmp((CONST_STRPTR)a, (CONST_STRPTR)b) : 0;
 }

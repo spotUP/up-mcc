@@ -20,4 +20,9 @@ void up_ent_sort(void** ent, long n, long* active, up_ent_cmp_fn cmp, void* ctx)
  * Returns -1 when the result is outside 0..n-1. */
 long up_ent_pos(long p, long n, long active, long base);
 
+/* A hook caller in the CallHookPkt(hook, object, message) shape; the class passes a wrapper around CallHookPkt. */
+typedef unsigned long (*up_hook_fn)(void* hook, void* object, void* message);
+/* Call a MUI CompareHook for "a after b": the hook gets entry1 in A1 (the message) and entry2 in A2 (the object). */
+long up_ent_hook_cmp(up_hook_fn call, void* hook, void* a, void* b);
+
 #endif

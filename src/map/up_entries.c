@@ -88,3 +88,7 @@ long up_ent_pos(long p, long n, long active, long base) {
     }
     return p >= 0 && p < n ? p : -1;
 }
+
+long up_ent_hook_cmp(up_hook_fn call, void* hook, void* a, void* b) {
+    return (long)call(hook, b, a);
+}

@@ -28,6 +28,13 @@ static int is(void** ent, long n, const char* want) { /* entries joined by space
     return strcmp(buf, want) == 0;
 }
 
+/* A CompareHook as MUI calls it: object = entry2, message = entry1, returns entry1 vs entry2. */
+static unsigned long fake_cmp_hook(void* hook, void* object, void* message) {
+    (void)hook;
+    return (unsigned long)(long)strcmp((const char*)message, (const char*)object);
+}
+static long cmp_hook(void* ctx, void* a, void* b) { return up_ent_hook_cmp(fake_cmp_hook, ctx, a, b); }
+
 int main(void) {
     void* ent[16];
     long n = 0, act = -1;
@@ -52,6 +59,20 @@ int main(void) {
         up_ent_take(ent, &n, &act, 0);
     }
     CHECK(act == -1);
+    { /* a CompareHook through up_ent_hook_cmp sorts ascending (UP-NList used to call it reversed) */
+        void* h[4];
+        long hn = 0, ha = -1;
+        const char* in[] = {"c", "a", "d", "b"};
+        int k;
+        CHECK(up_ent_hook_cmp(fake_cmp_hook, NULL, "b", "a") > 0);
+        for (k = 0; k < 4; k++) {
+            up_ent_put(h, &hn, &ha, up_ent_inspos(h, hn, ha, -2, (void*)in[k], cmp_hook, NULL), (void*)in[k]);
+        }
+        CHECK(is(h, hn, "a b c d"));
+        up_ent_move(h, hn, &ha, 0, 3);
+        up_ent_sort(h, hn, &ha, cmp_hook, NULL);
+        CHECK(is(h, hn, "a b c d"));
+    }
     printf(fails ? "[ERROR] mui_list_entries\n" : "[OK] mui_list_entries\n");
     return fails != 0;
 }
