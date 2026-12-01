@@ -63,7 +63,13 @@ typedef struct aalist_data {
     APTR pool;
     STRPTR fmt;
     ULONG title_v; /* MUIA_List_Title: TRUE, or the title string of a list without DisplayHook */
+    int drag_sort;    /* MUIA_List_DragSortable: a row dragged onto this list moves to the drop row */
+    long title_click; /* UPA_List_TitleClick: column of the last title row click, -1 none */
 } aalist_data;
+
+static int aalist_drags(const aalist_data* d) {
+    return d->drag_type != UPV_List_DragType_None || d->drag_sort;
+}
 
 static int aalist_dis(const aalist_data* d, long row) {
     return mui_aa_list_row_state(d->dis, row, 0, -1) == MUI_AA_DISABLED;
@@ -366,6 +372,11 @@ static ULONG aalist_handle(struct IClass* cl, Object* obj, struct MUIP_HandleEve
             set(obj, UPA_List_Cancelled, (ULONG)TRUE);
             return MUI_EventHandlerRC_Eat;
         }
+        if (im->Code == SELECTDOWN && in && d->title && im->MouseY - _mtop(obj) < d->m.pad_y + aalist_title_h(d)) {
+            d->title_click = mui_aa_list_col_at(&d->m, im->MouseX - _mleft(obj), d->cols.n < 1 ? 1 : d->cols.n, d->cw);
+            set(obj, UPA_List_TitleClick, (ULONG)d->title_click);
+            return MUI_EventHandlerRC_Eat;
+        }
         if (im->Code == SELECTDOWN && in && !d->no_select) {
             long r = mui_aa_list_row_at(&d->m, im->MouseY - _mtop(obj) - aalist_title_h(d), d->first, d->count);
             if (aalist_dis(d, r)) {
@@ -398,7 +409,7 @@ static ULONG aalist_handle(struct IClass* cl, Object* obj, struct MUIP_HandleEve
                 d->last_row = dbl ? -1 : r;
                 d->last_s = im->Seconds;
                 d->last_m = im->Micros;
-                d->drag_armed = d->drag_type != UPV_List_DragType_None;
+                d->drag_armed = aalist_drags(d);
                 d->drag_x = im->MouseX;
                 d->drag_y = im->MouseY;
                 return MUI_EventHandlerRC_Eat;
@@ -456,8 +467,8 @@ static ULONG aalist_handle(struct IClass* cl, Object* obj, struct MUIP_HandleEve
 }
 
 /* MUIA_Listview_DragType sets MUIA_Draggable on the list (Zune list.c) */
-static void aalist_draggable(struct IClass* cl, Object* obj, long drag_type) {
-    struct TagItem t[] = {{MUIA_Draggable, (ULONG)(drag_type != UPV_List_DragType_None)}, {TAG_DONE, 0}};
+static void aalist_draggable(struct IClass* cl, Object* obj, const aalist_data* d) {
+    struct TagItem t[] = {{MUIA_Draggable, (ULONG)aalist_drags(d)}, {TAG_DONE, 0}};
     struct opSet m = {OM_SET, t, NULL};
     DoSuperMethodA(cl, obj, (Msg)&m);
 }
@@ -506,6 +517,7 @@ static int aalist_mui_set(aalist_data* d, struct TagItem* tags) {
             d->con = d->con_str ? NULL : h;
             break;
         case MUIA_List_DestructHook: d->des = (LONG)t->ti_Data == MUIV_List_DestructHook_String ? NULL : h; break;
+        case MUIA_List_DragSortable: d->drag_sort = t->ti_Data != 0; break;
         }
     }
     return changed;
@@ -723,7 +735,9 @@ static ULONG aalist_set(struct IClass* cl, Object* obj, struct opSet* msg) {
     d->def_col = (long)GetTagData(UPA_List_DefClickColumn, (ULONG)d->def_col, msg->ops_AttrList);
     if (FindTagItem(UPA_List_DragType, msg->ops_AttrList) != NULL) {
         d->drag_type = (long)GetTagData(UPA_List_DragType, 0, msg->ops_AttrList);
-        aalist_draggable(cl, obj, d->drag_type);
+    }
+    if (FindTagItem(UPA_List_DragType, msg->ops_AttrList) != NULL || FindTagItem(MUIA_List_DragSortable, msg->ops_AttrList) != NULL) {
+        aalist_draggable(cl, obj, d);
     }
     if (tdis != NULL) {
         d->dis = tdis->ti_Data;
@@ -788,6 +802,8 @@ static ULONG aalist_get(struct IClass* cl, Object* obj, struct opGet* msg) {
     case UPA_List_DragType: *msg->opg_Storage = (ULONG)d->drag_type; return TRUE;
     case UPA_List_Input: *msg->opg_Storage = (ULONG)!d->no_select; return TRUE;
     case UPA_List_Disabled: *msg->opg_Storage = d->dis; return TRUE;
+    case UPA_List_TitleClick: *msg->opg_Storage = (ULONG)d->title_click; return TRUE;
+    case MUIA_List_DragSortable: *msg->opg_Storage = (ULONG)d->drag_sort; return TRUE;
     case MUIA_List_Entries: *msg->opg_Storage = (ULONG)(d->mui ? d->n : d->count); return TRUE;
     case MUIA_List_Active: *msg->opg_Storage = (ULONG)d->active; return TRUE;
     case MUIA_List_First: *msg->opg_Storage = (ULONG)d->first; return TRUE;
@@ -870,6 +886,32 @@ static ULONG aalist_next(struct IClass* cl, Object* obj, UP_ListNextSelected* m)
 
 static ULONG __attribute__((used)) aalist_dispatch_c(struct IClass* cl, Object* obj, Msg msg);
 
+/* MUIA_List_DragSortable (Zune list.c): the list takes its own rows only, the dragged row is the active one. */
+static ULONG aalist_dragquery(struct IClass* cl, Object* obj, struct MUIP_DragQuery* m) {
+    aalist_data* d = INST_DATA(cl, obj);
+    if (m->obj == obj && d->drag_sort && d->mui) {
+        return MUIV_DragQuery_Accept;
+    }
+    return DoSuperMethodA(cl, obj, (Msg)m);
+}
+
+/* shortcut: no drop mark is drawn while dragging (MUIA_List_ShowDropMarks); add one if a sortable list needs it */
+static ULONG aalist_dragdrop(struct IClass* cl, Object* obj, struct MUIP_DragDrop* m) {
+    aalist_data* d = INST_DATA(cl, obj);
+    long r;
+    if (m->obj != obj || !d->drag_sort || !d->mui) {
+        return DoSuperMethodA(cl, obj, (Msg)m);
+    }
+    r = mui_aa_list_row_at(&d->m, (int)(m->y - _mtop(obj)) - aalist_title_h(d), d->first, d->count);
+    if (r < 0) { /* past the rows: below the last one, above the first */
+        r = m->y > _mtop(obj) + aalist_title_h(d) ? d->n - 1 : 0;
+    }
+    if (d->active >= 0 && r >= 0 && r != d->active) {
+        DoMethod(obj, MUIM_List_Move, (ULONG)d->active, (ULONG)r);
+    }
+    return 0;
+}
+
 /* OM_NEW: UPA_List_* parsed once for UP_NewList and a by-name MUI_NewObject("UP-List.mcc") (which has no scroller). */
 static ULONG aalist_new(struct IClass* cl, Object* obj, struct opSet* msg) {
     aalist_data* d;
@@ -914,9 +956,7 @@ static ULONG aalist_new(struct IClass* cl, Object* obj, struct opSet* msg) {
     d->scroller = (Object*)(uintptr_t)GetTagData(UPA_List_Scroller, 0, t);
     d->def_col = (long)GetTagData(UPA_List_DefClickColumn, 0, t);
     d->drag_type = (long)GetTagData(UPA_List_DragType, 0, t);
-    if (d->drag_type != UPV_List_DragType_None) {
-        aalist_draggable(cl, obj, d->drag_type);
-    }
+    d->title_click = -1;
     d->multi = (long)GetTagData(UPA_List_MultiSelect, UPV_List_MultiSelect_None, t);
     aalist_sel_size(d, count);
     if (d->row == NULL && d->cell == NULL) { /* no UP row source: a MUI List with its own entries */
@@ -936,6 +976,9 @@ static ULONG aalist_new(struct IClass* cl, Object* obj, struct opSet* msg) {
         if (!no_select && FindTagItem(MUIA_List_Active, t) != NULL) {
             set(obj, UPA_List_Active, (ULONG)aalist_mui_active(d, (long)GetTagData(MUIA_List_Active, 0, t)));
         }
+    }
+    if (aalist_drags(d)) {
+        aalist_draggable(cl, obj, d);
     }
     return (ULONG)obj;
 }
@@ -999,6 +1042,10 @@ static ULONG __attribute__((used)) aalist_dispatch_c(struct IClass* cl, Object* 
         return aalist_draw(cl, obj, (struct MUIP_Draw*)msg);
     case MUIM_HandleEvent:
         return aalist_handle(cl, obj, (struct MUIP_HandleEvent*)msg);
+    case MUIM_DragQuery:
+        return aalist_dragquery(cl, obj, (struct MUIP_DragQuery*)msg);
+    case MUIM_DragDrop:
+        return aalist_dragdrop(cl, obj, (struct MUIP_DragDrop*)msg);
     }
     return DoSuperMethodA(cl, obj, msg);
 }

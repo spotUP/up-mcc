@@ -27,6 +27,7 @@ enum { AALT_K_TREE, AALT_K_NLIST, AALT_K_NLTREE }; /* NLTREE: the tree, entered 
 /* private notify targets: the list's active and picked rows land here first */
 #define AALT_Row UP_TAG(UP_CLS_LISTTREE, 0x01)
 #define AALT_Pick UP_TAG(UP_CLS_LISTTREE, 0x02)
+#define AALT_Title UP_TAG(UP_CLS_LISTTREE, 0x03)
 
 #define AALT_COLS 5
 
@@ -210,6 +211,32 @@ static LONG lt_row_of(const aalt_data* d, const lt_node* x) {
     return -1;
 }
 
+/* NListtree MultiSelect: the list's row selection mirrors TNF_SELECTED of the visible nodes; hidden nodes keep their flag */
+static int lt_multi(const aalt_data* d) {
+    return d->list != NULL && !d->quiet && nlt_v(d, MUIA_NListtree_MultiSelect) != MUIV_NListtree_MultiSelect_None;
+}
+
+static void lt_push_sel(aalt_data* d) {
+    LONG r;
+    if (!lt_multi(d)) return;
+    DoMethod(d->list, MUIM_List_Select, (ULONG)MUIV_List_Select_All, MUIV_List_Select_Off, 0);
+    for (r = 0; r < d->nvis; r++) {
+        if (d->node[d->vis[r]]->tn.tn_Flags & TNF_SELECTED) DoMethod(d->list, MUIM_List_Select, (ULONG)r, MUIV_List_Select_On, 0);
+    }
+}
+
+/* Read the rows the user selected into TNF_SELECTED: run before any node change, while vis[] still matches the list rows. */
+static void lt_pull_sel(aalt_data* d) {
+    LONG r, on;
+    if (!lt_multi(d)) return;
+    for (r = 0; r < d->nvis; r++) {
+        lt_node* x = d->node[d->vis[r]];
+        on = 0;
+        DoMethod(d->list, MUIM_List_Select, (ULONG)r, MUIV_List_Select_Ask, (ULONG)(uintptr_t)&on);
+        x->tn.tn_Flags = on ? x->tn.tn_Flags | TNF_SELECTED : x->tn.tn_Flags & (UWORD)~TNF_SELECTED;
+    }
+}
+
 static void lt_refresh(aalt_data* d) {
     LONG i = 0;
     d->nvis = 0;
@@ -223,6 +250,7 @@ static void lt_refresh(aalt_data* d) {
     if (d->list != NULL && !d->quiet) {
         SetAttrs(d->list, MUIA_NoNotify, TRUE, UPA_List_Count, (ULONG)d->nvis, UPA_List_Active, (ULONG)lt_row_of(d, d->active), TAG_DONE);
     }
+    lt_push_sel(d);
 }
 
 static const char* lt_text(struct Hook* hook, Object* obj, UP_ListCell* cell) {
@@ -460,6 +488,7 @@ static const ULONG nl_attrs[][2] = {
     {MUIA_NList_ConstructHook, MUIA_List_ConstructHook},
     {MUIA_NList_DestructHook, MUIA_List_DestructHook},
     {MUIA_NList_DisplayHook, MUIA_List_DisplayHook},
+    {MUIA_NList_DragSortable, MUIA_List_DragSortable},
     {MUIA_NList_Entries, MUIA_List_Entries},
     {MUIA_NList_First, MUIA_List_First},
     {MUIA_NList_Format, MUIA_List_Format},
@@ -557,6 +586,9 @@ static void aalt_tags(Object* obj, struct IClass* cl, aalt_data* d, struct TagIt
                 SetSuperAttrs(cl, obj, MUIA_NList_DoubleClick, (ULONG)v, MUIA_Listview_DoubleClick, TRUE, TAG_DONE);
             }
             break;
+        case AALT_Title: /* NList title row clicked: v is the column */
+            SetSuperAttrs(cl, obj, MUIA_NList_TitleClick, (ULONG)v, TAG_DONE);
+            break;
         case MUIA_Listtree_Active:
             if (d->kind != AALT_K_NLIST) {
                 lt_node* x = lt_index(d, (lt_node*)t->ti_Data) >= 0 ? (lt_node*)t->ti_Data : NULL;
@@ -582,7 +614,7 @@ static void aalt_tags(Object* obj, struct IClass* cl, aalt_data* d, struct TagIt
 
 static ULONG aalt_new(struct IClass* cl, Object* obj, struct opSet* msg, int kind) {
     struct TagItem gt[] = {{MUIA_Group_Horiz, TRUE}, {MUIA_Group_Spacing, 0}, {TAG_MORE, (ULONG)(uintptr_t)msg->ops_AttrList}};
-    struct TagItem tl[10];
+    struct TagItem tl[11];
     struct TagItem* xl = NULL;
     struct TagItem* tags = msg->ops_AttrList;
     struct opSet sup = *msg;
@@ -620,6 +652,7 @@ static ULONG aalt_new(struct IClass* cl, Object* obj, struct opSet* msg, int kin
             d->cell = d->disp != NULL || f != NULL || ti != 0;
             tl[k].ti_Tag = d->cell ? UPA_List_CellHook : UPA_List_RowHook, tl[k++].ti_Data = (ULONG)(uintptr_t)&d->hook;
             tl[k].ti_Tag = UPA_List_Count, tl[k++].ti_Data = 0;
+            tl[k].ti_Tag = UPA_List_MultiSelect, tl[k++].ti_Data = GetTagData(MUIA_NListtree_MultiSelect, UPV_List_MultiSelect_None, tags);
             for (; f != NULL && *f != '\0'; f++) d->cols += *f == ',' && d->cols < AALT_COLS;
             memset(&cols, 0, sizeof cols);
             cols.n = d->cols;
@@ -670,6 +703,7 @@ static ULONG aalt_new(struct IClass* cl, Object* obj, struct opSet* msg, int kin
     /* NList: the MUI List model publishes MUIA_List_Active for clicks, keys and inserts alike */
     DoMethod(list, MUIM_Notify, kind != AALT_K_NLIST ? UPA_List_Active : MUIA_List_Active, MUIV_EveryTime, (ULONG)obj, 3, MUIM_Set, AALT_Row, MUIV_TriggerValue);
     DoMethod(list, MUIM_Notify, UPA_List_Picked, MUIV_EveryTime, (ULONG)obj, 3, MUIM_Set, AALT_Pick, MUIV_TriggerValue);
+    if (kind == AALT_K_NLIST) DoMethod(list, MUIM_Notify, UPA_List_TitleClick, MUIV_EveryTime, (ULONG)obj, 3, MUIM_Set, AALT_Title, MUIV_TriggerValue);
     if (kind == AALT_K_NLIST) GetAttr(MUIA_List_Active, list, (ULONG*)&d->nactive);
     return (ULONG)obj;
 }
@@ -687,6 +721,7 @@ static ULONG aalt_get(struct IClass* cl, Object* obj, struct opGet* msg) {
         }
     } else {
         ULONG id = nl_attr(msg->opg_AttrID);
+        if (msg->opg_AttrID == MUIA_NList_TitleClick && d->list != NULL) return GetAttr(UPA_List_TitleClick, d->list, s);
         if (msg->opg_AttrID == MUIA_NList_DoubleClick) {
             *s = (ULONG)d->dbl;
             return TRUE;
@@ -848,6 +883,7 @@ static const ULONG nlt_methods[][3] = {
 static ULONG __attribute__((used)) aanltree_dispatch_c(struct IClass* cl, Object* obj, Msg msg) {
     ULONG w[6] = {0}, r, i;
     aalt_data* d;
+    if ((msg->MethodID >> 8) == 0xfec811UL) lt_pull_sel(INST_DATA(cl, obj)); /* user clicks into TNF_SELECTED before nodes move */
     switch (msg->MethodID) {
     case OM_NEW:
     case OM_SET: { /* the tags with NListtree ids as Listtree ids; the Group's own tags stay */
@@ -903,7 +939,7 @@ static ULONG __attribute__((used)) aanltree_dispatch_c(struct IClass* cl, Object
     case MUIM_NListtree_Redraw:
         lt_refresh(INST_DATA(cl, obj));
         return 0;
-    case MUIM_NListtree_Select: { /* selection is TNF_SELECTED; shortcut: no MultiTestHook call and no SelectChange notify, rows do not draw it; add when an app needs multi-select */
+    case MUIM_NListtree_Select: { /* selection is TNF_SELECTED, drawn by the list rows under MultiSelect; shortcut: no MultiTestHook call and no SelectChange notify */
         struct MUIP_NListtree_Select* m = (struct MUIP_NListtree_Select*)msg;
         LONG t = (LONG)(intptr_t)m->TreeNode, st = 0;
         d = INST_DATA(cl, obj);
@@ -915,6 +951,7 @@ static ULONG __attribute__((used)) aanltree_dispatch_c(struct IClass* cl, Object
             st = (x->tn.tn_Flags & TNF_SELECTED) ? MUIV_NListtree_Select_On : MUIV_NListtree_Select_Off;
         }
         if (m->State != NULL) *m->State = st;
+        if (m->SelType != MUIV_NListtree_Select_Ask) lt_push_sel(d);
         return 0;
     }
     case MUIM_NListtree_NextSelected:
