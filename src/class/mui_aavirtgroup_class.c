@@ -50,8 +50,7 @@ static ULONG aavirtgroup_layout(struct Hook* hook, Object* obj, struct MUI_Layou
     case MUILM_MINMAX: /* the view may be smaller than the contents: the minimum is a stub, the default is the contents */
         d->cw = _minwidth(in);
         d->ch = _minheight(in);
-        /* UP-Crawling scrolls only vertically: a stub minimum width let a horizontal group squeeze it to 8 px and clip every line (row 1144) */
-        lm->lm_MinMax.MinWidth = g_crawling_class != NULL && OCLASS(obj) == g_crawling_class->mcc_Class ? d->cw : 8;
+        lm->lm_MinMax.MinWidth = 8; /* Group AskMinMax replaces it with frame + 8 for a virtual group anyway (UP-Crawling widens after) */
         lm->lm_MinMax.MinHeight = 8;
         lm->lm_MinMax.DefWidth = _defwidth(in);
         lm->lm_MinMax.DefHeight = _defheight(in);
@@ -283,6 +282,19 @@ static ULONG __attribute__((used)) aacrawling_dispatch_c(struct IClass* cl, Obje
             d->app = NULL;
         }
         return aavirtgroup_dispatch_any(cl, obj, msg);
+    case MUIM_AskMinMax:
+        /* UP-Crawling scrolls only vertically, so it needs its contents' full minimum width. The hook's value is lost: OpenMUI
+         * group.c Group__MUIM_AskMinMax sets a virtual group's MinWidth to frame + 8, which squeezed every line to one glyph. */
+        r = aavirtgroup_dispatch_any(cl, obj, msg);
+        d = INST_DATA(cl, obj);
+        if (d->cw > 8) {
+            struct MUI_MinMax* mi = ((struct MUIP_AskMinMax*)msg)->MinMaxInfo;
+            mi->MinWidth += (WORD)(d->cw - 8);
+            if (mi->DefWidth < mi->MinWidth) {
+                mi->DefWidth = mi->MinWidth;
+            }
+        }
+        return r;
     case UPM_Shared_Fire:
         d = INST_DATA(cl, obj);
         if (d->ticker > 0) {
