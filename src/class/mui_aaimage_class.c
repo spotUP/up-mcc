@@ -16,6 +16,7 @@
 #include <clib/alib_protos.h>
 #include <clib/muimaster_protos.h>
 #include <datatypes/pictureclass.h>
+#include <dos/dosextens.h>
 #include <graphics/gfx.h>
 #include <graphics/scale.h>
 #include <graphics/view.h>
@@ -237,33 +238,44 @@ static void aaimage_raw(Object* obj, aaimage_data* d) {
     }
 }
 
-/* Load the file through picture.datatype; every failure leaves the box empty. */
+/* Load the file through picture.datatype the way OpenMUI dtpic.c setup_datatype does: no DOS requester, V43 dest mode with a friend
+ * bitmap of the screen (the datatype remaps itself, no PDTA_Remap), DTM_FRAMEBOX to prove a picture with depth, then DTM_PROCLAYOUT.
+ * The bitmap stays owned by the datatype object. Every failure leaves the box empty and logs nothing. */
 static void aaimage_load(Object* obj, aaimage_data* d) {
-    struct TagItem tl[5];
+    struct TagItem tl[6];
     struct BitMap* bm = NULL;
     aaimage_unload(d);
     if (d->file[0] != '\0' && DataTypesBase == NULL) {
         DataTypesBase = OpenLibrary((CONST_STRPTR) "datatypes.library", 39);
     }
     if (d->file[0] != '\0' && DataTypesBase != NULL) {
+        struct Process* me = (struct Process*)FindTask(NULL);
+        APTR oldwin = me->pr_WindowPtr;
+        struct FrameInfo fri;
         d->has_lib = 1;
         g_dt_users++;
-        tl[0].ti_Tag = DTA_SourceType, tl[0].ti_Data = DTST_FILE;
-        tl[1].ti_Tag = DTA_GroupID, tl[1].ti_Data = GID_PICTURE;
-        tl[2].ti_Tag = PDTA_Remap, tl[2].ti_Data = TRUE;
-        tl[3].ti_Tag = PDTA_Screen, tl[3].ti_Data = (ULONG)(uintptr_t)_screen(obj);
-        tl[4].ti_Tag = TAG_DONE, tl[4].ti_Data = 0;
+        tl[0].ti_Tag = DTA_GroupID, tl[0].ti_Data = GID_PICTURE;
+        tl[1].ti_Tag = OBP_Precision, tl[1].ti_Data = PRECISION_IMAGE;
+        tl[2].ti_Tag = PDTA_Screen, tl[2].ti_Data = (ULONG)(uintptr_t)_screen(obj);
+        tl[3].ti_Tag = PDTA_DestMode, tl[3].ti_Data = PMODE_V43;
+        tl[4].ti_Tag = PDTA_UseFriendBitMap, tl[4].ti_Data = TRUE;
+        tl[5].ti_Tag = TAG_DONE, tl[5].ti_Data = 0;
+        me->pr_WindowPtr = (APTR)-1;
         d->dt = NewDTObjectA((APTR)d->file, tl);
+        me->pr_WindowPtr = oldwin;
         if (d->dt != NULL) {
-            DoMethod(d->dt, DTM_PROCLAYOUT, NULL, TRUE);
-            GetDTAttrs(d->dt, PDTA_DestBitMap, (ULONG)(uintptr_t)&bm, TAG_DONE);
-            if (bm == NULL) {
-                GetDTAttrs(d->dt, PDTA_BitMap, (ULONG)(uintptr_t)&bm, TAG_DONE);
+            memset(&fri, 0, sizeof fri);
+            DoMethod(d->dt, DTM_FRAMEBOX, NULL, (ULONG)(uintptr_t)&fri, (ULONG)(uintptr_t)&fri, (ULONG)sizeof fri, 0);
+            if (fri.fri_Dimensions.Depth > 0 && DoMethod(d->dt, DTM_PROCLAYOUT, NULL, 1)) {
+                GetDTAttrs(d->dt, PDTA_DestBitMap, (ULONG)(uintptr_t)&bm, TAG_DONE);
+                if (bm == NULL) {
+                    GetDTAttrs(d->dt, PDTA_BitMap, (ULONG)(uintptr_t)&bm, TAG_DONE);
+                }
+                d->dt_bm = bm;
             }
-            d->dt_bm = bm;
         }
         if (d->dt_bm == NULL) {
-            aaimage_unload(d); /* picture.datatype missing or the file unreadable */
+            aaimage_unload(d); /* picture.datatype missing, the file unreadable or not a picture */
         }
     }
     aaimage_raw(obj, d);
