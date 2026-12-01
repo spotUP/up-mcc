@@ -63,11 +63,15 @@ static ULONG aatitle_draw(struct IClass* cl, Object* obj, struct MUIP_Draw* msg)
     aatitle_data* d = INST_DATA(cl, obj);
     if ((msg->flags & MADF_DRAWOBJECT) && d->aa.tc) {
         struct List* list = NULL;
-        Object *state, *child;
+        Object *state, *child, *parent = NULL;
         ULONG active = 0;
         int i = 0;
         uint32_t idle = aatitle_idle(d->aa.tok);
-        GetAttr(MUIA_Group_ActivePage, obj, &active);
+        /* The page group parent holds the active page; Title's own group is not in page mode, so its ActivePage stays 0. */
+        GetAttr(MUIA_Parent, obj, (ULONG*)&parent);
+        if (parent != NULL) {
+            GetAttr(MUIA_Group_ActivePage, parent, &active);
+        }
         GetAttr(MUIA_Group_ChildList, obj, (ULONG*)&list);
         aa_rect(&d->aa, _rp(obj), _mleft(obj), _mtop(obj), _mright(obj), _mbottom(obj), d->aa.tok[SEL_GUI_TOKEN_SURFACE]);
         state = list != NULL ? (Object*)list->lh_Head : NULL;

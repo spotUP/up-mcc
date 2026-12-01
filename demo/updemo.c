@@ -531,13 +531,20 @@ static int demo_body(int argc, char** argv) {
                     }
                 } else if (mode == 14) { /* Bitmap (transparent colour 0), Bodychunk (opaque), Pixmap (four grey bands), Rawimage (blue diamond), Dtpic (empty outline) */
                     a = obj[44], b = obj[45], c = obj[47], d = obj[48], e = obj[46];
-                } else if (mode == 16) { /* gap B3: tabs switch the pages; Title needs Title.mui (OpenMUI), so MUI 3.8 shows a note instead */
+                } else if (mode == 16) { /* gap B3: tabs switch the pages (Title heads its own page group); Title needs Title.mui (OpenMUI), so MUI 3.8 shows a note instead */
                     a = MUI_NewObject((char*)"UP-Register.mcc", MUIA_Register_Titles, (ULONG)g_reg_titles, MUIA_Register_Frame, (ULONG)TRUE, MUIA_Group_ActivePage, 1UL,
                                       MUIA_Group_Child, (ULONG)label("General page", UPV_Text_Tone_Normal), MUIA_Group_Child, (ULONG)label("Colours page", UPV_Text_Tone_Normal),
                                       MUIA_Group_Child, (ULONG)label("About page", UPV_Text_Tone_Normal), TAG_DONE);
+                    /* Title only switches pages as the first child of a group: that group turns into the page group and takes the pages after it */
                     b = MUI_NewObject((char*)"UP-Title.mcc", MUIA_Title_Clickable, (ULONG)TRUE, MUIA_Group_Child, (ULONG)label("One", UPV_Text_Tone_Normal),
                                       MUIA_Group_Child, (ULONG)label("Two", UPV_Text_Tone_Normal), TAG_DONE);
-                    if (b == NULL) b = label("UP-Title: Title.mui missing", UPV_Text_Tone_Muted);
+                    if (b == NULL) {
+                        b = label("UP-Title: Title.mui missing", UPV_Text_Tone_Muted);
+                    } else {
+                        b = MUI_NewObject((char*)MUIC_Group, MUIA_FillArea, (ULONG)FALSE, MUIA_Group_Child, (ULONG)b,
+                                          MUIA_Group_Child, (ULONG)label("Page one", UPV_Text_Tone_Normal),
+                                          MUIA_Group_Child, (ULONG)label("Page two", UPV_Text_Tone_Normal), TAG_DONE);
+                    }
                 } else if (mode == 17) { /* gap B5: labels flow onto new rows, QR of a URL, eight bars, the SYS: disk icon, a 12-column read-only field */
                     a = MUI_NewObject((char*)"UP-Flexgroup.mcc", UPA_Flexgroup_Spacing, 6UL, MUIA_Group_Child, (ULONG)label("Flexgroup", UPV_Text_Tone_Normal),
                                       MUIA_Group_Child, (ULONG)label("wraps", UPV_Text_Tone_Muted), MUIA_Group_Child, (ULONG)label("its children", UPV_Text_Tone_Normal),
