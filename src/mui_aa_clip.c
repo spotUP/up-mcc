@@ -10,10 +10,13 @@
 #include <proto/muimaster.h>
 
 int aa_visible(Object* obj, int* x0, int* y0, int* x1, int* y1) {
-    Object *o = obj, *p = NULL;
+    Object *o = obj, *p = NULL, *win = muiRenderInfo(obj) != NULL ? _win(obj) : NULL;
     int l = _left(obj), t = _top(obj), r = _right(obj), b = _bottom(obj);
     *x0 = -32768, *y0 = -32768, *x1 = 32767, *y1 = 32767;
-    while (GetAttr(MUIA_Parent, o, (ULONG*)&p) && p != NULL) { /* a normal child lies inside its parent; only a virtual one sticks out */
+    /* a normal child lies inside its parent; only a virtual one sticks out. Stop at the window: the root object's MUIA_Parent is the
+     * Window (OpenMUI window.c MUIM_ConnectParent), whose parent is the Application, and neither is an Area: reading _left() of them
+     * gave garbage, an empty clip, and aa_redraw dropped every self-redraw of a window root (UP-Busy block never moved, row 1311) */
+    while (GetAttr(MUIA_Parent, o, (ULONG*)&p) && p != NULL && p != win) {
         *x0 = _left(p) > *x0 ? _left(p) : *x0;
         *y0 = _top(p) > *y0 ? _top(p) : *y0;
         *x1 = _right(p) < *x1 ? _right(p) : *x1;
