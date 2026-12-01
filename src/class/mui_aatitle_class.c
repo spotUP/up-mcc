@@ -1,7 +1,9 @@
 /* UP-Title (gap B3): a themed subclass of the MUI5 Title class (Title.mui, OpenMUI). Title is a horizontal Group whose children are
  * the tab captions; the program pairs it with a page group through MUIA_Group_ActivePage. UP-Title keeps all of Title's behaviour
- * (Clickable, Closable, Newable, Sortable, Position) and only repaints the row: the window surface token behind it and a chip per child,
- * SURFACE_RAISED for the active one and halfway between SURFACE and SURFACE_RAISED for the rest. Title draws its bevels over the chips.
+ * (Clickable, Closable, Newable, Sortable, Position) and only repaints the row as UP-Tabs draws its tabs (owner, rig 5): flat, every chip
+ * in the SURFACE paper, the active one marked by the 2 px ACCENT underline (mui_aa_tabs_line / mui_aa_tabs_rgb). On truecolour Title's
+ * own MUIM_Draw (the 3D register bevels) is skipped; the captions take SURFACE as their erase colour because UP-Title answers the
+ * UPA_Panel_Self / UPA_Panel_Role query of ctx_bg as a SURFACE panel would.
  * Title.mui is not part of MUI 3.8: there the class cannot be created and UP_NewTitle returns NULL. */
 #include "mui_aatitle_class.h"
 #include "mui_aa_class.h"
@@ -18,6 +20,7 @@
 #include <proto/muimaster.h>
 #include <proto/utility.h>
 
+#include "mui_aa.h"
 #include "mui_aa_draw.h"
 
 extern struct Library* MUIMasterBase;
@@ -27,11 +30,6 @@ typedef struct aatitle_data {
 } aatitle_data;
 
 static struct MUI_CustomClass* g_class;
-
-static uint32_t aatitle_idle(const uint32_t* tok) {
-    uint32_t a = tok[SEL_GUI_TOKEN_SURFACE], b = tok[SEL_GUI_TOKEN_SURFACE_RAISED];
-    return (((a ^ b) & 0xFEFEFEu) >> 1) + (a & b);
-}
 
 static ULONG aatitle_new(struct IClass* cl, Object* obj, struct opSet* msg) {
     struct TagItem def[] = {{MUIA_FillArea, (ULONG)FALSE}, {TAG_MORE, (ULONG)(uintptr_t)msg->ops_AttrList}};
@@ -46,9 +44,10 @@ static ULONG aatitle_setup(struct IClass* cl, Object* obj, Msg msg) {
         return FALSE;
     }
     aa_setup(obj, &d->aa, NULL, 0);
+    uint32_t line;
+    mui_aa_tabs_rgb(d->aa.tok, &line, NULL, NULL);
+    aa_hold(&d->aa, line);
     aa_hold(&d->aa, d->aa.tok[SEL_GUI_TOKEN_SURFACE]);
-    aa_hold(&d->aa, d->aa.tok[SEL_GUI_TOKEN_SURFACE_RAISED]);
-    aa_hold(&d->aa, aatitle_idle(d->aa.tok));
     return TRUE;
 }
 
@@ -58,15 +57,14 @@ static ULONG aatitle_cleanup(struct IClass* cl, Object* obj, Msg msg) {
     return DoSuperMethodA(cl, obj, msg);
 }
 
-/* Chip geometry follows Title.mui's layout: 4 px around each child, from the row top to the bottom. */
+/* Underline geometry follows Title.mui's chip layout: 4 px around each child, along the row bottom. */
 static ULONG aatitle_draw(struct IClass* cl, Object* obj, struct MUIP_Draw* msg) {
     aatitle_data* d = INST_DATA(cl, obj);
-    if ((msg->flags & MADF_DRAWOBJECT) && d->aa.tc) {
+    if ((msg->flags & (MADF_DRAWOBJECT | MADF_DRAWUPDATE)) && d->aa.tc) {
         struct List* list = NULL;
         Object *state, *child, *parent = NULL;
         ULONG active = 0;
         int i = 0;
-        uint32_t idle = aatitle_idle(d->aa.tok);
         /* The page group parent holds the active page; Title's own group is not in page mode, so its ActivePage stays 0. */
         GetAttr(MUIA_Parent, obj, (ULONG*)&parent);
         if (parent != NULL) {
@@ -74,6 +72,9 @@ static ULONG aatitle_draw(struct IClass* cl, Object* obj, struct MUIP_Draw* msg)
         }
         GetAttr(MUIA_Group_ChildList, obj, (ULONG*)&list);
         aa_rect(&d->aa, _rp(obj), _mleft(obj), _mtop(obj), _mright(obj), _mbottom(obj), d->aa.tok[SEL_GUI_TOKEN_SURFACE]);
+        /* Title's super (Group) draws the captions; Title__MUIM_Draw itself only adds the bevels and the x / + / < > glyphs.
+         * shortcut: Closable, Newable and overflow glyphs are not drawn on truecolour; draw them here when a program needs them. */
+        DoSuperMethodA(cl->cl_Super, obj, (Msg)msg);
         state = list != NULL ? (Object*)list->lh_Head : NULL;
         while (state != NULL && (child = NextObject(&state)) != NULL) {
             ULONG shown = TRUE;
@@ -86,13 +87,19 @@ static ULONG aatitle_draw(struct IClass* cl, Object* obj, struct MUIP_Draw* msg)
                 if (x1 > _mright(obj)) {
                     x1 = _mright(obj);
                 }
-                if (x0 <= x1) {
-                    aa_rect(&d->aa, _rp(obj), x0, _mtop(obj), x1, _mbottom(obj),
-                            (ULONG)i == active ? d->aa.tok[SEL_GUI_TOKEN_SURFACE_RAISED] : idle);
+                if (x0 <= x1 && (ULONG)i == active) {
+                    int lx, ly, lw, lh;
+                    uint32_t line;
+                    mui_aa_tabs_line(d->aa.font_px, x0, _mtop(obj), x1 - x0 + 1, _mheight(obj), &lx, &ly, &lw, &lh);
+                    lh = up_rows(lh, d->aa.aspect_q8);
+                    ly = _mbottom(obj) - lh + 1;
+                    mui_aa_tabs_rgb(d->aa.tok, &line, NULL, NULL);
+                    aa_rect(&d->aa, _rp(obj), lx, ly, lx + lw - 1, ly + lh - 1, line);
                 }
             }
             i++;
         }
+        return 0;
     }
     return DoSuperMethodA(cl, obj, (Msg)msg);
 }
@@ -113,6 +120,18 @@ static ULONG __attribute__((used)) aatitle_dispatch_c(struct IClass* cl, Object*
         return aatitle_setup(cl, obj, msg);
     case MUIM_Cleanup:
         return aatitle_cleanup(cl, obj, msg);
+    case OM_GET: { /* the captions (UP-Text) erase in the role colour of the panel above them: this row is a SURFACE panel to them */
+        struct opGet* og = (struct opGet*)msg;
+        if (og->opg_AttrID == UPA_Panel_Role) {
+            *og->opg_Storage = (ULONG)MUI_AA_PANEL_SURFACE;
+            return TRUE;
+        }
+        if (og->opg_AttrID == UPA_Panel_Self) {
+            *og->opg_Storage = (ULONG)(uintptr_t)obj;
+            return TRUE;
+        }
+        break;
+    }
     case MUIM_Draw:
         return aatitle_draw(cl, obj, (struct MUIP_Draw*)msg);
     }
