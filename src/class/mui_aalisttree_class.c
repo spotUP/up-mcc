@@ -58,7 +58,30 @@ typedef struct aalt_data {
     ULONG sortv;              /* Listtree SortHook: a Hook* or MUIV_Listtree_SortHook_* */
     LONG ltdbl;               /* MUIA_Listtree_DoubleClick mode */
     Object* self;             /* the object NListtree hooks get */
+    ULONG nlt[17];            /* NListtree attributes kept as given, in nlt_kept order */
 } aalt_data;
+
+/* NListtree attributes UP-NListtree keeps as values (set, get, read by the tree code through nlt_v). */
+static const ULONG nlt_kept[] = {
+    MUIA_NListtree_CloseHook, MUIA_NListtree_DragDropSort, MUIA_NListtree_DupNodeName, MUIA_NListtree_EmptyNodes,
+    MUIA_NListtree_OpenHook, MUIA_NListtree_TreeColumn, MUIA_NListtree_AutoVisible, MUIA_NListtree_FindNameHook,
+    MUIA_NListtree_MultiSelect, MUIA_NListtree_MultiTestHook, MUIA_NListtree_CopyToClipHook, MUIA_NListtree_DropType,
+    MUIA_NListtree_DropTarget, MUIA_NListtree_DropTargetPos, MUIA_NListtree_FindUserDataHook, MUIA_NListtree_ShowTree,
+    MUIA_NListtree_SelectChange,
+};
+static int nlt_slot(ULONG id) {
+    int i;
+    for (i = 0; i < (int)(sizeof nlt_kept / sizeof nlt_kept[0]); i++) {
+        if (nlt_kept[i] == id) return i;
+    }
+    return -1;
+}
+static ULONG nlt_v(const aalt_data* d, ULONG id) { return d->kind == AALT_K_NLTREE ? d->nlt[nlt_slot(id)] : 0; }
+/* A hook attribute holding a real hook, not a MUIV_*_ value (those are 0 and small negatives). */
+static struct Hook* nlt_hook(const aalt_data* d, ULONG id) {
+    LONG v = (LONG)nlt_v(d, id);
+    return v > 0 || v < -16 ? (struct Hook*)(uintptr_t)(ULONG)v : NULL;
+}
 
 static struct MUI_CustomClass *g_listtree_class, *g_nlist_class, *g_nltree_class;
 
@@ -85,6 +108,30 @@ static const char* aalt_cols(aalt_data* d, LONG row, LONG col, APTR e) {
 /* ---- Listtree ---- */
 
 static const char* lt_name(const lt_node* x) { return x->tn.tn_Name != NULL ? (const char*)x->tn.tn_Name : ""; }
+
+/* NListtree FindNameHook / FindUserDataHook (id says which): TRUE when key matches node x. The MUIV_ modes compare the name, or the
+ * user data as a string, as NListtree's built-in hooks do. */
+static int nlt_match(const aalt_data* d, ULONG id, APTR key, const lt_node* x, ULONG flags) {
+    int byname = id == MUIA_NListtree_FindNameHook;
+    struct Hook* h = nlt_hook(d, id);
+    const char *k = key != NULL ? (const char*)key : "", *s = byname ? lt_name(x) : x->tn.tn_User != NULL ? (const char*)x->tn.tn_User : "";
+    if (h != NULL) {
+        if (byname) {
+            struct MUIP_NListtree_FindNameMessage m = {id, (STRPTR)key, x->tn.tn_Name, x->tn.tn_User, flags};
+            return CallHookPkt(h, d->self, &m) == 0;
+        } else {
+            struct MUIP_NListtree_FindUserDataMessage m = {id, key, x->tn.tn_User, x->tn.tn_Name, flags};
+            return CallHookPkt(h, d->self, &m) == 0;
+        }
+    }
+    switch ((LONG)nlt_v(d, id)) {
+    case MUIV_NListtree_FindNameHook_CaseInsensitive: return Stricmp((CONST_STRPTR)k, (CONST_STRPTR)s) == 0;
+    case MUIV_NListtree_FindNameHook_Part: return strncmp(k, s, strlen(k)) == 0;
+    case MUIV_NListtree_FindNameHook_PartCaseInsensitive: return Strnicmp((CONST_STRPTR)k, (CONST_STRPTR)s, (LONG)strlen(k)) == 0;
+    case MUIV_NListtree_FindNameHook_PointerCompare: return key == (byname ? (APTR)x->tn.tn_Name : x->tn.tn_User);
+    default: return strcmp(k, s) == 0; /* CaseSensitive */
+    }
+}
 
 static APTR lt_construct(aalt_data* d, STRPTR name, APTR u) { /* ConstructHook: (hook, pool NULL, user data) */
     if (d->copy && u != NULL) {
@@ -182,19 +229,20 @@ static const char* lt_text(struct Hook* hook, Object* obj, UP_ListCell* cell) {
     aalt_data* d = (aalt_data*)hook->h_Data;
     lt_node* x;
     size_t k = 0, room = sizeof d->row - 1;
-    LONG i, col = d->cell ? cell->col : 0;
+    LONG i, col = d->cell ? cell->col : 0, tc = (LONG)nlt_v(d, MUIA_NListtree_TreeColumn);
+    int tree = d->kind != AALT_K_NLTREE || nlt_v(d, MUIA_NListtree_ShowTree);
     const char* s;
     (void)obj;
     if (cell->row < 0) return d->disp != NULL ? aalt_cols(d, -1, col, NULL) : col == 0 && d->title != NULL ? (const char*)d->title : "";
     if (cell->row >= d->nvis) return "";
     x = d->node[d->vis[cell->row]];
-    if (d->disp != NULL && col > 0) return aalt_cols(d, cell->row, col, x);
-    for (i = 0; i < x->depth && k + 2 <= room; i++) d->row[k++] = ' ', d->row[k++] = ' ';
-    if (k + 2 <= room) {
+    if (d->disp != NULL && col != tc) return aalt_cols(d, cell->row, col, x);
+    for (i = 0; tree && i < x->depth && k + 2 <= room; i++) d->row[k++] = ' ', d->row[k++] = ' ';
+    if (tree && !(x->tn.tn_Flags & TNF_NOSIGN) && k + 2 <= room) {
         d->row[k++] = (x->tn.tn_Flags & TNF_LIST) ? ((x->tn.tn_Flags & TNF_OPEN) ? '-' : '+') : ' ';
         d->row[k++] = ' ';
     }
-    for (s = d->disp != NULL ? aalt_cols(d, cell->row, 0, x) : lt_name(x); *s != '\0' && k < room; s++) d->row[k++] = *s;
+    for (s = d->disp != NULL ? aalt_cols(d, cell->row, tc, x) : lt_name(x); *s != '\0' && k < room; s++) d->row[k++] = *s;
     d->row[k] = '\0';
     return d->row;
 }
@@ -208,9 +256,24 @@ static lt_node* lt_listnode(const aalt_data* d, APTR v) { /* Root (0) or Active 
     return (lt_node*)v;
 }
 
+/* Where x goes among the children [a, b): PrevNode Sorted, Head, Tail or the node it follows. */
+static LONG lt_pos(const aalt_data* d, lt_node* x, LONG a, LONG b, APTR prev) {
+    LONG pos, pi;
+    if ((LONG)(uintptr_t)prev == MUIV_Listtree_Insert_PrevNode_Sorted) {
+        for (pos = a; pos < b; pos = lt_end(d, pos)) { /* step over the direct children */
+            if (lt_cmp(d, x, d->node[pos]) < 0) break;
+        }
+        return pos;
+    }
+    if ((LONG)(uintptr_t)prev == MUIV_Listtree_Insert_PrevNode_Head) return a;
+    if ((LONG)(uintptr_t)prev == MUIV_Listtree_Insert_PrevNode_Tail) return b;
+    pi = lt_index(d, (lt_node*)prev);
+    return pi >= a && pi < b ? lt_end(d, pi) : b;
+}
+
 static ULONG lt_insert(Object* obj, aalt_data* d, struct MUIP_Listtree_Insert* m) {
     lt_node *p = lt_listnode(d, m->ListNode), *x;
-    LONG a, b, pos, pi, len = m->Name != NULL ? (LONG)strlen((const char*)m->Name) : 0;
+    LONG a, b, pos, len = m->Name != NULL ? (LONG)strlen((const char*)m->Name) : 0;
     (void)obj;
     if (!lt_kids(d, p, &a, &b) || !aa_grow((void**)&d->node, &d->ncap, d->nn + 1, sizeof(lt_node*))) return 0;
     x = AllocVec(sizeof *x + (ULONG)len + 1, MEMF_CLEAR);
@@ -219,18 +282,7 @@ static ULONG lt_insert(Object* obj, aalt_data* d, struct MUIP_Listtree_Insert* m
     if (len > 0) memcpy(x->tn.tn_Name, m->Name, (size_t)len);
     x->tn.tn_Flags = (UWORD)(m->Flags & (TNF_OPEN | TNF_LIST));
     x->tn.tn_User = lt_construct(d, x->tn.tn_Name, m->User);
-    if ((LONG)(uintptr_t)m->PrevNode == MUIV_Listtree_Insert_PrevNode_Sorted) {
-        for (pos = a; pos < b; pos = lt_end(d, pos)) { /* step over the direct children */
-            if (lt_cmp(d, x, d->node[pos]) < 0) break;
-        }
-    } else if ((LONG)(uintptr_t)m->PrevNode == MUIV_Listtree_Insert_PrevNode_Head) {
-        pos = a;
-    } else if ((LONG)(uintptr_t)m->PrevNode == MUIV_Listtree_Insert_PrevNode_Tail) {
-        pos = b;
-    } else {
-        pi = lt_index(d, (lt_node*)m->PrevNode);
-        pos = pi >= a && pi < b ? lt_end(d, pi) : b;
-    }
+    pos = lt_pos(d, x, a, b, m->PrevNode);
     x->parent = p;
     x->depth = p != NULL ? p->depth + 1 : 0;
     memmove(&d->node[pos + 1], &d->node[pos], (size_t)(d->nn - pos) * sizeof(lt_node*));
@@ -269,6 +321,16 @@ static ULONG lt_remove(aalt_data* d, struct MUIP_Listtree_Remove* m) {
     return 0;
 }
 
+/* NListtree Open/CloseHook for list node x. */
+static void nlt_openhook(aalt_data* d, lt_node* x, int open) {
+    ULONG id = open ? MUIA_NListtree_OpenHook : MUIA_NListtree_CloseHook;
+    struct Hook* h = nlt_hook(d, id);
+    if (h != NULL && (x->tn.tn_Flags & TNF_LIST)) {
+        struct MUIP_NListtree_OpenMessage m = {id, &x->tn};
+        CallHookPkt(h, d->self, &m);
+    }
+}
+
 static ULONG lt_open(aalt_data* d, struct MUIP_Listtree_Remove* m, int open) {
     LONG t = (LONG)(uintptr_t)m->TreeNode, a, b, i;
     lt_node* x;
@@ -277,11 +339,13 @@ static ULONG lt_open(aalt_data* d, struct MUIP_Listtree_Remove* m, int open) {
         for (i = a; i < b; i++) {
             if (d->node[i]->tn.tn_Flags & TNF_LIST) {
                 d->node[i]->tn.tn_Flags = (UWORD)(open ? d->node[i]->tn.tn_Flags | TNF_OPEN : d->node[i]->tn.tn_Flags & ~TNF_OPEN);
+                nlt_openhook(d, d->node[i], open);
             }
         }
     } else {
         x = t == MUIV_Listtree_Open_TreeNode_Active ? d->active : (lt_node*)m->TreeNode;
         if (lt_index(d, x) < 0) return 0;
+        nlt_openhook(d, x, open);
         if (open) {
             for (; x != NULL; x = x->parent) x->tn.tn_Flags |= TNF_OPEN; /* the node and every parent, so it shows */
         } else if (x->tn.tn_Flags & TNF_LIST) {
@@ -321,7 +385,8 @@ static ULONG lt_getentry(const aalt_data* d, struct MUIP_Listtree_GetEntry* m) {
     return pos == MUIV_Listtree_GetEntry_Position_Tail && last >= 0 ? (ULONG)(uintptr_t)d->node[last] : 0;
 }
 
-static ULONG lt_findname(const aalt_data* d, struct MUIP_Listtree_FindName* m) {
+/* id 0: Listtree FindName (Stricmp); else the NListtree hook attribute that matches (MUIP_NListtree_FindUserData has this layout). */
+static ULONG lt_findname(aalt_data* d, struct MUIP_Listtree_FindName* m, ULONG id) {
     const lt_node* p = lt_listnode(d, m->ListNode);
     LONG a, b, i;
     if (!lt_kids(d, p, &a, &b)) return 0;
@@ -329,7 +394,16 @@ static ULONG lt_findname(const aalt_data* d, struct MUIP_Listtree_FindName* m) {
         lt_node* x = d->node[i];
         if ((m->Flags & MUIV_Listtree_FindName_Flags_SameLevel) && x->depth != (p != NULL ? p->depth + 1 : 0)) continue;
         if ((m->Flags & MUIV_Listtree_FindName_Flags_Visible) && lt_row_of(d, x) < 0) continue;
-        if (Stricmp((CONST_STRPTR)lt_name(x), (CONST_STRPTR)(m->Name != NULL ? (const char*)m->Name : "")) == 0) return (ULONG)(uintptr_t)x;
+        if (id == 0) {
+            if (Stricmp((CONST_STRPTR)lt_name(x), (CONST_STRPTR)(m->Name != NULL ? (const char*)m->Name : "")) == 0) return (ULONG)(uintptr_t)x;
+            continue;
+        }
+        /* shortcut: StartNode and Reverse flags are ignored, search runs forward from ListNode; add when an app needs them */
+        if ((m->Flags & MUIV_NListtree_FindName_Flag_Selected) && !(x->tn.tn_Flags & TNF_SELECTED)) continue;
+        if (nlt_match(d, id, m->Name, x, m->Flags)) {
+            if (m->Flags & MUIV_NListtree_FindName_Flag_Activate) d->active = x, lt_refresh(d);
+            return (ULONG)(uintptr_t)x;
+        }
     }
     return 0;
 }
@@ -727,7 +801,7 @@ static ULONG aalt_dispatch_c(struct IClass* cl, Object* obj, Msg msg, int kind) 
         case MUIM_Listtree_Open: return lt_open(d, (struct MUIP_Listtree_Remove*)msg, 1);
         case MUIM_Listtree_Close: return lt_open(d, (struct MUIP_Listtree_Remove*)msg, 0);
         case MUIM_Listtree_GetEntry: return lt_getentry(d, (struct MUIP_Listtree_GetEntry*)msg);
-        case MUIM_Listtree_FindName: return lt_findname(d, (struct MUIP_Listtree_FindName*)msg);
+        case MUIM_Listtree_FindName: return lt_findname(d, (struct MUIP_Listtree_FindName*)msg, d->kind == AALT_K_NLTREE ? MUIA_NListtree_FindNameHook : 0);
         case MUIM_Listtree_Rename: return lt_rename(d, (struct MUIP_Listtree_Rename*)msg);
         case MUIM_Listtree_Sort: return lt_sort(d, (struct MUIP_Listtree_Sort*)msg);
         case MUIM_Listtree_GetNr: {
@@ -782,8 +856,25 @@ static ULONG __attribute__((used)) aanltree_dispatch_c(struct IClass* cl, Object
         if (xl == NULL) return 0;
         s.ops_AttrList = xl;
         r = aalt_dispatch_c(cl, obj, (Msg)&s, AALT_K_TREE);
-        if (msg->MethodID == OM_NEW && r != 0) ((aalt_data*)INST_DATA(cl, (Object*)r))->kind = AALT_K_NLTREE;
         FreeVec(xl);
+        if (r == 0) return 0;
+        d = INST_DATA(cl, msg->MethodID == OM_NEW ? (Object*)r : obj);
+        if (msg->MethodID == OM_NEW) {
+            d->kind = AALT_K_NLTREE;
+            d->nlt[nlt_slot(MUIA_NListtree_ShowTree)] = TRUE;
+            d->nlt[nlt_slot(MUIA_NListtree_DupNodeName)] = TRUE;
+            /* real NListtree sorts with its built-in LeavesBottom CompareHook unless the app passes one */
+            if (!FindTagItem(MUIA_NListtree_CompareHook, ((struct opSet*)msg)->ops_AttrList)) d->sortv = (ULONG)MUIV_Listtree_SortHook_LeavesBottom;
+        }
+        { /* kept NListtree attributes: stored and returned by OM_GET; MultiSelect, DragDropSort and the drop ones are stored only */
+            struct TagItem *tl = ((struct opSet*)msg)->ops_AttrList, *t;
+            int k;
+            while ((t = NextTagItem(&tl)) != NULL) {
+                if ((k = nlt_slot(t->ti_Tag)) < 0) continue;
+                d->nlt[k] = t->ti_Tag == MUIA_NListtree_ShowTree && (LONG)t->ti_Data == MUIV_NListtree_ShowTree_Toggle ? !d->nlt[k] : t->ti_Data;
+                if (t->ti_Tag == MUIA_NListtree_ShowTree || t->ti_Tag == MUIA_NListtree_TreeColumn) lt_refresh(d);
+            }
+        }
         return r;
     }
     case OM_GET: {
@@ -791,6 +882,10 @@ static ULONG __attribute__((used)) aanltree_dispatch_c(struct IClass* cl, Object
         d = INST_DATA(cl, obj);
         if (g.opg_AttrID == MUIA_NListtree_ActiveList) {
             *g.opg_Storage = (ULONG)(uintptr_t)lt_listnode(d, (APTR)(intptr_t)-2); /* NULL (ActiveList_Off) for the root */
+            return TRUE;
+        }
+        if (nlt_slot(g.opg_AttrID) >= 0) {
+            *g.opg_Storage = d->nlt[nlt_slot(g.opg_AttrID)];
             return TRUE;
         }
         g.opg_AttrID = up_ent_idmap((const unsigned long*)nlt_attrs[0], NL_COUNT(nlt_attrs), 2, g.opg_AttrID, 1);
@@ -802,6 +897,68 @@ static ULONG __attribute__((used)) aanltree_dispatch_c(struct IClass* cl, Object
         aalt_clear(d);
         lt_refresh(d);
         return 0;
+    case MUIM_NListtree_FindUserData: /* same layout as Listtree FindName */
+        d = INST_DATA(cl, obj);
+        return lt_findname(d, (struct MUIP_Listtree_FindName*)msg, MUIA_NListtree_FindUserDataHook);
+    case MUIM_NListtree_Redraw:
+        lt_refresh(INST_DATA(cl, obj));
+        return 0;
+    case MUIM_NListtree_Select: { /* selection is TNF_SELECTED; shortcut: no MultiTestHook call and no SelectChange notify, rows do not draw it; add when an app needs multi-select */
+        struct MUIP_NListtree_Select* m = (struct MUIP_NListtree_Select*)msg;
+        LONG t = (LONG)(intptr_t)m->TreeNode, st = 0;
+        d = INST_DATA(cl, obj);
+        for (i = 0; i < (ULONG)d->nn; i++) {
+            lt_node* x = d->node[i];
+            if (t == MUIV_NListtree_Select_Active ? x != d->active : t >= 0 || t < MUIV_NListtree_Select_Visible ? &x->tn != m->TreeNode : 0) continue;
+            if (m->SelType == MUIV_NListtree_Select_On || (m->SelType == MUIV_NListtree_Select_Toggle && !(x->tn.tn_Flags & TNF_SELECTED))) x->tn.tn_Flags |= TNF_SELECTED;
+            else if (m->SelType != MUIV_NListtree_Select_Ask) x->tn.tn_Flags &= (UWORD)~TNF_SELECTED;
+            st = (x->tn.tn_Flags & TNF_SELECTED) ? MUIV_NListtree_Select_On : MUIV_NListtree_Select_Off;
+        }
+        if (m->State != NULL) *m->State = st;
+        return 0;
+    }
+    case MUIM_NListtree_NextSelected:
+    case MUIM_NListtree_PrevSelected: { /* with no TNF_SELECTED node the active node counts as selected */
+        struct MUIS_Listtree_TreeNode** tp = ((struct MUIP_NListtree_NextSelected*)msg)->TreeNode;
+        int prev = msg->MethodID == MUIM_NListtree_PrevSelected, any = 0;
+        LONG j, from;
+        d = INST_DATA(cl, obj);
+        for (j = 0; j < d->nn; j++) any |= d->node[j]->tn.tn_Flags & TNF_SELECTED;
+        for (from = -1, j = 0; (LONG)(intptr_t)*tp != -1 && j < d->nn; j++) if (&d->node[j]->tn == *tp) from = j;
+        if ((LONG)(intptr_t)*tp == -1) from = prev ? d->nn : -1;
+        for (j = from + (prev ? -1 : 1); j >= 0 && j < d->nn; j += prev ? -1 : 1) {
+            if (any ? (d->node[j]->tn.tn_Flags & TNF_SELECTED) != 0 : d->node[j] == d->active) {
+                *tp = &d->node[j]->tn;
+                return 0;
+            }
+        }
+        *tp = (struct MUIS_Listtree_TreeNode*)(intptr_t)-1; /* NextSelected_End and PrevSelected_End */
+        return 0;
+    }
+    case MUIM_NListtree_MultiTest:
+        return TRUE;
+    case MUIM_NListtree_TestPos: { /* shortcut: never hits; add when an app drags onto the tree */
+        struct MUI_NListtree_TestPos_Result* q = ((struct MUIP_NListtree_TestPos*)msg)->Result;
+        if (q != NULL) memset(q, 0, sizeof(*q)), q->tpr_ListEntry = -1;
+        return 0;
+    }
+    case MUIM_NListtree_DropType:
+        *((struct MUIP_NListtree_DropType*)msg)->Type = 0; /* MUIV_NListtree_DropType_None */
+        return 0;
+    case MUIM_NListtree_DropDraw:
+    case MUIM_NListtree_Active:
+    case MUIM_NListtree_DoubleClick:
+    case MUIM_NListtree_Display: /* shortcut: rows draw through lt_text; apps calling it get 0 */
+    case MUIM_NListtree_Destruct:
+        return 0;
+    case MUIM_NListtree_Construct: {
+        struct MUIP_NListtree_Construct* m = (struct MUIP_NListtree_Construct*)msg;
+        return (ULONG)(uintptr_t)lt_construct(INST_DATA(cl, obj), m->Name, m->UserData);
+    }
+    case MUIM_NListtree_Compare: {
+        struct MUIP_NListtree_Compare* m = (struct MUIP_NListtree_Compare*)msg;
+        return (ULONG)lt_cmp(INST_DATA(cl, obj), (lt_node*)m->TreeNode1, (lt_node*)m->TreeNode2); /* tn is lt_node's first member */
+    }
     }
     for (i = 0; i < NL_COUNT(nlt_methods); i++) {
         if (nlt_methods[i][0] == msg->MethodID) {

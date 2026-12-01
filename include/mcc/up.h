@@ -1372,6 +1372,161 @@ struct MUIP_NListtree_Clear {
     APTR ListNode;
     ULONG Flags;
 };
+/* The rest of NListtree_mcc.h. Hooks named here are called with the message structs below, object = the NListtree object. */
+#define MUIA_NListtree_CloseHook 0xfec81203UL        /* IS. struct Hook*: struct MUIP_NListtree_CloseMessage, after a node closes */
+#define MUIA_NListtree_DragDropSort 0xfec81208UL     /* IS. BOOL: stored only (drag sort is UP-List's, not yet the tree's) */
+#define MUIA_NListtree_DupNodeName 0xfec81209UL      /* IS. BOOL: stored only, names are always copied */
+#define MUIA_NListtree_EmptyNodes 0xfec8120aUL       /* IS. BOOL: stored only */
+#define MUIA_NListtree_OpenHook 0xfec8120cUL         /* IS. struct Hook*: struct MUIP_NListtree_OpenMessage, after a node opens */
+#define MUIA_NListtree_TreeColumn 0xfec81210UL       /* ISG ULONG: the column showing the tree indent and sign */
+#define MUIA_NListtree_AutoVisible 0xfec81211UL      /* ISG MUIV_NListtree_AutoVisible_*: stored only */
+#define MUIA_NListtree_FindNameHook 0xfec81212UL     /* IS. struct Hook* (0 on match) or MUIV_NListtree_FindNameHook_* */
+#define MUIA_NListtree_MultiSelect 0xfec81213UL      /* I.. MUIV_NListtree_MultiSelect_*: selection is TNF_SELECTED */
+#define MUIA_NListtree_MultiTestHook 0xfec81214UL    /* IS. struct Hook*: struct MUIP_NListtree_MultiTestMessage, TRUE allows */
+#define MUIA_NListtree_CopyToClipHook 0xfec81217UL   /* IS. struct Hook* (returns STRPTR) or MUIV_NListtree_CopyToClipHook_Default */
+#define MUIA_NListtree_DropType 0xfec81218UL         /* ..G MUIV_NListtree_DropType_*: always None */
+#define MUIA_NListtree_DropTarget 0xfec81219UL       /* ..G always 0 */
+#define MUIA_NListtree_DropTargetPos 0xfec8121aUL    /* ..G always 0 */
+#define MUIA_NListtree_FindUserDataHook 0xfec8121bUL /* IS. struct Hook* (0 on match) or MUIV_NListtree_FindUserDataHook_* */
+#define MUIA_NListtree_ShowTree 0xfec8121cUL         /* ISG BOOL or MUIV_NListtree_ShowTree_Toggle: indent and sign shown */
+#define MUIA_NListtree_SelectChange 0xfec8121dUL     /* ISGN BOOL: set after MUIM_NListtree_Select */
+#define MUIM_NListtree_Exchange 0xfec81105UL
+#define MUIM_NListtree_Move 0xfec81106UL
+#define MUIM_NListtree_TestPos 0xfec8110cUL          /* Result: always type None */
+#define MUIM_NListtree_Redraw 0xfec8110dUL
+#define MUIM_NListtree_NextSelected 0xfec81110UL
+#define MUIM_NListtree_MultiTest 0xfec81111UL
+#define MUIM_NListtree_Select 0xfec81112UL
+#define MUIM_NListtree_Copy 0xfec81113UL             /* the subtree, user data through the ConstructHook */
+#define MUIM_NListtree_InsertStruct 0xfec81114UL
+#define MUIM_NListtree_Active 0xfec81115UL           /* subclass notify method: returns 0 */
+#define MUIM_NListtree_DoubleClick 0xfec81116UL      /* subclass notify method: returns 0 */
+#define MUIM_NListtree_PrevSelected 0xfec81118UL
+#define MUIM_NListtree_CopyToClip 0xfec81119UL       /* Unit is ignored: clipboard unit 0 */
+#define MUIM_NListtree_FindUserData 0xfec8111aUL
+#define MUIM_NListtree_DropType 0xfec8111eUL         /* *Type = None */
+#define MUIM_NListtree_DropDraw 0xfec8111fUL         /* draws nothing */
+#define MUIM_NListtree_Construct 0xfec81120UL
+#define MUIM_NListtree_Destruct 0xfec81121UL
+#define MUIM_NListtree_Display 0xfec81122UL
+#define MUIM_NListtree_Compare 0xfec81123UL
+#define MUIV_NListtree_Active_Off 0
+#define MUIV_NListtree_Active_Parent (-2)
+#define MUIV_NListtree_Active_First (-3)
+#define MUIV_NListtree_Active_FirstVisible (-4)
+#define MUIV_NListtree_Active_LastVisible (-5)
+#define MUIV_NListtree_AutoVisible_Off 0
+#define MUIV_NListtree_AutoVisible_Normal 1
+#define MUIV_NListtree_AutoVisible_FirstOpen 2
+#define MUIV_NListtree_AutoVisible_Expand 3
+#define MUIV_NListtree_CopyToClipHook_Default 0
+#define MUIV_NListtree_DropType_None 0
+#define MUIV_NListtree_DropType_Above 1
+#define MUIV_NListtree_DropType_Below 2
+#define MUIV_NListtree_DropType_Onto 3
+#define MUIV_NListtree_DropType_Sorted 4
+#define MUIV_NListtree_FindNameHook_CaseSensitive 0
+#define MUIV_NListtree_FindNameHook_CaseInsensitive (-1)
+#define MUIV_NListtree_FindNameHook_Part (-2)
+#define MUIV_NListtree_FindNameHook_PartCaseInsensitive (-3)
+#define MUIV_NListtree_FindNameHook_PointerCompare (-4)
+#define MUIV_NListtree_FindUserDataHook_CaseSensitive 0
+#define MUIV_NListtree_FindUserDataHook_CaseInsensitive (-1)
+#define MUIV_NListtree_FindUserDataHook_Part (-2)
+#define MUIV_NListtree_FindUserDataHook_PartCaseInsensitive (-3)
+#define MUIV_NListtree_FindUserDataHook_PointerCompare (-4)
+#define MUIV_NListtree_MultiSelect_None 0
+#define MUIV_NListtree_MultiSelect_Default 1
+#define MUIV_NListtree_MultiSelect_Shifted 2
+#define MUIV_NListtree_MultiSelect_Always 3
+#define MUIV_NListtree_ShowTree_Toggle (-1)
+#define MUIV_NListtree_Exchange_TreeNode1_Head 0
+#define MUIV_NListtree_Exchange_TreeNode1_Tail (-1)
+#define MUIV_NListtree_Exchange_TreeNode1_Active (-2)
+#define MUIV_NListtree_Exchange_TreeNode2_Head 0
+#define MUIV_NListtree_Exchange_TreeNode2_Tail (-1)
+#define MUIV_NListtree_Exchange_TreeNode2_Active (-2)
+#define MUIV_NListtree_Exchange_TreeNode2_Up (-5)
+#define MUIV_NListtree_Exchange_TreeNode2_Down (-6)
+#define MUIV_NListtree_FindName_Flag_SameLevel (1 << 15)
+#define MUIV_NListtree_FindName_Flag_Visible (1 << 14)
+#define MUIV_NListtree_FindName_Flag_Activate (1 << 13)
+#define MUIV_NListtree_FindName_Flag_Selected (1 << 11)
+#define MUIV_NListtree_FindName_Flag_StartNode (1 << 10)
+#define MUIV_NListtree_FindName_Flag_Reverse (1 << 9)
+#define MUIV_NListtree_FindUserData_Flag_SameLevel (1 << 15)
+#define MUIV_NListtree_FindUserData_Flag_Visible (1 << 14)
+#define MUIV_NListtree_FindUserData_Flag_Activate (1 << 13)
+#define MUIV_NListtree_FindUserData_Flag_Selected (1 << 11)
+#define MUIV_NListtree_FindUserData_Flag_StartNode (1 << 10)
+#define MUIV_NListtree_FindUserData_Flag_Reverse (1 << 9)
+#define MUIV_NListtree_Move_OldTreeNode_Head 0
+#define MUIV_NListtree_Move_OldTreeNode_Tail (-1)
+#define MUIV_NListtree_Move_OldTreeNode_Active (-2)
+#define MUIV_NListtree_Move_NewTreeNode_Head 0
+#define MUIV_NListtree_Move_NewTreeNode_Tail (-1)
+#define MUIV_NListtree_Move_NewTreeNode_Sorted (-4)
+#define MUIV_NListtree_Move_Flag_KeepStructure (1 << 13)
+#define MUIV_NListtree_Copy_SourceTreeNode_Head 0
+#define MUIV_NListtree_Copy_SourceTreeNode_Tail (-1)
+#define MUIV_NListtree_Copy_SourceTreeNode_Active (-2)
+#define MUIV_NListtree_Copy_DestTreeNode_Head 0
+#define MUIV_NListtree_Copy_DestTreeNode_Tail (-1)
+#define MUIV_NListtree_Copy_DestTreeNode_Sorted (-4)
+#define MUIV_NListtree_Copy_Flag_KeepStructure (1 << 13)
+#define MUIV_NListtree_TestPos_Result_None 0
+#define MUIV_NListtree_Redraw_Active (-1)
+#define MUIV_NListtree_Redraw_All (-2)
+#define MUIV_NListtree_Redraw_Flag_Nr (1 << 15)
+#define MUIV_NListtree_Select_Active (-1)
+#define MUIV_NListtree_Select_All (-2)
+#define MUIV_NListtree_Select_Visible (-3)
+#define MUIV_NListtree_Select_Off 0
+#define MUIV_NListtree_Select_On 1
+#define MUIV_NListtree_Select_Toggle 2
+#define MUIV_NListtree_Select_Ask 3
+#define MUIV_NListtree_Select_Flag_Force (1 << 15)
+#define MUIV_NListtree_NextSelected_Start (-1)
+#define MUIV_NListtree_NextSelected_End (-1)
+#define MUIV_NListtree_PrevSelected_Start (-1)
+#define MUIV_NListtree_PrevSelected_End (-1)
+#define MUIV_NListtree_CopyToClip_Active (-1)
+#define TNF_FROZEN (1 << 2)
+#define TNF_NOSIGN (1 << 3)
+#define TNF_SELECTED (1 << 4)
+struct MUI_NListtree_TestPos_Result {
+    struct MUIS_Listtree_TreeNode* tpr_TreeNode;
+    UWORD tpr_Type;
+    LONG tpr_ListEntry;
+    UWORD tpr_ListFlags;
+    WORD tpr_Column;
+};
+struct MUIP_NListtree_OpenMessage { ULONG HookID; struct MUIS_Listtree_TreeNode* TreeNode; };
+struct MUIP_NListtree_CloseMessage { ULONG HookID; struct MUIS_Listtree_TreeNode* TreeNode; };
+struct MUIP_NListtree_MultiTestMessage { ULONG HookID; struct MUIS_Listtree_TreeNode* TreeNode; LONG SelType, SelFlags, CurrType; };
+struct MUIP_NListtree_CopyToClipMessage { ULONG HookID; struct MUIS_Listtree_TreeNode* TreeNode; LONG Pos, Unit; };
+struct MUIP_NListtree_FindNameMessage { ULONG HookID; STRPTR Name, NodeName; APTR UserData; ULONG Flags; };
+struct MUIP_NListtree_FindUserDataMessage { ULONG HookID; APTR User, UserData; STRPTR NodeName; ULONG Flags; };
+struct MUIP_NListtree_Move { ULONG MethodID; struct MUIS_Listtree_TreeNode *OldListNode, *OldTreeNode, *NewListNode, *NewTreeNode; ULONG Flags; };
+struct MUIP_NListtree_Exchange { ULONG MethodID; struct MUIS_Listtree_TreeNode *ListNode1, *TreeNode1, *ListNode2, *TreeNode2; ULONG Flags; };
+struct MUIP_NListtree_Copy { ULONG MethodID; struct MUIS_Listtree_TreeNode *SourceListNode, *SourceTreeNode, *DestListNode, *DestTreeNode; ULONG Flags; };
+struct MUIP_NListtree_FindUserData { ULONG MethodID; struct MUIS_Listtree_TreeNode* ListNode; APTR User; ULONG Flags; };
+struct MUIP_NListtree_TestPos { ULONG MethodID; LONG X, Y; APTR Result; };
+struct MUIP_NListtree_Redraw { ULONG MethodID; struct MUIS_Listtree_TreeNode* TreeNode; ULONG Flags; };
+struct MUIP_NListtree_Select { ULONG MethodID; struct MUIS_Listtree_TreeNode* TreeNode; LONG SelType, SelFlags; LONG* State; };
+struct MUIP_NListtree_NextSelected { ULONG MethodID; struct MUIS_Listtree_TreeNode** TreeNode; };
+struct MUIP_NListtree_PrevSelected { ULONG MethodID; struct MUIS_Listtree_TreeNode** TreeNode; };
+struct MUIP_NListtree_MultiTest { ULONG MethodID; struct MUIS_Listtree_TreeNode* TreeNode; LONG SelType, SelFlags, CurrType; };
+struct MUIP_NListtree_InsertStruct { ULONG MethodID; STRPTR Name; APTR User; STRPTR Delimiter; ULONG Flags; };
+struct MUIP_NListtree_Active { ULONG MethodID; LONG Pos; struct MUIS_Listtree_TreeNode* ActiveNode; };
+struct MUIP_NListtree_DoubleClick { ULONG MethodID; struct MUIS_Listtree_TreeNode* TreeNode; LONG Entry, Column; };
+struct MUIP_NListtree_CopyToClip { ULONG MethodID; struct MUIS_Listtree_TreeNode* TreeNode; LONG Pos, Unit; };
+struct MUIP_NListtree_DropType { ULONG MethodID; LONG *Pos, *Type, MinX, MaxX, MinY, MaxY, MouseX, MouseY; };
+struct MUIP_NListtree_DropDraw { ULONG MethodID; LONG Pos, Type, MinX, MaxX, MinY, MaxY; };
+struct MUIP_NListtree_Construct { ULONG MethodID; STRPTR Name; APTR UserData, MemPool; ULONG Flags; };
+struct MUIP_NListtree_Destruct { ULONG MethodID; STRPTR Name; APTR UserData, MemPool; ULONG Flags; };
+struct MUIP_NListtree_Display { ULONG MethodID; struct MUIS_Listtree_TreeNode* TreeNode; LONG EntryPos; STRPTR *Array, *Preparse; };
+struct MUIP_NListtree_Compare { ULONG MethodID; struct MUIS_Listtree_TreeNode *TreeNode1, *TreeNode2; LONG SortType; };
 #endif
 #ifndef MUIM_NList_PrevSelected
 #define MUIM_NList_PrevSelected 0x9d510093 /* NList_mcc.h (amiga-mui nlist master) */
