@@ -47,15 +47,13 @@ typedef struct aalt_data {
     LONG nvis, viscap;
     lt_node* active;
     char row[128];
-    /* NList */
-    APTR* ent;
-    LONG n, cap, nactive, dbl;
+    /* NList: the entries live in the inner UP-List (MUI List model on up_entries) */
+    LONG nactive, dbl;
     int copy, cols;
     struct Hook* disp; /* DisplayHook (both kinds) */
     STRPTR title;
     int cell;                 /* the tree uses UPA_List_CellHook (DisplayHook, Format or Title given) */
     struct Hook *con, *des;   /* Listtree Construct/DestructHook (copy covers the _String values) */
-    struct Hook* cmp;         /* NList CompareHook */
     ULONG sortv;              /* Listtree SortHook: a Hook* or MUIV_Listtree_SortHook_* */
     LONG ltdbl;               /* MUIA_Listtree_DoubleClick mode */
 } aalt_data;
@@ -357,77 +355,68 @@ static ULONG lt_sort(aalt_data* d, struct MUIP_Listtree_Sort* m) {
 
 /* ---- NList ---- */
 
-static const char* nl_text(struct Hook* hook, Object* obj, UP_ListCell* cell) {
-    aalt_data* d = (aalt_data*)hook->h_Data;
-    APTR e;
-    (void)obj;
-    if (cell->col < 0 || cell->col >= AALT_COLS || cell->row >= d->n) return "";
-    if (cell->row < 0 && d->disp == NULL) return cell->col == 0 && d->title != NULL ? (const char*)d->title : "";
-    e = cell->row < 0 ? NULL : d->ent[cell->row];
-    if (d->disp == NULL) return cell->col == 0 && e != NULL ? (const char*)e : "";
-    return aalt_cols(d, cell->row, cell->col, e);
-}
+/* NList ids with the same meaning, message layout and MUIV values as the MUI List ids (NList_mcc.h, github.com/amiga-mui/nlist master):
+ * the inner UP-List runs its MUI List model, so NList keeps no entries of its own. This table is the NList attribute coverage. */
+static const ULONG nl_attrs[][2] = {
+    {MUIA_NList_Active, MUIA_List_Active},
+    {MUIA_NList_CompareHook, MUIA_List_CompareHook},
+    {MUIA_NList_ConstructHook, MUIA_List_ConstructHook},
+    {MUIA_NList_DisplayHook, MUIA_List_DisplayHook},
+    {MUIA_NList_Entries, MUIA_List_Entries},
+    {MUIA_NList_First, MUIA_List_First},
+    {MUIA_NList_Format, MUIA_List_Format},
+    {MUIA_NList_Quiet, MUIA_List_Quiet},
+    {MUIA_NList_SourceArray, MUIA_List_SourceArray},
+    {MUIA_NList_Title, MUIA_List_Title},
+};
 
-static void nl_refresh(aalt_data* d) {
-    if (d->nactive >= d->n) d->nactive = d->n - 1;
-    if (d->list != NULL && !d->quiet) {
-        SetAttrs(d->list, MUIA_NoNotify, TRUE, UPA_List_Count, (ULONG)d->n, UPA_List_Active, (ULONG)d->nactive, TAG_DONE);
+/* NList method, MUI List method, message size in ULONGs: the MUI List message is a prefix of the NList one. The NList method coverage. */
+static const ULONG nl_methods[][3] = {
+    {MUIM_NList_Clear, MUIM_List_Clear, 1},
+    {MUIM_NList_Exchange, MUIM_List_Exchange, 3},
+    {MUIM_NList_GetEntry, MUIM_List_GetEntry, 3},
+    {MUIM_NList_Insert, MUIM_List_Insert, 4},
+    {MUIM_NList_InsertSingle, MUIM_List_InsertSingle, 3},
+    {MUIM_NList_Jump, MUIM_List_Jump, 2},
+    {MUIM_NList_NextSelected, MUIM_List_NextSelected, 2},
+    {MUIM_NList_Redraw, MUIM_List_Redraw, 2},
+    {MUIM_NList_Remove, MUIM_List_Remove, 2},
+    {MUIM_NList_Select, MUIM_List_Select, 4},
+    {MUIM_NList_Sort, MUIM_List_Sort, 1},
+};
+
+#define NL_COUNT(a) (sizeof(a) / sizeof((a)[0]))
+
+/* The MUI List id for an NList id (a MUI List id given to the NList maps to itself), 0 when the list does not take it. */
+static ULONG nl_attr(ULONG id) {
+    ULONG i;
+    for (i = 0; i < NL_COUNT(nl_attrs); i++) {
+        if (nl_attrs[i][0] == id || nl_attrs[i][1] == id) return nl_attrs[i][1];
     }
+    return 0;
 }
 
-static int nl_put(aalt_data* d, APTR e, LONG pos) {
-    if (e == NULL || !aa_grow((void**)&d->ent, &d->cap, d->n + 1, sizeof(APTR))) return 0;
-    if (d->copy) {
-        size_t len = strlen((const char*)e) + 1;
-        APTR c = AllocVec((ULONG)len, MEMF_ANY);
-        if (c == NULL) return 0;
-        memcpy(c, e, len);
-        e = c;
+/* A copy of tags with the list's ids translated and the rest dropped; FreeVec it. */
+static struct TagItem* nl_xlat(struct TagItem* tags) {
+    struct TagItem *t, *w = tags, *out;
+    ULONG n = 0;
+    while (NextTagItem(&w) != NULL) n++;
+    out = AllocVec((n + 1) * sizeof *out, MEMF_ANY);
+    if (out == NULL) return NULL;
+    n = 0, w = tags;
+    while ((t = NextTagItem(&w)) != NULL) {
+        ULONG id = nl_attr(t->ti_Tag);
+        if (id != 0) out[n].ti_Tag = id, out[n++].ti_Data = t->ti_Data;
     }
-    memmove(&d->ent[pos + 1], &d->ent[pos], (size_t)(d->n - pos) * sizeof(APTR));
-    d->ent[pos] = e;
-    d->n++;
-    if (d->nactive >= pos) d->nactive++;
-    return 1;
-}
-
-/* > 0: a sorts after b. CompareHook (hook, entry1, entry2); without one, plain string entries compare by Stricmp. */
-static LONG nl_cmp(const aalt_data* d, APTR a, APTR b) {
-    if (d->cmp != NULL) return (LONG)CallHookPkt(d->cmp, a, b);
-    return d->disp == NULL ? (LONG)Stricmp((CONST_STRPTR)a, (CONST_STRPTR)b) : 0;
-}
-
-static LONG nl_inspos(const aalt_data* d, LONG pos, APTR e) {
-    LONG i = 0;
-    if (pos == MUIV_NList_Insert_Sorted && e != NULL) {
-        while (i < d->n && nl_cmp(d, d->ent[i], e) <= 0) i++;
-        return i;
-    }
-    if (pos == MUIV_NList_Insert_Active) return d->nactive >= 0 ? d->nactive : d->n;
-    if (pos < 0 || pos > d->n) return d->n; /* Bottom */
-    return pos;
-}
-
-static void nl_drop(aalt_data* d, LONG pos) {
-    if (pos < 0 || pos >= d->n) return;
-    if (d->copy) FreeVec(d->ent[pos]);
-    memmove(&d->ent[pos], &d->ent[pos + 1], (size_t)(d->n - pos - 1) * sizeof(APTR));
-    d->n--;
-    if (d->nactive > pos || d->nactive >= d->n) d->nactive--;
-}
-
-static LONG nl_pos(const aalt_data* d, LONG pos) { /* GetEntry / Exchange / Jump: Active (-1) is the active row */
-    return pos == MUIV_NList_GetEntry_Active ? d->nactive : pos;
+    out[n].ti_Tag = TAG_DONE, out[n].ti_Data = 0;
+    return out;
 }
 
 /* ---- both ---- */
 
 static void aalt_clear(aalt_data* d) {
-    LONG i;
     if (d->nn > 0) lt_cut(d, 0, d->nn);
     d->active = NULL;
-    for (i = 0; d->copy && i < d->n; i++) FreeVec(d->ent[i]);
-    d->n = 0, d->nactive = -1;
 }
 
 static void aalt_tags(Object* obj, struct IClass* cl, aalt_data* d, struct TagItem* tags) {
@@ -443,9 +432,13 @@ static void aalt_tags(Object* obj, struct IClass* cl, aalt_data* d, struct TagIt
                     d->active = x;
                     SetSuperAttrs(cl, obj, MUIA_Listtree_Active, (ULONG)(uintptr_t)x, MUIA_List_Active, (ULONG)v, TAG_DONE);
                 }
-            } else if (v != d->nactive) {
-                d->nactive = v;
-                SetSuperAttrs(cl, obj, MUIA_NList_Active, (ULONG)v, MUIA_List_Active, (ULONG)v, TAG_DONE);
+            } else { /* the trigger may be a MUIV_List_Active_* value: read the row the list settled on */
+                v = -1;
+                if (d->list != NULL) GetAttr(MUIA_List_Active, d->list, (ULONG*)&v);
+                if (v != d->nactive) {
+                    d->nactive = v;
+                    SetSuperAttrs(cl, obj, MUIA_NList_Active, (ULONG)v, MUIA_List_Active, (ULONG)v, TAG_DONE);
+                }
             }
             break;
         case AALT_Pick: /* double click or Return */
@@ -473,29 +466,16 @@ static void aalt_tags(Object* obj, struct IClass* cl, aalt_data* d, struct TagIt
                 lt_refresh(d);
             }
             break;
-        case MUIA_NList_Active:
-            if (d->kind == AALT_K_NLIST) {
-                d->nactive = v >= 0 && v < d->n ? v : -1;
-                nl_refresh(d);
-            }
-            break;
         case MUIA_Listtree_DoubleClick:
             d->ltdbl = v;
             break;
         case MUIA_Listtree_SortHook:
             d->sortv = t->ti_Data;
             break;
-        case MUIA_NList_CompareHook:
-            d->cmp = (struct Hook*)(uintptr_t)t->ti_Data;
-            break;
         case MUIA_Listtree_Quiet:
-        case MUIA_NList_Quiet:
             r = d->quiet;
             d->quiet = v != 0;
-            if (r && !d->quiet) {
-                if (d->kind == AALT_K_TREE) lt_refresh(d);
-                else nl_refresh(d);
-            }
+            if (r && !d->quiet && d->kind == AALT_K_TREE) lt_refresh(d);
             break;
         }
     }
@@ -504,6 +484,7 @@ static void aalt_tags(Object* obj, struct IClass* cl, aalt_data* d, struct TagIt
 static ULONG aalt_new(struct IClass* cl, Object* obj, struct opSet* msg, int kind) {
     struct TagItem gt[] = {{MUIA_Group_Horiz, TRUE}, {MUIA_Group_Spacing, 0}, {TAG_MORE, (ULONG)(uintptr_t)msg->ops_AttrList}};
     struct TagItem tl[10];
+    struct TagItem* xl = NULL;
     struct TagItem* tags = msg->ops_AttrList;
     struct opSet sup = *msg;
     UP_ListColumns cols;
@@ -519,7 +500,7 @@ static ULONG aalt_new(struct IClass* cl, Object* obj, struct opSet* msg, int kin
     memset(d, 0, sizeof *d);
     d->kind = kind, d->nactive = -1, d->cols = 1;
     d->hook.h_Entry = (__typeof__(d->hook.h_Entry))(void (*)(void))HookEntry;
-    d->hook.h_SubEntry = (__typeof__(d->hook.h_SubEntry))(void (*)(void))(kind == AALT_K_TREE ? lt_text : nl_text);
+    d->hook.h_SubEntry = (__typeof__(d->hook.h_SubEntry))(void (*)(void))lt_text;
     d->hook.h_Data = d;
     {
         int tree = kind == AALT_K_TREE;
@@ -534,25 +515,29 @@ static ULONG aalt_new(struct IClass* cl, Object* obj, struct opSet* msg, int kin
             d->des = dh != 0 && dh != MUIV_Listtree_DestructHook_String ? (struct Hook*)(uintptr_t)dh : NULL;
             d->sortv = GetTagData(MUIA_Listtree_SortHook, (ULONG)MUIV_Listtree_SortHook_Tail, tags);
             d->ltdbl = (LONG)GetTagData(MUIA_Listtree_DoubleClick, (ULONG)MUIV_Listtree_DoubleClick_Default, tags);
-        } else {
-            d->cmp = (struct Hook*)(uintptr_t)GetTagData(MUIA_NList_CompareHook, 0, tags);
         }
-        d->cell = !tree || d->disp != NULL || f != NULL || ti != 0;
-        tl[k].ti_Tag = d->cell ? UPA_List_CellHook : UPA_List_RowHook, tl[k++].ti_Data = (ULONG)(uintptr_t)&d->hook;
         tl[k].ti_Tag = UPA_List_DoublePick, tl[k++].ti_Data = TRUE;
-        tl[k].ti_Tag = UPA_List_Count, tl[k++].ti_Data = 0;
-        for (; f != NULL && *f != '\0'; f++) d->cols += *f == ',' && d->cols < AALT_COLS;
-        memset(&cols, 0, sizeof cols);
-        cols.n = d->cols;
-        for (c = 0; c < d->cols; c++) cols.weight[c] = 100;
-        tl[k].ti_Tag = UPA_List_Columns, tl[k++].ti_Data = (ULONG)(uintptr_t)&cols;
-        if (ti != 0) {
-            d->title = ti != TRUE ? (STRPTR)ti : NULL;
-            tl[k].ti_Tag = UPA_List_Title, tl[k++].ti_Data = TRUE;
-        }
-        if (!tree) {
+        if (tree) {
+            d->cell = d->disp != NULL || f != NULL || ti != 0;
+            tl[k].ti_Tag = d->cell ? UPA_List_CellHook : UPA_List_RowHook, tl[k++].ti_Data = (ULONG)(uintptr_t)&d->hook;
+            tl[k].ti_Tag = UPA_List_Count, tl[k++].ti_Data = 0;
+            for (; f != NULL && *f != '\0'; f++) d->cols += *f == ',' && d->cols < AALT_COLS;
+            memset(&cols, 0, sizeof cols);
+            cols.n = d->cols;
+            for (c = 0; c < d->cols; c++) cols.weight[c] = 100;
+            tl[k].ti_Tag = UPA_List_Columns, tl[k++].ti_Data = (ULONG)(uintptr_t)&cols;
+            if (ti != 0) {
+                d->title = ti != TRUE ? (STRPTR)ti : NULL;
+                tl[k].ti_Tag = UPA_List_Title, tl[k++].ti_Data = TRUE;
+            }
+        } else { /* no row or cell hook: the UP-List runs the MUI List model with the translated NList tags */
             tl[k].ti_Tag = UPA_List_MultiSelect, tl[k++].ti_Data = GetTagData(MUIA_NList_MultiSelect, UPV_List_MultiSelect_None, tags);
             tl[k].ti_Tag = UPA_List_Input, tl[k++].ti_Data = GetTagData(MUIA_NList_Input, TRUE, tags);
+            xl = nl_xlat(tags);
+            if (xl == NULL) {
+                CoerceMethod(cl, obj, OM_DISPOSE);
+                return 0;
+            }
         }
     }
 #ifdef UP_MCC_LIBRARY
@@ -560,7 +545,7 @@ static ULONG aalt_new(struct IClass* cl, Object* obj, struct opSet* msg, int kin
     {
         Object* sc = MUI_NewObject((char*)"UP-Scroller.mcc", MUIA_Frame, MUIV_Frame_None, TAG_DONE);
         tl[k].ti_Tag = UPA_List_Scroller, tl[k++].ti_Data = (ULONG)(uintptr_t)sc;
-        tl[k].ti_Tag = TAG_DONE, tl[k].ti_Data = 0;
+        tl[k].ti_Tag = xl != NULL ? TAG_MORE : TAG_DONE, tl[k].ti_Data = (ULONG)(uintptr_t)xl;
         group = list = sc != NULL ? MUI_NewObjectA((char*)"UP-List.mcc", tl) : NULL;
         if (list == NULL) {
             if (sc != NULL) MUI_DisposeObject(sc);
@@ -571,26 +556,22 @@ static ULONG aalt_new(struct IClass* cl, Object* obj, struct opSet* msg, int kin
         }
     }
 #else
-    tl[k].ti_Tag = TAG_DONE, tl[k].ti_Data = 0;
+    tl[k].ti_Tag = xl != NULL ? TAG_MORE : TAG_DONE, tl[k].ti_Data = (ULONG)(uintptr_t)xl;
     group = UP_NewList(tl, &list);
     if (group != NULL) {
         DoMethod(obj, OM_ADDMEMBER, (ULONG)group);
     }
 #endif
+    if (xl != NULL) FreeVec(xl);
     if (group == NULL) {
         CoerceMethod(cl, obj, OM_DISPOSE);
         return 0;
     }
     d->list = list;
-    DoMethod(list, MUIM_Notify, UPA_List_Active, MUIV_EveryTime, (ULONG)obj, 3, MUIM_Set, AALT_Row, MUIV_TriggerValue);
+    /* NList: the MUI List model publishes MUIA_List_Active for clicks, keys and inserts alike */
+    DoMethod(list, MUIM_Notify, kind == AALT_K_TREE ? UPA_List_Active : MUIA_List_Active, MUIV_EveryTime, (ULONG)obj, 3, MUIM_Set, AALT_Row, MUIV_TriggerValue);
     DoMethod(list, MUIM_Notify, UPA_List_Picked, MUIV_EveryTime, (ULONG)obj, 3, MUIM_Set, AALT_Pick, MUIV_TriggerValue);
-    if (kind == AALT_K_NLIST) {
-        APTR* src = (APTR*)(uintptr_t)GetTagData(MUIA_NList_SourceArray, 0, tags);
-        for (; src != NULL && *src != NULL; src++) nl_put(d, *src, d->n);
-        d->nactive = (LONG)GetTagData(MUIA_NList_Active, (ULONG)MUIV_NList_Active_Off, tags);
-        if (d->nactive < -1 || d->nactive >= d->n) d->nactive = -1;
-        nl_refresh(d);
-    }
+    if (kind == AALT_K_NLIST) GetAttr(MUIA_List_Active, list, (ULONG*)&d->nactive);
     return (ULONG)obj;
 }
 
@@ -606,95 +587,26 @@ static ULONG aalt_get(struct IClass* cl, Object* obj, struct opGet* msg) {
         case MUIA_List_Entries: *s = (ULONG)d->nvis; return TRUE;
         }
     } else {
-        switch (msg->opg_AttrID) {
-        case MUIA_NList_Active:
-        case MUIA_List_Active: *s = (ULONG)d->nactive; return TRUE;
-        case MUIA_NList_Entries:
-        case MUIA_List_Entries: *s = (ULONG)d->n; return TRUE;
-        case MUIA_NList_DoubleClick: *s = (ULONG)d->dbl; return TRUE;
-        case MUIA_NList_Quiet: *s = (ULONG)d->quiet; return TRUE;
-        case MUIA_NList_First: *s = 0; if (d->list != NULL) GetAttr(UPA_List_First, d->list, s); return TRUE;
+        ULONG id = nl_attr(msg->opg_AttrID);
+        if (msg->opg_AttrID == MUIA_NList_DoubleClick) {
+            *s = (ULONG)d->dbl;
+            return TRUE;
         }
+        if (id != 0 && d->list != NULL) return GetAttr(id, d->list, s);
     }
     return DoSuperMethodA(cl, obj, (Msg)msg);
 }
 
-static ULONG aalt_nlist_method(Object* obj, aalt_data* d, Msg msg, int* done) {
-    LONG i, p;
-    APTR t;
-    (void)obj;
-    *done = 1;
-    switch (msg->MethodID) {
-    case MUIM_NList_Clear:
-        aalt_clear(d);
-        nl_refresh(d);
-        return 0;
-    case MUIM_NList_Insert: {
-        struct MUIP_NList_Insert* m = (struct MUIP_NList_Insert*)msg;
-        p = nl_inspos(d, m->pos, NULL);
-        for (i = 0; m->entries != NULL && (m->count < 0 ? m->entries[i] != NULL : i < m->count); i++) {
-            LONG q = m->pos == MUIV_NList_Insert_Sorted ? nl_inspos(d, m->pos, m->entries[i]) : p;
-            if (nl_put(d, m->entries[i], q)) p = q + 1;
+/* Forward an NList method to the inner UP-List as its MUI List twin. */
+static ULONG aalt_nlist_method(aalt_data* d, Msg msg, int* done) {
+    ULONG i, w[5] = {0};
+    for (i = 0; i < NL_COUNT(nl_methods); i++) {
+        if (nl_methods[i][0] == msg->MethodID) {
+            *done = 1;
+            memcpy(w, msg, nl_methods[i][2] * sizeof(ULONG));
+            w[0] = nl_methods[i][1];
+            return d->list != NULL ? DoMethodA(d->list, (Msg)w) : 0;
         }
-        nl_refresh(d);
-        return 0;
-    }
-    case MUIM_NList_InsertSingle: {
-        struct MUIP_NList_InsertSingle* m = (struct MUIP_NList_InsertSingle*)msg;
-        nl_put(d, m->entry, nl_inspos(d, m->pos, m->entry));
-        nl_refresh(d);
-        return 0;
-    }
-    case MUIM_NList_Remove: {
-        LONG pos = ((struct MUIP_NList_Remove*)msg)->pos;
-        nl_drop(d, pos == MUIV_NList_Remove_Active ? d->nactive : pos == MUIV_NList_Remove_Last ? d->n - 1 : pos);
-        nl_refresh(d);
-        return 0;
-    }
-    case MUIM_NList_GetEntry: {
-        struct MUIP_NList_GetEntry* m = (struct MUIP_NList_GetEntry*)msg;
-        p = nl_pos(d, m->pos);
-        *m->entry = p >= 0 && p < d->n ? d->ent[p] : NULL;
-        return (ULONG)(uintptr_t)*m->entry;
-    }
-    case MUIM_NList_Sort: { /* stable insertion sort with nl_cmp; the active entry stays active */
-        APTR act = d->nactive >= 0 && d->nactive < d->n ? d->ent[d->nactive] : NULL;
-        for (i = 1; i < d->n; i++) {
-            t = d->ent[i];
-            for (p = i; p > 0 && nl_cmp(d, d->ent[p - 1], t) > 0; p--) d->ent[p] = d->ent[p - 1];
-            d->ent[p] = t;
-        }
-        for (i = 0; act != NULL && i < d->n; i++) {
-            if (d->ent[i] == act) d->nactive = i;
-        }
-        nl_refresh(d);
-        return 0;
-    }
-    case MUIM_NList_Exchange: {
-        LONG a = nl_pos(d, ((struct MUIP_NList_Exchange*)msg)->pos1), b = nl_pos(d, ((struct MUIP_NList_Exchange*)msg)->pos2);
-        if (a >= 0 && a < d->n && b >= 0 && b < d->n) {
-            t = d->ent[a], d->ent[a] = d->ent[b], d->ent[b] = t;
-            nl_refresh(d);
-        }
-        return 0;
-    }
-    case MUIM_NList_Jump:
-        p = nl_pos(d, ((struct MUIP_NList_Jump*)msg)->pos);
-        if (d->list != NULL && p >= 0 && p < d->n) SetAttrs(d->list, UPA_List_First, (ULONG)p, TAG_DONE);
-        return 0;
-    case MUIM_NList_Redraw:
-        nl_refresh(d);
-        return 0;
-    case MUIM_NList_Select: { /* NList_mcc.h: pos, seltype, LONG* state, as MUIM_List_Select; forwarded to the UP-List */
-        UP_ListSelect m = *(UP_ListSelect*)msg;
-        m.MethodID = UPM_List_Select;
-        return d->list != NULL ? DoMethodA(d->list, (Msg)&m) : 0;
-    }
-    case MUIM_NList_NextSelected: { /* NList_mcc.h: LONG* pos, as MUIM_List_NextSelected */
-        UP_ListNextSelected m = *(UP_ListNextSelected*)msg;
-        m.MethodID = UPM_List_NextSelected;
-        return d->list != NULL ? DoMethodA(d->list, (Msg)&m) : 0;
-    }
     }
     *done = 0;
     return 0;
@@ -712,11 +624,16 @@ static ULONG aalt_dispatch_c(struct IClass* cl, Object* obj, Msg msg, int kind) 
         aalt_clear(d);
         if (d->node != NULL) FreeVec(d->node);
         if (d->vis != NULL) FreeVec(d->vis);
-        if (d->ent != NULL) FreeVec(d->ent);
-        d->node = NULL, d->vis = NULL, d->ent = NULL;
+        d->node = NULL, d->vis = NULL;
         break;
     case OM_SET:
-        aalt_tags(obj, cl, INST_DATA(cl, obj), ((struct opSet*)msg)->ops_AttrList);
+        d = INST_DATA(cl, obj);
+        aalt_tags(obj, cl, d, ((struct opSet*)msg)->ops_AttrList);
+        if (kind == AALT_K_NLIST && d->list != NULL) {
+            struct TagItem* xl = nl_xlat(((struct opSet*)msg)->ops_AttrList);
+            if (xl != NULL && xl[0].ti_Tag != TAG_DONE) SetAttrsA(d->list, xl);
+            if (xl != NULL) FreeVec(xl);
+        }
         break;
     case OM_GET:
         return aalt_get(cl, obj, (struct opGet*)msg);
@@ -738,7 +655,7 @@ static ULONG aalt_dispatch_c(struct IClass* cl, Object* obj, Msg msg, int kind) 
         }
         }
     } else if (msg->MethodID != OM_DISPOSE && msg->MethodID != OM_SET) {
-        r = aalt_nlist_method(obj, d, msg, &done);
+        r = aalt_nlist_method(d, msg, &done);
         if (done) return r;
     }
     return DoSuperMethodA(cl, obj, msg);
