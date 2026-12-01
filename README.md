@@ -22,6 +22,10 @@ the `mcc-*` and `mui-fontprobe` tests. Tests that read Selecta's own MUI UI sour
 
 Needs bebbo amiga-gcc with the MUI 3.8 SDK and `sfdc` (see `cmake/amiga-68020.cmake`). Target `up_mcc_dist` stages `UP-MCC/`.
 
+## Writing a MUI app
+
+Layout rules, class sizes and the rig workflow learnt from UP-Demo: [docs/mui-app-layout.md](docs/mui-app-layout.md).
+
 ## Vendored from Selecta
 
 `include/selecta/{uimodel,gui}`, `src/vendor`, `tools/gui_iconbake.c`, `tools/mcc_autodoc.py`, `cmake/`, `tests/` and `third_party/`
