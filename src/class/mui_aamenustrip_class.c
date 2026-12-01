@@ -60,6 +60,23 @@
 
 extern struct Library* MUIMasterBase;
 
+/* MUI 4 / OpenMUI Menustrip ids (OpenMUI SDK libraries/mui.h); the MUI 3.8 NDK header has none of them */
+#ifndef MUIM_Menustrip_Popup
+#define MUIM_Menustrip_Popup 0x80420e76
+#endif
+#ifndef MUIM_Menustrip_InitChange
+#define MUIM_Menustrip_InitChange 0x8042dcd9
+#endif
+#ifndef MUIM_Menustrip_ExitChange
+#define MUIM_Menustrip_ExitChange 0x8042ce4d
+#endif
+#ifndef MUIM_Menustrip_WillOpen
+#define MUIM_Menustrip_WillOpen 0x804230e9
+#endif
+#ifndef MUIA_Menustrip_CaseSensitive
+#define MUIA_Menustrip_CaseSensitive 0x8042d718
+#endif
+
 /* All the input handler may read. win[0] the application window (set at its first event), win[1] the open bar. */
 typedef struct aamenustrip_trap {
     struct IntuitionBase* ib;
@@ -73,6 +90,7 @@ typedef struct aamenustrip_data {
     struct IOStdReq* trap_io; /* non-NULL: the handler is installed */
     Object *bar, *row; /* the bar window (owned) and its group of UP-Menu objects */
     int enabled;
+    int casesens; /* MUIA_Menustrip_CaseSensitive, kept for get only. shortcut: shortcuts stay case-blind (mui_aa_menu_shortcut) */
     int added;         /* the bar window is a member of the application (first open until cleanup) */
     ULONG trigger;
     int cur;           /* mui_aa_strip_track: -2 no hold, -1 held, else the menu the drag opened */
@@ -179,6 +197,7 @@ static void aamenustrip_toggle(Object* obj, aamenustrip_data* d) {
         return;
     }
     d->cur = -1;
+    DoMethod(obj, MUIM_Menustrip_WillOpen); /* a subclass updates its items before the bar shows */
     st = aamenustrip_head(d);
     while (st != NULL && (o = NextObject((APTR)&st)) != NULL) { /* the bar is closed: the menus are not set up */
         DoMethod(o, UPM_Menu_Bar, (ULONG)(w->WScreen->BarHeight + 1));
@@ -503,7 +522,8 @@ static ULONG aamenustrip_new(struct IClass* cl, Object* obj, struct opSet* msg) 
     d->bar = bar;
     d->row = row;
     d->cur = -2;
-    d->enabled = GetTagData(UPA_Menustrip_Enabled, TRUE, msg->ops_AttrList) != 0;
+    d->enabled = GetTagData(UPA_Menustrip_Enabled, GetTagData(MUIA_Menustrip_Enabled, TRUE, msg->ops_AttrList), msg->ops_AttrList) != 0;
+    d->casesens = GetTagData(MUIA_Menustrip_CaseSensitive, FALSE, msg->ops_AttrList) != 0;
     while ((ti = NextTagItem(&st)) != NULL) {
         if (ti->ti_Tag == MUIA_Family_Child && ti->ti_Data != 0) {
             aamenustrip_add(obj, d, (Object*)ti->ti_Data);
@@ -534,7 +554,8 @@ static ULONG __attribute__((used)) aamenustrip_dispatch_c(struct IClass* cl, Obj
         break;
     case OM_SET:
         d = INST_DATA(cl, obj);
-        if ((ti = FindTagItem(UPA_Menustrip_Enabled, ((struct opSet*)msg)->ops_AttrList)) != NULL) {
+        if ((ti = FindTagItem(UPA_Menustrip_Enabled, ((struct opSet*)msg)->ops_AttrList)) != NULL ||
+            (ti = FindTagItem(MUIA_Menustrip_Enabled, ((struct opSet*)msg)->ops_AttrList)) != NULL) {
             d->enabled = ti->ti_Data != 0;
         }
         if ((ti = FindTagItem(UPA_Menustrip_Trigger, ((struct opSet*)msg)->ops_AttrList)) != NULL) {
@@ -543,6 +564,10 @@ static ULONG __attribute__((used)) aamenustrip_dispatch_c(struct IClass* cl, Obj
         break;
     case OM_GET:
         d = INST_DATA(cl, obj);
+        if (((struct opGet*)msg)->opg_AttrID == MUIA_Menustrip_Enabled || ((struct opGet*)msg)->opg_AttrID == MUIA_Menustrip_CaseSensitive) {
+            *((struct opGet*)msg)->opg_Storage = ((struct opGet*)msg)->opg_AttrID == MUIA_Menustrip_Enabled ? (ULONG)d->enabled : (ULONG)d->casesens;
+            return TRUE;
+        }
         if (((struct opGet*)msg)->opg_AttrID == UPA_Menustrip_Enabled || ((struct opGet*)msg)->opg_AttrID == UPA_Menustrip_Trigger) {
             *((struct opGet*)msg)->opg_Storage = ((struct opGet*)msg)->opg_AttrID == UPA_Menustrip_Enabled ? (ULONG)d->enabled : d->trigger;
             return TRUE;
@@ -604,6 +629,22 @@ static ULONG __attribute__((used)) aamenustrip_dispatch_c(struct IClass* cl, Obj
     case MUIM_Family_Insert:
     case MUIM_Family_Remove:
         return aamenustrip_family(obj, INST_DATA(cl, obj), m);
+    case MUIM_Menustrip_WillOpen: /* the bar is about to open; nothing to do here, a subclass overrides it */
+        return 0;
+    case MUIM_Menustrip_Popup: /* open the bar (MUIP_Menustrip_Popup). shortcut: parent, flags, x and y are ignored, the bar is the screen bar */
+        d = INST_DATA(cl, obj);
+        {
+            ULONG open = 0;
+            GetAttr(MUIA_Window_Open, d->bar, &open);
+            if (d->enabled && !open && aa_live(obj)) {
+                aamenustrip_toggle(obj, d);
+            }
+        }
+        return 0;
+    case MUIM_Menustrip_InitChange: /* menus added or removed between these two go into the bar in one layout pass */
+    case MUIM_Menustrip_ExitChange:
+        d = INST_DATA(cl, obj);
+        return DoMethod(d->row, msg->MethodID == MUIM_Menustrip_InitChange ? MUIM_Group_InitChange : MUIM_Group_ExitChange);
     case UPM_Menustrip_Picked: /* m[1] the menu, m[2] its UPA_Menu_Chosen (-1 no pick) */
         d = INST_DATA(cl, obj);
         if ((LONG)m[2] >= 0) {

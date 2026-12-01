@@ -19,7 +19,14 @@
  * Esc is a state, not a notify chain: the list's Cancelled notify and Esc in the popup's own key handler run UPM_Menu_Cancel, which sets
  * d->cancelled (UPA_Menu_Cancelled, cleared at the next open) and queues the close; UP-Menustrip reads it in its Open FALSE check.
  * In UP-Menustrip's screen bar (UPM_Menu_Bar) the title is a slim flat UP-Button of the bar height, lit (UPA_Button_On) while the popup is
- * open, and the popup drops right below the bar window. */
+ * open, and the popup drops right below the bar window.
+ * MUI way (MenuObject / MenuitemObject): MUIA_Family_Child MUIC_Menuitem objects are the items. Their MUIA_Menuitem_* values are read
+ * into own[] (mui_aa_menuitem_fill) at creation, at every open and on MUIM_Family_* of an item object; a pick writes the changed
+ * MUIA_Menuitem_Checked values back, sets MUIA_Menuitem_Trigger on the item (application notifies) and, for an item with MUIA_UserData,
+ * sends MUIM_Application_ReturnID and sets MUIA_Application_MenuAction. The menu disposes its item objects.
+ * MUIA_Menu_Title (I.G) and MUIA_Menu_Enabled (ISG) are the UPA_Menu ones.
+ * shortcut: item values set while the popup is open show at the next open; MUIA_Menuitem_Image is not drawn and a Menuitem inside a
+ * Menuitem (submenu) is not shown; upgrade with item notifies and a nested popup when an application needs them. */
 #include "mui_aamenu_class.h"
 #include "mui_aa_class.h"
 
@@ -57,6 +64,8 @@ typedef struct aamenu_data {
     LONG step;                        /* UPA_Menu_Step */
     char keys[UP_MENU_MAXITEMS][8];   /* the shown shortcut text */
     struct MUI_EventHandlerNode ehn, phn; /* RAWKEY: ehn Amiga+key in the menu's window, phn Left / Right in the popup */
+    Object* mi[UP_MENU_MAXITEMS];     /* MUIC_Menuitem item objects (MUI way), owned */
+    int nmi, objs;                    /* their count; objs = the items are objects */
     struct Hook row_hook; /* UPA_List_RowHook: the item text (h_Data is this data) */
     mui_aa_pop_t pop;
 } aamenu_data;
@@ -153,10 +162,15 @@ static void aamenu_place(Object* obj, aamenu_data* d) {
 }
 
 /* keys: the cursor keys opened it (UPV_Menu_Open_Keys), the popup takes the activation. */
+static void aamenu_sync(aamenu_data* d);
+
 static void aamenu_open(Object* obj, aamenu_data* d, int act, int keys) {
     Object* app = NULL;
     struct Window* win = _window(obj);
     ULONG dis = 0;
+    if (d->objs) {
+        aamenu_sync(d); /* the application may have set item values since the last open */
+    }
     GetAttr(MUIA_Disabled, obj, &dis);
     if (win == NULL || dis || d->pop.open || d->n <= 0 || !aa_live(obj)) {
         return;
@@ -294,6 +308,9 @@ static ULONG aamenu_dispose(struct IClass* cl, Object* obj, Msg msg) {
     if (d->popup == NULL && d->root != NULL) {
         MUI_DisposeObject(d->root);
     }
+    while (d->nmi > 0) {
+        MUI_DisposeObject(d->mi[--d->nmi]);
+    }
     return DoSuperMethodA(cl, obj, msg);
 }
 
@@ -308,6 +325,61 @@ static void aamenu_keys(aamenu_data* d) {
             strncat(d->keys[i], k, sizeof d->keys[i] - 1 - strlen(d->keys[i]));
         }
     }
+}
+
+/* own[] from the MUIC_Menuitem item objects; the Checked / Disabled masks follow the items. */
+static void aamenu_sync(aamenu_data* d) {
+    ULONG dis = d->disabled;
+    d->checked = d->disabled = 0;
+    for (int i = 0; i < d->nmi; i++) {
+        ULONG v[8] = {0, 0, 0, 0, 0, 0, TRUE, 0};
+        static const ULONG id[8] = {MUIA_Menuitem_Title, MUIA_Menuitem_Shortcut, MUIA_Menuitem_Checkit, MUIA_Menuitem_Checked,
+                                    MUIA_Menuitem_Toggle, MUIA_Menuitem_Exclude, MUIA_Menuitem_Enabled, MUIA_Menuitem_CommandString};
+        for (int k = 0; k < 8; k++) {
+            GetAttr(id[k], d->mi[i], &v[k]);
+        }
+        mui_aa_menuitem_fill(&d->own[i], (const char*)v[0], (const char*)v[1], v[2] != 0, v[3] != 0, v[4] != 0, v[5], v[6] != 0, v[7] != 0);
+        d->checked |= d->own[i].flags & UPV_MenuItem_Checked ? 1UL << i : 0;
+        d->disabled |= d->own[i].flags & UPV_MenuItem_Disabled ? 1UL << i : 0;
+    }
+    d->n = d->nmi;
+    d->ent = d->own;
+    if (d->chosen >= d->n) {
+        d->chosen = -1;
+    }
+    aamenu_keys(d);
+    d->stale |= dis != d->disabled;
+}
+
+/* MUIM_Family_AddHead / AddTail / Insert / Remove of a MUIC_Menuitem object: m[1] the item, m[2] Insert's predecessor. */
+static ULONG aamenu_family_obj(aamenu_data* d, ULONG* m) {
+    Object* it = (Object*)m[1];
+    int p = -1, k;
+    for (k = 0; k < d->nmi; k++) {
+        p = d->mi[k] == it ? k : p;
+    }
+    if (it == NULL || (m[0] == MUIM_Family_Remove) == (p < 0) || (p < 0 && d->nmi >= UP_MENU_MAXITEMS)) {
+        return 0; /* removing an item not here, adding one twice or past the limit */
+    }
+    if (m[0] == MUIM_Family_Remove) {
+        memmove(&d->mi[p], &d->mi[p + 1], (size_t)(d->nmi - p - 1) * sizeof d->mi[0]);
+        d->nmi--;
+    } else {
+        p = m[0] == MUIM_Family_AddTail ? d->nmi : 0;
+        for (k = 0; m[0] == MUIM_Family_Insert && m[2] != 0 && k < d->nmi; k++) {
+            p = d->mi[k] == (Object*)m[2] ? k + 1 : p;
+        }
+        memmove(&d->mi[p + 1], &d->mi[p], (size_t)(d->nmi - p) * sizeof d->mi[0]);
+        d->mi[p] = it;
+        d->nmi++;
+    }
+    d->objs = 1;
+    aamenu_sync(d);
+    d->stale = 1;
+    if (d->list != NULL) {
+        SetAttrs(d->list, UPA_List_Count, (ULONG)d->n, UPA_List_Disabled, d->disabled, TAG_DONE);
+    }
+    return 1;
 }
 
 /* MUIM_Family_AddHead / AddTail / Insert / Remove on the items of an Entries menu. m[1] the UP_MenuItem (copied), m[2] Insert's
@@ -364,27 +436,39 @@ static ULONG aamenu_new(struct IClass* cl, Object* obj, struct opSet* msg) {
     struct opSet nm;
     struct TagItem def[6];
     struct TagItem* tags = msg->ops_AttrList;
-    const char* title = (const char*)GetTagData(UPA_Menu_Title, 0, tags);
+    const char* title = (const char*)GetTagData(UPA_Menu_Title, GetTagData(MUIA_Menu_Title, 0, tags), tags);
     const char* const* items = (const char* const*)GetTagData(UPA_Menu_Items, 0, tags);
     const UP_MenuItem* ent = (const UP_MenuItem*)GetTagData(UPA_Menu_Entries, 0, tags);
-    int n = 0;
-    Object* btn;
+    int n = 0, nk = 0;
+    Object *btn, *kids[UP_MENU_MAXITEMS];
+    struct TagItem *ts = tags, *t;
+    while ((t = NextTagItem(&ts)) != NULL) {
+        if (t->ti_Tag == MUIA_Family_Child && t->ti_Data != 0 && nk < UP_MENU_MAXITEMS) {
+            kids[nk++] = (Object*)t->ti_Data;
+        }
+    }
     while (ent != NULL ? n < UP_MENU_MAXITEMS && ent[n].title != NULL : items != NULL && items[n] != NULL) {
         n++;
     }
     btn = MUI_NewObject((char*)"UP-Button.mcc", UPA_Button_Caption, (ULONG)(title != NULL ? title : ""), TAG_DONE);
     if (btn == NULL) {
+        while (nk > 0) {
+            MUI_DisposeObject(kids[--nk]);
+        }
         return 0;
     }
     def[0].ti_Tag = MUIA_Group_Horiz, def[0].ti_Data = (ULONG)TRUE;
     def[1].ti_Tag = MUIA_Frame, def[1].ti_Data = (ULONG)MUIV_Frame_None;
     def[2].ti_Tag = MUIA_Group_Child, def[2].ti_Data = (ULONG)btn;
-    def[3].ti_Tag = MUIA_Disabled, def[3].ti_Data = (ULONG)!GetTagData(UPA_Menu_Enabled, TRUE, tags);
+    def[3].ti_Tag = MUIA_Disabled, def[3].ti_Data = (ULONG)!GetTagData(UPA_Menu_Enabled, GetTagData(MUIA_Menu_Enabled, TRUE, tags), tags);
     def[4].ti_Tag = TAG_MORE, def[4].ti_Data = (ULONG)(uintptr_t)tags;
     nm = *msg;
     nm.ops_AttrList = def;
     obj = (Object*)DoSuperMethodA(cl, obj, (Msg)&nm);
     if (obj == NULL) {
+        while (nk > 0) {
+            MUI_DisposeObject(kids[--nk]);
+        }
         return 0; /* the group disposed the button */
     }
     d = INST_DATA(cl, obj);
@@ -394,7 +478,14 @@ static ULONG aamenu_new(struct IClass* cl, Object* obj, struct opSet* msg) {
     d->items = items;
     d->n = n;
     d->chosen = -1;
-    if (ent != NULL) {
+    if (ent == NULL && items == NULL && nk > 0) {
+        memcpy(d->mi, kids, (size_t)nk * sizeof kids[0]);
+        d->nmi = nk;
+        d->objs = 1;
+        aamenu_sync(d);
+        ent = d->own;
+        n = d->n;
+    } else if (ent != NULL) {
         memcpy(d->own, ent, (size_t)n * sizeof d->own[0]);
         d->ent = d->own;
     }
@@ -424,9 +515,25 @@ static ULONG aamenu_set(struct IClass* cl, Object* obj, struct opSet* msg) {
             if (c != d->checked) {
                 SetAttrs(obj, UPA_Menu_Checked, c, TAG_DONE); /* MUIA_Menuitem_Checked notifies */
             }
+            if (v >= 0 && v < d->nmi) {
+                ULONG ud = 0;
+                Object* app = NULL;
+                set(d->mi[v], MUIA_Menuitem_Trigger, (ULONG)d->mi[v]);
+                GetAttr(MUIA_UserData, d->mi[v], &ud);
+                GetAttr(MUIA_ApplicationObject, obj, (ULONG*)&app);
+                if (ud != 0 && app != NULL) {
+                    set(app, MUIA_Application_MenuAction, ud);
+                    DoMethod(app, MUIM_Application_ReturnID, ud);
+                }
+            }
         }
     }
     if ((ti = FindTagItem(UPA_Menu_Checked, msg->ops_AttrList)) != NULL) {
+        for (int i = 0; i < d->nmi; i++) { /* the item objects keep their own Checked */
+            if ((d->checked ^ ti->ti_Data) & (1UL << i)) {
+                set(d->mi[i], MUIA_Menuitem_Checked, (ti->ti_Data >> i) & 1);
+            }
+        }
         d->checked = ti->ti_Data;
         if (d->list != NULL && d->pop.open) {
             MUI_Redraw(d->list, MADF_DRAWOBJECT);
@@ -435,7 +542,7 @@ static ULONG aamenu_set(struct IClass* cl, Object* obj, struct opSet* msg) {
     if ((ti = FindTagItem(UPA_Menu_Disabled, msg->ops_AttrList)) != NULL) {
         d->disabled = ti->ti_Data;
     }
-    if ((ti = FindTagItem(UPA_Menu_Enabled, msg->ops_AttrList)) != NULL) {
+    if ((ti = FindTagItem(UPA_Menu_Enabled, msg->ops_AttrList)) != NULL || (ti = FindTagItem(MUIA_Menu_Enabled, msg->ops_AttrList)) != NULL) {
         set(obj, MUIA_Disabled, !ti->ti_Data);
     }
     if ((ti = FindTagItem(UPA_Menu_Step, msg->ops_AttrList)) != NULL) {
@@ -462,7 +569,11 @@ static ULONG aamenu_get(struct IClass* cl, Object* obj, struct opGet* msg) {
         *msg->opg_Storage = msg->opg_AttrID == UPA_Menu_Checked ? d->checked : d->disabled;
         return TRUE;
     }
-    if (msg->opg_AttrID == UPA_Menu_Enabled) {
+    if (msg->opg_AttrID == MUIA_Menu_Title) {
+        *msg->opg_Storage = (ULONG)d->title;
+        return TRUE;
+    }
+    if (msg->opg_AttrID == UPA_Menu_Enabled || msg->opg_AttrID == MUIA_Menu_Enabled) {
         ULONG dis = 0;
         GetAttr(MUIA_Disabled, obj, &dis);
         *msg->opg_Storage = !dis;
@@ -513,6 +624,9 @@ static ULONG __attribute__((used)) aamenu_dispatch_c(struct IClass* cl, Object* 
     case MUIM_Family_Insert:
     case MUIM_Family_Remove:
         d = INST_DATA(cl, obj);
+        if (d->objs || (d->ent == NULL && d->items == NULL)) {
+            return aamenu_family_obj(d, (ULONG*)msg);
+        }
         if (d->ent != NULL) {
             return aamenu_family(obj, d, (ULONG*)msg);
         }

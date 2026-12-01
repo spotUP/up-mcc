@@ -1341,6 +1341,25 @@ unsigned long mui_aa_menu_pick(unsigned long checked, int i, int checkit, int to
     return (checked | bit) & ~(exclude & ~bit);
 }
 
+void mui_aa_menuitem_fill(UP_MenuItem* out, const char* title, const char* shortcut, int checkit, int checked, int toggle, unsigned long exclude,
+                          int enabled, int cmdstr) {
+    memset(out, 0, sizeof *out);
+    if (title == (const char*)-1) {
+        out->title = "-";
+        return;
+    }
+    out->title = title != NULL ? title : "";
+    if (shortcut != (const char*)-1) {
+        out->shortcut = shortcut;
+    } else if (title != NULL && title[0] != '\0' && title[1] == '\0') {
+        out->shortcut = title; /* "X\0Title": the key is the one-character string at the start */
+        out->title = title + 2;
+    }
+    out->flags = (checkit ? UPV_MenuItem_Checkit : 0) | (checkit && checked ? UPV_MenuItem_Checked : 0) | (toggle ? UPV_MenuItem_Toggle : 0) |
+                 (enabled ? 0 : UPV_MenuItem_Disabled) | (cmdstr ? UPV_MenuItem_CommandString : 0);
+    out->exclude = exclude;
+}
+
 static int menu_upper(int c) {
     c &= 0xFF;
     return (c >= 'a' && c <= 'z') || (c >= 0xE0 && c != 0xF7 && c != 0xFF) ? c - 32 : c;

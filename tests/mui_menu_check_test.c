@@ -7,6 +7,20 @@ static int fails;
 #define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
 
 int main(void) {
+    {   /* MenuitemObject children: separator, "X\0Title" shortcut check, flags */
+        UP_MenuItem it;
+        static const char xt[] = "Q\0Quit";
+        mui_aa_menuitem_fill(&it, (const char*)-1, "x", 1, 1, 0, 0, 1, 0);
+        CHECK(it.title[0] == '-' && it.title[1] == '\0' && it.shortcut == NULL && it.flags == 0);
+        mui_aa_menuitem_fill(&it, xt, (const char*)-1, 0, 0, 0, 0, 1, 0);
+        CHECK(it.title == xt + 2 && it.shortcut == xt && mui_aa_menu_shortcut(&it, 1, 0, 'q') == 0);
+        mui_aa_menuitem_fill(&it, "Open", (const char*)-1, 0, 0, 0, 0, 1, 0);
+        CHECK(it.shortcut == NULL);                               /* no "X\0" form: no key */
+        mui_aa_menuitem_fill(&it, "Wrap", "W", 0, 1, 1, 0x6, 0, 1);
+        CHECK(it.flags == (UPV_MenuItem_Toggle | UPV_MenuItem_Disabled | UPV_MenuItem_CommandString)); /* Checked needs Checkit */
+        mui_aa_menuitem_fill(&it, "Mono", NULL, 1, 1, 0, 0x6, 1, 0);
+        CHECK(it.flags == (UPV_MenuItem_Checkit | UPV_MenuItem_Checked) && it.exclude == 0x6);
+    }
     CHECK(mui_aa_menu_pick(0, 2, 0, 0, 0) == 0);          /* plain item: no state */
     CHECK(mui_aa_menu_pick(0, 2, 1, 0, 0) == 4);          /* checkit: checked */
     CHECK(mui_aa_menu_pick(4, 2, 1, 0, 0) == 4);          /* checked again without toggle: stays */

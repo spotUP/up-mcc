@@ -375,6 +375,11 @@ unsigned long mui_aa_menu_pick(unsigned long checked, int i, int checkit, int to
 /* UP-Menu shortcut lookup (host test mui-menu-check): the item whose one-character shortcut is c (Latin-1, case-blind), -1 when none.
  * Skipped: disabled items (bit i of disabled), CommandString items, longer shortcut texts. ent NULL (a UPA_Menu_Items menu) finds none. */
 int mui_aa_menu_shortcut(const UP_MenuItem* ent, int n, unsigned long disabled, int c);
+/* UP-Menu MUIC_Menuitem child (host test mui-menu-check): the UP_MenuItem of a MenuitemObject from its MUIA_Menuitem_* values. title
+ * NM_BARLABEL ((char*)-1) is the separator "-"; shortcut MUIV_Menuitem_Shortcut_Check ((char*)-1) takes the key from a "X\0Title" title
+ * (the title then starts at title + 2) and is no shortcut for any other title. Checked counts only with checkit; enabled 0 = Disabled. */
+void mui_aa_menuitem_fill(UP_MenuItem* out, const char* title, const char* shortcut, int checkit, int checked, int toggle, unsigned long exclude,
+                          int enabled, int cmdstr);
 /* UP-Menustrip hold-drag-release (host test mui-menu-check). *cur: -2 the right button is not held since it opened the bar, -1 held with no
  * menu opened yet, else the menu the drag opened. title: the menu under the pointer, -1 none; up: the button went up. OPEN: open menu *cur
  * (then close the one before); PICK: a drag release, send it to the open menu and close the bar; KEEP: a release that opened no menu, the
