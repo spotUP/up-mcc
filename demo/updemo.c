@@ -380,17 +380,16 @@ static int demo_body(int argc, char** argv) {
                        box(TRUE, obj[0], MUI_NewObject((char*)"UP-Button.mcc", UPA_Button_Caption, (ULONG) "Shuffle", UPA_Button_Icon, (ULONG) "shuffle", TAG_DONE),
                            MUI_NewObject((char*)"UP-Button.mcc", UPA_Button_Caption, (ULONG) "Queue", UPA_Button_Role, (ULONG)UPV_Button_Role_Ghost, TAG_DONE),
                            MUI_NewObject((char*)"UP-Button.mcc", UPA_Button_Role, (ULONG)UPV_Button_Role_Toggle, TAG_DONE), label("Repeat", UPV_Text_Tone_Normal), NULL),
-                       box(FALSE, label("Search", UPV_Text_Tone_Muted), obj[8], obj[7], NULL, NULL, NULL), tier == 0 ? spacer() : NULL, NULL);
+                       box(FALSE, label("Search", UPV_Text_Tone_Muted), obj[8], obj[7], NULL, NULL, NULL), NULL, NULL);
             if (mode != 0) {
                 pbk = NULL;
-            } else if (tier == 0) { /* short labels beside the sliders (above them the card stood 30 px taller than Controls), the scroller beside */
+            } else if (tier == 0) { /* short labels beside the sliders (above them the card stood 30 px taller than Controls); no
+                                      * scroller: its 80 row minimum made the card row 126 rows (Controls needs 97) and left both cards half empty */
                 pbk = card("Playback",
-                           box(TRUE,
-                               MUI_NewObject((char*)MUIC_Group, MUIA_Group_Columns, 2UL, MUIA_FillArea, (ULONG)FALSE, MUIA_Group_Child,
-                                             (ULONG)label("Volume", UPV_Text_Tone_Muted), MUIA_Group_Child, (ULONG)obj[5], MUIA_Group_Child,
-                                             (ULONG)label("Elapsed", UPV_Text_Tone_Muted), MUIA_Group_Child, (ULONG)obj[6], TAG_DONE),
-                               box(FALSE, label("Position", UPV_Text_Tone_Muted), obj[9], NULL, NULL, NULL, NULL), NULL, NULL, NULL, NULL),
-                           spacer(), NULL, NULL);
+                           MUI_NewObject((char*)MUIC_Group, MUIA_Group_Columns, 2UL, MUIA_FillArea, (ULONG)FALSE, MUIA_Group_Child,
+                                         (ULONG)label("Volume", UPV_Text_Tone_Muted), MUIA_Group_Child, (ULONG)obj[5], MUIA_Group_Child,
+                                         (ULONG)label("Elapsed", UPV_Text_Tone_Muted), MUIA_Group_Child, (ULONG)obj[6], TAG_DONE),
+                           NULL, NULL, NULL);
             } else {
                 pbk = card("Playback", label("Volume 40", UPV_Text_Tone_Muted), obj[5], label("Elapsed 2:05 of 3:22", UPV_Text_Tone_Muted),
                            box(FALSE, obj[6], label("Scroll position", UPV_Text_Tone_Muted), obj[9], NULL, NULL, NULL));
@@ -494,13 +493,16 @@ static int demo_body(int argc, char** argv) {
                 }
                 demo_drop(obj, 1);
                 demo_drop(obj, 2);
+                demo_drop(obj, 9);
                 demo_drop(obj, 10);
-                /* The card row keeps its minimum height (VertWeight 0) and both cards stretch to it, so they are top-aligned and equal; the
-                 * tabs card ends in a spacer and takes the rest of the screen, so no slack becomes gaps between the rows. */
+                /* The card row keeps its minimum height (VertWeight 0), which is the Controls content; Playback is shorter and sits at the
+                 * top at its own height (the spacer under it is outside the card), so neither card has empty space inside. The tabs card
+                 * ends in a spacer and takes the rest of the screen. */
                 root = MUI_NewObject((char*)"UP-Panel.mcc", UPA_Panel_Role, (ULONG)UPV_Panel_Role_Panel, MUIA_Group_Child, (ULONG)title_row(&quit_btn),
                                      MUIA_Group_Child,
                                      (ULONG)MUI_NewObject((char*)MUIC_Group, MUIA_Group_Horiz, (ULONG)TRUE, MUIA_FillArea, (ULONG)FALSE, MUIA_VertWeight, 0UL,
-                                                          MUIA_Group_Child, (ULONG)ctl, MUIA_Group_Child, (ULONG)obj[4], MUIA_Group_Child, (ULONG)pbk, TAG_DONE),
+                                                          MUIA_Group_Child, (ULONG)ctl, MUIA_Group_Child, (ULONG)obj[4],
+                                                          MUIA_Group_Child, (ULONG)box(FALSE, pbk, spacer(), NULL, NULL, NULL, NULL), TAG_DONE),
                                      MUIA_Group_Child,
                                      (ULONG)MUI_NewObject((char*)"UP-Panel.mcc", UPA_Panel_Role, (ULONG)UPV_Panel_Role_Raised, MUIA_Group_Child,
                                                           (ULONG)box(FALSE, obj[3], tab_pages(obj[3]), spacer(), NULL, NULL, NULL), TAG_DONE),
