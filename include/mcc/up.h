@@ -1472,6 +1472,25 @@ struct MUIP_Hyperlink_Decode {
 Object* UP_NewHyperlink(const struct TagItem* tags);
 #endif
 
+/* UP-Aboutbox (Aboutbox.mcc): a Window subclass built from UP-Image, UP-Text and UP-Button. Shows the application's Title (or
+ * Version), Copyright, Author and Description, read when the window opens; MUIA_Aboutbox_Credits (I STRPTR, one line per '\n'),
+ * MUIA_Aboutbox_Build (I STRPTR), MUIA_Aboutbox_LogoFile (I STRPTR, through UP-Image). LogoData / LogoFallbackMode are accepted and
+ * ignored. A Close button and the close gadget set MUIA_Window_Open FALSE. */
+#define MUIC_UP_Aboutbox "UP-Aboutbox.mcc"
+#ifndef MUIA_Aboutbox_Credits
+#define MUIC_Aboutbox "Aboutbox.mcc"
+#define MUIA_Aboutbox_Credits 0xfed10001
+#define MUIA_Aboutbox_LogoData 0xfed10002
+#define MUIA_Aboutbox_LogoFallbackMode 0xfed10003
+#define MUIA_Aboutbox_LogoFile 0xfed10004
+#define MUIA_Aboutbox_Build 0xfed1001e
+#define MUIV_Aboutbox_LogoFallbackMode_NoLogo 0
+#define MUIV_Aboutbox_LogoFallbackMode_Auto MAKE_ID('D', 'E', 'I', '\0')
+#endif
+#if (defined(__amigaos__) || defined(AMIGA)) && (defined(UP_MCC_LIBRARY) || defined(UP_MCC_STATIC_CTORS))
+Object* UP_NewAboutbox(const struct TagItem* tags);
+#endif
+
 /* UP-HotkeyString (HotkeyString.mcc): UP-Field (every MUIA_String_ and MUIA_BetterString_ id) whose key presses, while
  * MUIA_HotkeyString_Snoop (IS BOOL, default TRUE) is on, replace the text with the commodities description of the key, e.g.
  * "lshift control f1". MUIA_HotkeyString_IX (IS BOOL) is stored only. */
