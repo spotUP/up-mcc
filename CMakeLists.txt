@@ -264,7 +264,10 @@ add_custom_command(
   COMMAND "${MCC_SFDC}" -q --target=m68k-amigaos --mode=clib "${MCC_SFD}" -o "${MCC_SFD_INC}/clib/up_mcc_protos.h"
   COMMAND "${MCC_SFDC}" -q --target=m68k-amigaos --mode=pragmas "${MCC_SFD}" -o "${MCC_SFD_INC}/pragmas/up_mcc_pragmas.h"
   DEPENDS "${MCC_SFD}" COMMENT "sfdc: headers of up-mcc.library")
-add_library(up_mcc_header_check OBJECT demo/support_header_check.c ${MCC_SFD_HEADERS})
+# One target owns the generating command; consumers depend on it. Listing the outputs as sources of several targets raced under -j.
+add_custom_target(up_mcc_sfd_headers DEPENDS ${MCC_SFD_HEADERS})
+add_library(up_mcc_header_check OBJECT demo/support_header_check.c)
+add_dependencies(up_mcc_header_check up_mcc_sfd_headers)
 target_include_directories(up_mcc_header_check PRIVATE "${MCC_SFD_INC}" "${MCC_DIR}/include")
 
 # I685i: one library per class from lib/classheader.c. up_libinit.c first (Resident), -nostartfiles, the class file with
@@ -275,7 +278,8 @@ target_include_directories(up_mcc_header_check PRIVATE "${MCC_SFD_INC}" "${MCC_D
 set(MCC_CLIENT_SOURCES src/map/up_store_client.c lib/classlib_draw_shims.c lib/classlib_shims.c src/mui_aa_clip.c)
 function(up_add_class_library name class_source desc)
   set(tgt "up_mcc_${name}")
-  add_executable(${tgt} ${MCC_LIBINIT_SRC} lib/classheader.c "${class_source}" ${MCC_CLIENT_SOURCES} ${MCC_SFD_HEADERS})
+  add_executable(${tgt} ${MCC_LIBINIT_SRC} lib/classheader.c "${class_source}" ${MCC_CLIENT_SOURCES})
+  add_dependencies(${tgt} up_mcc_sfd_headers)
   set_target_properties(${tgt} PROPERTIES OUTPUT_NAME "UP-${name}.mcc")
   target_include_directories(${tgt} PRIVATE "${AMIGA_GCC_ROOT}/m68k-amigaos/libnix/include" "${MCC_SFD_INC}")
   target_compile_definitions(${tgt} PRIVATE "UP_CLASS_NAME=\"${name}\"" "UP_CLASS_DESC=${desc}" UP_MCC_LIBRARY UP_CLASS_LIBRARY)
@@ -319,7 +323,8 @@ foreach(row ${MCC_CLASS_LIBS})
   up_check_slim(up_mcc_${n} ${d})
 endforeach()
 # I685j: UP-MCC.mcp from the same skeleton (UP_PREFS_LIBRARY: MCC_Query(1) returns the class).
-add_executable(up_mcc_prefs ${MCC_LIBINIT_SRC} lib/classheader.c prefs/up_prefs.c src/map/up_store_client.c src/mui_aa_draw.c ${MCC_SFD_HEADERS})
+add_executable(up_mcc_prefs ${MCC_LIBINIT_SRC} lib/classheader.c prefs/up_prefs.c src/map/up_store_client.c src/mui_aa_draw.c)
+add_dependencies(up_mcc_prefs up_mcc_sfd_headers)
 set_target_properties(up_mcc_prefs PROPERTIES OUTPUT_NAME "${MCC_PREFS_NAME}")
 target_include_directories(up_mcc_prefs PRIVATE "${AMIGA_GCC_ROOT}/m68k-amigaos/libnix/include" "${MCC_SFD_INC}")
 target_compile_definitions(up_mcc_prefs PRIVATE "UP_CLASS_NAME=\"MCC\"" UP_CLASS_DESC=up_prefs_class_desc UP_MCC_LIBRARY UP_PREFS_LIBRARY UP_CLASS_LIBRARY)
@@ -340,7 +345,8 @@ endforeach()
 configure_file("${MCC_DIR}/include/mcc/up.h" "${MCC_RELEASE_INC}/mcc/up.h" COPYONLY)
 configure_file("${MCC_DIR}/include/mcc/up_lib.h" "${MCC_RELEASE_INC}/mcc/up_lib.h" COPYONLY)
 configure_file("${PROJECT_SOURCE_DIR}/include/selecta/uimodel/tokens.h" "${MCC_RELEASE_INC}/selecta/uimodel/tokens.h" COPYONLY)
-add_executable(up_demo demo/updemo.c ${MCC_SFD_HEADERS})
+add_executable(up_demo demo/updemo.c)
+add_dependencies(up_demo up_mcc_sfd_headers)
 set_target_properties(up_demo PROPERTIES OUTPUT_NAME "UP-Demo")
 target_include_directories(up_demo PRIVATE ${MCC_DEMO_INCLUDES})
 target_link_libraries(up_demo PRIVATE ${MCC_DEMO_LIBS})
