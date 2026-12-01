@@ -225,6 +225,8 @@ enum { MUI_AA_LIST_KEY_UP, MUI_AA_LIST_KEY_DOWN, MUI_AA_LIST_KEY_PAGEUP, MUI_AA_
 /* Whole rows that fit a list face of height h (after the vertical pads). */
 int mui_aa_list_visible(const up_list_t* m, int h);
 long mui_aa_list_clamp_first(long first, long visible, long count);
+/* Rows of a list's minimum height: all count rows (at least 1) when every row fits in max_rows (no scroller is shown), else 1. */
+long mui_aa_list_min_rows(long count, long max_rows);
 /* Active row clamped into [0, count - 1]; -1 for an empty list. */
 long mui_aa_list_clamp_active(long active, long count);
 /* Active row after a key (MUI_AA_LIST_KEY_*), clamped (no wrap); an empty list gives -1, no active row starts at the first or last. */

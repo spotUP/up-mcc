@@ -697,6 +697,10 @@ long mui_aa_list_clamp_first(long first, long visible, long count) {
     return first < 0 ? 0 : first > max ? max : first;
 }
 
+long mui_aa_list_min_rows(long count, long max_rows) {
+    return count > 1 && count <= max_rows ? count : 1;
+}
+
 long mui_aa_list_clamp_active(long active, long count) {
     g_list_calls++;
     if (count <= 0) {

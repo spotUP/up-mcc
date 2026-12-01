@@ -239,7 +239,7 @@ static ULONG aalist_askminmax(struct IClass* cl, Object* obj, struct MUIP_AskMin
     msg->MinMaxInfo->MinWidth += 2 * d->m.pad_x + 40;
     msg->MinMaxInfo->DefWidth += def;
     msg->MinMaxInfo->MaxWidth = MUI_MAXMAX;
-    msg->MinMaxInfo->MinHeight += 2 * d->m.pad_y + aalist_title_h(d) + d->m.row_h;
+    msg->MinMaxInfo->MinHeight += 2 * d->m.pad_y + aalist_title_h(d) + (int)mui_aa_list_min_rows(d->count, d->max_rows) * d->m.row_h;
     msg->MinMaxInfo->DefHeight += h;
     msg->MinMaxInfo->MaxHeight = MUI_MAXMAX;
     return 0;
@@ -392,6 +392,7 @@ static ULONG aalist_handle(struct IClass* cl, Object* obj, struct MUIP_HandleEve
         if (d->drag_armed && (im->MouseX - d->drag_x >= AAL_DRAG_DIST || d->drag_x - im->MouseX >= AAL_DRAG_DIST ||
                               im->MouseY - d->drag_y >= AAL_DRAG_DIST || d->drag_y - im->MouseY >= AAL_DRAG_DIST)) {
             d->drag_armed = 0; /* as MUI's List: the pressed row is UPA_List_Active, the drop target reads it from the source */
+            d->hover = -1; /* MUIM_DoDrag takes the pointer: a kept hover index would light a second row once MUIM_List_Move shifts the rows */
             DoMethod(obj, MUIM_DoDrag, (ULONG)(d->drag_x - _left(obj)), (ULONG)(d->drag_y - _top(obj)), 0);
             return MUI_EventHandlerRC_Eat;
         }

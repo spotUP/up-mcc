@@ -646,8 +646,7 @@ static int demo_body(int argc, char** argv) {
                     a = box(FALSE, a, b, c, d, e, label("Secret, digits only, 8 characters, no spaces, centred", UPV_Text_Tone_Muted)); /* stacked: full-width fields */
                     b = c = d = e = NULL;
                 } else if (mode == 25) { /* List drag reorder: drag a row onto another row of the same list to move it there */
-                    a = MUI_NewObject((char*)"UP-List.mcc", MUIA_List_SourceArray, (ULONG)g_nlist_rows, MUIA_List_DragSortable, (ULONG)TRUE, UPA_List_MaxRows, 4UL,
-                                      MUIA_FixHeightTxt, (ULONG) "\n\n\n\n\n\n\n", TAG_DONE); /* the window opens at its minimum height: 8 text lines hold the four padded rows */
+                    a = MUI_NewObject((char*)"UP-List.mcc", MUIA_List_SourceArray, (ULONG)g_nlist_rows, MUIA_List_DragSortable, (ULONG)TRUE, UPA_List_MaxRows, 4UL, TAG_DONE);
                     a = box(FALSE, label("Drag a row up or down to reorder", UPV_Text_Tone_Muted), a, NULL, NULL, NULL, NULL); /* stacked: a row beside a label caps the list at one row */
                 } else if (mode == 18) { /* gap B6: this window and the application are UP-Window.mcc and UP-Application.mcc */
                     a = label("UP-Window + UP-Application: themed window background", UPV_Text_Tone_Normal);
