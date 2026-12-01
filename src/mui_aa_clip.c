@@ -9,6 +9,15 @@
 #include <proto/intuition.h>
 #include <proto/muimaster.h>
 
+/* Replaces libamiga's SetSuperAttrs (bebbo toolchain, libamiga.a member SetSuperAttrs.o): it hands the hook call the object in a0
+ * instead of cl->cl_Super and jumps through *(obj + 8), so every call ran garbage and reset the machine (illegal instruction at
+ * 0x0000000A: set(UP-List, UPA_List_Active, 1) via aalist_set, MUI_NewObject(UP-Hyperlink)). Defined here, compiled into every
+ * .mcc and the static build, so the archive member is never pulled. */
+ULONG SetSuperAttrs(struct IClass* cl, Object* obj, ULONG tag1, ...) {
+    struct opSet m = {OM_SET, (struct TagItem*)&tag1, NULL}; /* m68k: the variadic tags lie on the stack as a TagItem array */
+    return DoSuperMethodA(cl, obj, (Msg)&m);
+}
+
 int aa_visible(Object* obj, int* x0, int* y0, int* x1, int* y1) {
     Object *o = obj, *p = NULL, *win = muiRenderInfo(obj) != NULL ? _win(obj) : NULL;
     int l = _left(obj), t = _top(obj), r = _right(obj), b = _bottom(obj);
