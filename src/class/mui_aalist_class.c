@@ -32,6 +32,25 @@
 #ifndef MUIM_DoDrag
 #define MUIM_DoDrag 0x804216bb /* private in MUI 3.8, public from MUI 4 (V20); OpenMUI has it */
 #endif
+#ifndef MUIM_CreateDragImage /* V18, undocumented in the MUI 3.8 headers; layouts as Zune area.h */
+#define MUIM_CreateDragImage 0x8042eb6f
+#define MUIM_DeleteDragImage 0x80423037
+struct MUI_DragImage {
+    struct BitMap* bm;
+    WORD width, height; /* exact size of bm */
+    WORD touchx, touchy; /* pointer position relative to bm */
+    ULONG flags;
+};
+struct MUIP_CreateDragImage {
+    ULONG MethodID;
+    LONG touchx, touchy;
+    ULONG flags;
+};
+struct MUIP_DeleteDragImage {
+    ULONG MethodID;
+    struct MUI_DragImage* di;
+};
+#endif
 
 typedef struct aalist_data {
     long count, active, first, hover, vis, picked;
@@ -70,6 +89,7 @@ typedef struct aalist_data {
     int drag_sort;    /* MUIA_List_DragSortable: a row dragged onto this list moves to the drop row */
     long drop_mark;   /* MUIA_List_DropMark: the row a sortable drag would land on, -1 when no drag is over the list */
     long title_click; /* UPA_List_TitleClick: column of the last title row click, -1 none */
+    struct MUI_DragImage* drag_img; /* our one-row drag image while a drag runs; any other image belongs to the superclass */
 } aalist_data;
 
 static int aalist_drags(const aalist_data* d) {
@@ -994,6 +1014,46 @@ static ULONG aalist_dragreport(struct IClass* cl, Object* obj, struct MUIP_DragR
     return MUIV_DragReport_Continue;
 }
 
+/* MUIM_CreateDragImage: the dragged (active) row only, copied from the list as Zune's Area copies the whole object; Area's image would
+ * show every row. A row out of view falls back to the superclass. */
+static ULONG aalist_dragimage(struct IClass* cl, Object* obj, struct MUIP_CreateDragImage* m) {
+    aalist_data* d = INST_DATA(cl, obj);
+    struct MUI_DragImage* img;
+    struct RastPort trp;
+    int x = _mleft(obj), y;
+    if (d->active < d->first || d->active >= d->first + aalist_visible(obj, d) || d->active >= d->count ||
+        (img = AllocVec(sizeof *img, MEMF_CLEAR)) == NULL) {
+        return DoSuperMethodA(cl, obj, (Msg)m);
+    }
+    y = _mtop(obj) + d->m.pad_y + aalist_title_h(d) + (int)(d->active - d->first) * d->m.row_h;
+    img->width = (WORD)_mwidth(obj);
+    img->height = (WORD)d->m.row_h;
+    img->touchx = (WORD)(m->touchx - (x - _left(obj)));
+    img->touchy = (WORD)(m->touchy - (y - _top(obj)));
+    img->bm = AllocBitMap((ULONG)img->width, (ULONG)img->height, GetBitMapAttr(_screen(obj)->RastPort.BitMap, BMA_DEPTH), BMF_MINPLANES,
+                          _screen(obj)->RastPort.BitMap);
+    if (img->bm != NULL) { /* bm NULL: MUI cancels the drag and deletes the image */
+        InitRastPort(&trp);
+        trp.BitMap = img->bm;
+        ClipBlit(_rp(obj), x, y, &trp, 0, 0, img->width, img->height, 0xc0);
+    }
+    d->drag_img = img;
+    return (ULONG)img;
+}
+
+static ULONG aalist_deldragimage(struct IClass* cl, Object* obj, struct MUIP_DeleteDragImage* m) {
+    aalist_data* d = INST_DATA(cl, obj);
+    if (m->di == NULL || m->di != d->drag_img) {
+        return DoSuperMethodA(cl, obj, (Msg)m);
+    }
+    if (m->di->bm != NULL) {
+        FreeBitMap(m->di->bm);
+    }
+    FreeVec(m->di);
+    d->drag_img = NULL;
+    return 0;
+}
+
 /* MUIM_DragFinish: the drag left the list or ended, the mark goes. */
 static ULONG aalist_dragfinish(struct IClass* cl, Object* obj, struct MUIP_DragFinish* m) {
     aalist_set_mark(obj, INST_DATA(cl, obj), -1);
@@ -1155,6 +1215,10 @@ static ULONG __attribute__((used)) aalist_dispatch_c(struct IClass* cl, Object* 
         return aalist_dragreport(cl, obj, (struct MUIP_DragReport*)msg);
     case MUIM_DragFinish:
         return aalist_dragfinish(cl, obj, (struct MUIP_DragFinish*)msg);
+    case MUIM_CreateDragImage:
+        return aalist_dragimage(cl, obj, (struct MUIP_CreateDragImage*)msg);
+    case MUIM_DeleteDragImage:
+        return aalist_deldragimage(cl, obj, (struct MUIP_DeleteDragImage*)msg);
     }
     return DoSuperMethodA(cl, obj, msg);
 }
