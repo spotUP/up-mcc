@@ -30,4 +30,8 @@ long up_ent_hook_cmp(up_hook_fn call, void* hook, void* a, void* b);
  * NULL when the hook left it empty or col is outside 0..UP_ENT_DISP_COLS-1. */
 const char* up_ent_disp_col(up_hook_fn call, void* hook, long row, void* e, long col);
 
+/* Id map of n rows of stride words: {foreign id, own id, ...}. Returns the own id of a foreign id; with self, an own id given
+ * maps to itself. 0 when the id is not in the table. UP-NList and UP-NListtree translate their ids through it. */
+unsigned long up_ent_idmap(const unsigned long* t, long n, long stride, unsigned long id, int self);
+
 #endif

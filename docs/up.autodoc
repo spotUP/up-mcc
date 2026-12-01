@@ -4624,7 +4624,7 @@
 *       UPA_TextArea_LookupCmd -- attribute of UP-TextArea.mcc
 *
 *   FUNCTION
-*       STRPTR: command for TypeAndSpell and SuggestWord, run as "<cmd> <word>" through SystemTags; return code 0 means a known word, anything else gives DisplayBeep. Copied.
+*       STRPTR: command TypeAndSpell runs for each typed word through SystemTags. As in TextEditor.mcc it may be a template whose first %s becomes the word; without %s it runs as "<cmd> <word>". The word is unknown, and DisplayBeep sounds, when the return code is not 0 or the command sets ENV:Found to 0. Copied.
 *
 *   INPUTS
 *       UPA_TextArea_LookupCmd - access ISG. Tag value from <mcc/up.h>.
@@ -4643,7 +4643,7 @@
 *       UPA_TextArea_SuggestCmd -- attribute of UP-TextArea.mcc
 *
 *   FUNCTION
-*       STRPTR: command for SuggestWord, run as "<cmd> <word>" with its output going to T:. Each press replaces the word with the next output line. Copied.
+*       STRPTR: command for SuggestWord. As in TextEditor.mcc it may be a template whose first %s becomes the word, and the command writes its suggestions to T:Matches, one per line; without %s it runs as "<cmd> <word>" with its output sent to T:Matches. Each press replaces the word with the next line. Copied.
 *
 *   INPUTS
 *       UPA_TextArea_SuggestCmd - access ISG. Tag value from <mcc/up.h>.

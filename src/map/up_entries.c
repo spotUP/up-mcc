@@ -101,3 +101,11 @@ const char* up_ent_disp_col(up_hook_fn call, void* hook, long row, void* e, long
     call(hook, slot + 1, e);
     return col >= 0 && col < UP_ENT_DISP_COLS ? slot[1 + col] : NULL;
 }
+
+unsigned long up_ent_idmap(const unsigned long* t, long n, long stride, unsigned long id, int self) {
+    long i;
+    for (i = 0; i < n; i++, t += stride) {
+        if (t[0] == id || (self && t[1] == id)) return t[1];
+    }
+    return 0;
+}

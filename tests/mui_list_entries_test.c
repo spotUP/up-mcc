@@ -93,6 +93,13 @@ int main(void) {
     CHECK(strcmp(up_ent_disp_col(fake_disp_hook, NULL, 7, "e", 63), "z") == 0 && disp_row == 7);
     CHECK(up_ent_disp_col(fake_disp_hook, NULL, -1, NULL, 70) == NULL && disp_row == -1);
     CHECK(up_ent_disp_col(fake_disp_hook, NULL, 0, "e", -1) == NULL);
+    { /* id maps (UP-NList, UP-NListtree): foreign id to own id, own id to itself only with self, unknown id 0; stride skips the size */
+        static const unsigned long m[][3] = {{0xfec81101UL, 0x8002001eUL, 4}, {0xfec81103UL, 0x80020011UL, 6}};
+        CHECK(up_ent_idmap(m[0], 2, 3, 0xfec81103UL, 0) == 0x80020011UL);
+        CHECK(up_ent_idmap(m[0], 2, 3, 0x8002001eUL, 0) == 0);
+        CHECK(up_ent_idmap(m[0], 2, 3, 0x8002001eUL, 1) == 0x8002001eUL);
+        CHECK(up_ent_idmap(m[0], 2, 3, 4, 1) == 0 && up_ent_idmap(m[0], 2, 3, 0xfec81102UL, 1) == 0);
+    }
     printf(fails ? "[ERROR] mui_list_entries\n" : "[OK] mui_list_entries\n");
     return fails != 0;
 }

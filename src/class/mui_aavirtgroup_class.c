@@ -49,7 +49,8 @@ static ULONG aavirtgroup_layout(struct Hook* hook, Object* obj, struct MUI_Layou
     case MUILM_MINMAX: /* the view may be smaller than the contents: the minimum is a stub, the default is the contents */
         d->cw = _minwidth(in);
         d->ch = _minheight(in);
-        lm->lm_MinMax.MinWidth = 8;
+        /* UP-Crawling scrolls only vertically: a stub minimum width let a horizontal group squeeze it to 8 px and clip every line (row 1144) */
+        lm->lm_MinMax.MinWidth = g_crawling_class != NULL && OCLASS(obj) == g_crawling_class->mcc_Class ? d->cw : 8;
         lm->lm_MinMax.MinHeight = 8;
         lm->lm_MinMax.DefWidth = _defwidth(in);
         lm->lm_MinMax.DefHeight = _defheight(in);
