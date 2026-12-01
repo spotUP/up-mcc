@@ -165,6 +165,18 @@ static Object* spacer(void) {
     return MUI_NewObject((char*)MUIC_Rectangle, TAG_DONE);
 }
 
+/* The release packer's close button (UpRough ui_amiga.c quit_btn): flat icon-only "x". */
+static Object* close_button(void) {
+    return MUI_NewObject((char*)"UP-Button.mcc", UPA_Button_Role, (ULONG)UPV_Button_Role_Ghost, UPA_Button_Icon, (ULONG) "x",
+                         UPA_Button_IconOnly, (ULONG)TRUE, UPA_Button_Flat, (ULONG)TRUE, TAG_DONE);
+}
+
+/* The heading with the close button at its right end, so the button sits in the window's top right corner and adds no row or column. */
+static Object* title_row(Object** quit_btn) {
+    *quit_btn = close_button();
+    return box(TRUE, label("UP-Demo", UPV_Text_Tone_Heading), *quit_btn, NULL, NULL, NULL, NULL);
+}
+
 /* A raised card: a heading line, then the widgets. */
 static Object* card(const char* title, Object* a, Object* b, Object* c, Object* d) {
     return MUI_NewObject((char*)"UP-Panel.mcc", UPA_Panel_Role, (ULONG)UPV_Panel_Role_Raised, MUIA_Group_Child, (ULONG)label(title, UPV_Text_Tone_Title),
@@ -462,7 +474,7 @@ static int demo_body(int argc, char** argv) {
                 Object* more = card("More controls", box(TRUE, obj[11], obj[12], NULL, NULL, NULL, NULL), box(TRUE, obj[13], obj[14], obj[20], NULL, NULL, NULL),
                                     box(TRUE, obj[15], obj[16], obj[17], obj[18], obj[19], NULL), box(FALSE, box(TRUE, obj[21], obj[22], obj[23], obj[24], NULL, NULL), box(TRUE, obj[25], obj[26], obj[27], NULL, NULL, NULL), NULL, NULL, NULL, NULL));
                 Object* left = card("Library", box(FALSE, obj[3], tab_pages(obj[3]), NULL, NULL, NULL, NULL), label("128 songs in your library", UPV_Text_Tone_Muted), obj[2], obj[10]);
-                root = MUI_NewObject((char*)"UP-Panel.mcc", UPA_Panel_Role, (ULONG)UPV_Panel_Role_Panel, MUIA_Group_Child, (ULONG)label("UP-Demo", UPV_Text_Tone_Heading),
+                root = MUI_NewObject((char*)"UP-Panel.mcc", UPA_Panel_Role, (ULONG)UPV_Panel_Role_Panel, MUIA_Group_Child, (ULONG)title_row(&quit_btn),
                                      MUIA_Group_Child, (ULONG)obj[1], MUIA_Group_Child, (ULONG)ctl,
                                      MUIA_Group_Child, (ULONG)box(TRUE, left, obj[4], pbk, NULL, NULL, NULL),
                                      MUIA_Group_Child, (ULONG)more, TAG_DONE);
@@ -473,7 +485,7 @@ static int demo_body(int argc, char** argv) {
                 }
                 demo_drop(obj, 1);
                 demo_drop(obj, 2);
-                root = MUI_NewObject((char*)"UP-Panel.mcc", UPA_Panel_Role, (ULONG)UPV_Panel_Role_Panel, MUIA_Group_Child, (ULONG)label("UP-Demo", UPV_Text_Tone_Heading),
+                root = MUI_NewObject((char*)"UP-Panel.mcc", UPA_Panel_Role, (ULONG)UPV_Panel_Role_Panel, MUIA_Group_Child, (ULONG)title_row(&quit_btn),
                                      MUIA_Group_Child, (ULONG)box(TRUE, ctl, obj[4], pbk, NULL, NULL, NULL), MUIA_Group_Child, (ULONG)lib, TAG_DONE);
             } else { /* 256 lines: controls and playback side by side, the tabs with a page each; no heading (the title bar names it), list,
                       * Surface panel or welcome line. With the heading and stacked slider labels the root needed 251 px, more than the 256 line
@@ -488,7 +500,9 @@ static int demo_body(int argc, char** argv) {
                  * tabs card ends in a spacer and takes the rest of the screen, so no slack becomes gaps between the rows. */
                 root = MUI_NewObject((char*)"UP-Panel.mcc", UPA_Panel_Role, (ULONG)UPV_Panel_Role_Panel, MUIA_Group_Child,
                                      (ULONG)MUI_NewObject((char*)MUIC_Group, MUIA_Group_Horiz, (ULONG)TRUE, MUIA_FillArea, (ULONG)FALSE, MUIA_VertWeight, 0UL,
-                                                          MUIA_Group_Child, (ULONG)ctl, MUIA_Group_Child, (ULONG)obj[4], MUIA_Group_Child, (ULONG)pbk, TAG_DONE),
+                                                          MUIA_Group_Child, (ULONG)ctl, MUIA_Group_Child, (ULONG)obj[4], MUIA_Group_Child, (ULONG)pbk,
+                                                          /* no heading row at 256 lines: the close button tops the card row */
+                                                          MUIA_Group_Child, (ULONG)box(FALSE, (quit_btn = close_button()), spacer(), NULL, NULL, NULL, NULL), TAG_DONE),
                                      MUIA_Group_Child,
                                      (ULONG)MUI_NewObject((char*)"UP-Panel.mcc", UPA_Panel_Role, (ULONG)UPV_Panel_Role_Raised, MUIA_Group_Child,
                                                           (ULONG)box(FALSE, obj[3], tab_pages(obj[3]), spacer(), NULL, NULL, NULL), TAG_DONE),
@@ -497,13 +511,6 @@ static int demo_body(int argc, char** argv) {
         }
         if (root != NULL) {
             content = root;
-            if (mode == 0) { /* the release packer's close button (UpRough ui_amiga.c quit_btn): flat icon-only "x", top right; a column, so no tier gets taller */
-                quit_btn = MUI_NewObject((char*)"UP-Button.mcc", UPA_Button_Role, (ULONG)UPV_Button_Role_Ghost, UPA_Button_Icon, (ULONG) "x",
-                                         UPA_Button_IconOnly, (ULONG)TRUE, UPA_Button_Flat, (ULONG)TRUE, TAG_DONE);
-                if (quit_btn != NULL) {
-                    content = box(TRUE, content, box(FALSE, quit_btn, spacer(), NULL, NULL, NULL, NULL), NULL, NULL, NULL, NULL);
-                }
-            }
             /* borderless like the other UP apps (UpRough ui_amiga.c shell window): an UP-Panel Popup root, no Intuition gadgets; it resizes from its grip */
             root = MUI_NewObject((char*)"UP-Panel.mcc", UPA_Panel_Role, (ULONG)UPV_Panel_Role_Surface, UPA_Panel_Popup, (ULONG)TRUE, UPA_Panel_SizeGrip, (ULONG)TRUE,
                                  MUIA_Group_Child, (ULONG)content, TAG_DONE);
