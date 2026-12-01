@@ -64,6 +64,9 @@ typedef struct aafield_data {
     LONG key;      /* UPA_Field_Key: last Up, Down, Esc or Tab raw code */
     int columns;   /* MUIA_BetterString_Columns: default width in characters, 0 = MUI default */
     int no_input;  /* MUIA_BetterString_NoInput: typing, pasting and cutting refused */
+    int hotkey;    /* made as UP-HotkeyString (aahotkeystring_class_desc) */
+    int snoop;     /* MUIA_HotkeyString_Snoop (default TRUE): a key press writes its commodities description instead of typing */
+    int ix;        /* MUIA_HotkeyString_IX: stored only (shortcut: the description is always the ParseIX text form; upgrade if an app reads it) */
     int stay_active;      /* MUIA_BetterString_StayActive: Return never advances, a click outside gives the activation back */
     int keep_active;      /* a click outside landed while stay_active: the next ActiveObject change is undone */
     Object* key_up;       /* MUIA_BetterString_KeyUpFocus: Up activates this object */
@@ -94,6 +97,7 @@ typedef struct aafield_fit {
 } aafield_fit;
 
 static struct MUI_CustomClass* g_class;
+static struct MUI_CustomClass* g_hotkey_class; /* UP-HotkeyString: this class under another name, Snoop on */
 static uint32_t g_made;
 
 /* The bytes measured and drawn: the contents, or as many '*' for a secret field. Writable, so a measure can cut it in place. */
@@ -807,6 +811,70 @@ static void aafield_ack(struct IClass* cl, Object* obj, aafield_data* d) {
     }
 }
 
+/* Append word and a space to out (n bytes used, cap total, kept NUL terminated); returns the new length. */
+static int aafield_cat(char* out, int n, int cap, const char* word) {
+    while (*word != '\0' && n < cap - 2) {
+        out[n++] = *word++;
+    }
+    out[n++] = ' ';
+    out[n] = '\0';
+    return n;
+}
+
+/* UP-HotkeyString: the commodities description (ParseIX words) of the key in im, e.g. "lshift control f1"; 0 for a qualifier key
+ * alone or a key with no name. Under OpenMUI character keys come as RAWKEY; Tab and the like may come as VANILLAKEY. */
+static int aafield_hotkey_text(const struct IntuiMessage* im, char* out, int cap) {
+    static const char* const quals[] = {"lshift", "rshift", "capslock", "control", "lalt", "ralt", "lcommand", "rcommand"};
+    static const char* const raws[] = {"space", "backspace", "tab", "enter", "return", "esc", "del"}; /* raw 0x40..0x46 */
+    static const char* const arrows[] = {"up", "down", "right", "left"};                              /* raw 0x4C..0x4F */
+    char key[8];
+    const char* name = key;
+    int code = im->Code, i, n = 0;
+    key[0] = '\0';
+    if (im->Class == IDCMP_VANILLAKEY) {
+        name = code == 0x09 ? "tab" : code == 0x0D ? "return" : code == 0x1B ? "esc" : code == 0x08 ? "backspace" : code == 0x7F ? "del"
+               : code == 0x20 ? "space" : key;
+        if (name == key && code > 0x20) {
+            key[0] = (char)(code >= 'A' && code <= 'Z' ? code + 32 : code), key[1] = '\0';
+        }
+    } else if ((code & IECODE_UP_PREFIX) || (code >= 0x60 && code <= 0x67)) {
+        return 0; /* key up, or a qualifier key on its own: wait for the key it qualifies */
+    } else if (code >= 0x40 && code <= 0x46) {
+        name = raws[code - 0x40];
+    } else if (code >= 0x4C && code <= 0x4F) {
+        name = arrows[code - 0x4C];
+    } else if (code >= 0x50 && code <= 0x59) {
+        key[0] = 'f', key[1] = (char)(code == 0x59 ? '1' : '1' + code - 0x50), key[2] = code == 0x59 ? '0' : '\0', key[3] = '\0';
+    } else if (code == 0x5F) {
+        name = "help";
+    } else {
+        struct IntuiMessage plain = *im; /* unshifted, so Shift+A reads "lshift a" */
+        int c;
+        plain.Qualifier = 0;
+        c = aaedit_map_key(&plain);
+        if (c > 0x20) {
+            key[0] = (char)c, key[1] = '\0';
+        }
+    }
+    if (name[0] == '\0') {
+        return 0;
+    }
+    out[0] = '\0';
+    for (i = 0; i < 8; i++) {
+        if (im->Qualifier & (1u << i)) { /* IEQUALIFIER_LSHIFT .. IEQUALIFIER_RCOMMAND are bits 0..7, in this order */
+            n = aafield_cat(out, n, cap, quals[i]);
+        }
+    }
+    if (im->Qualifier & IEQUALIFIER_NUMERICPAD) {
+        n = aafield_cat(out, n, cap, "numericpad");
+    }
+    n = aafield_cat(out, n, cap, name);
+    if (n > 0) {
+        out[n - 1] = '\0'; /* drop the trailing space */
+    }
+    return 1;
+}
+
 static ULONG aafield_handle(struct IClass* cl, Object* obj, struct MUIP_HandleEvent* msg) {
     aafield_data* d = INST_DATA(cl, obj);
     struct IntuiMessage* im = msg->imsg;
@@ -851,6 +919,13 @@ static ULONG aafield_handle(struct IClass* cl, Object* obj, struct MUIP_HandleEv
     }
     code = im->Code;
     d->ev_code = im->Code, d->ev_qual = im->Qualifier;
+    if (d->hotkey && d->snoop && (im->Class == IDCMP_RAWKEY || im->Class == IDCMP_VANILLAKEY)) {
+        char text[96];
+        if (aafield_hotkey_text(im, text, (int)sizeof text) && aafield_set_text(d, text)) {
+            aafield_edited(obj, d);
+        }
+        return MUI_EventHandlerRC_Eat; /* every key is snooped, Tab and Return included, as HotkeyString does */
+    }
     if (im->Class == IDCMP_RAWKEY) {
         if (code & IECODE_UP_PREFIX) {
             return 0;
@@ -973,6 +1048,12 @@ static int aafield_bs_option(aafield_data* d, const struct TagItem* tag) {
     switch (tag->ti_Tag) {
     case MUIA_BetterString_NoInput:
         d->no_input = tag->ti_Data != 0;
+        break;
+    case MUIA_HotkeyString_Snoop:
+        d->snoop = tag->ti_Data != 0;
+        break;
+    case MUIA_HotkeyString_IX:
+        d->ix = tag->ti_Data != 0;
         break;
     case MUIA_BetterString_Columns: /* the width counts at the next layout */
         d->columns = (int)tag->ti_Data;
@@ -1197,6 +1278,8 @@ static ULONG aafield_new(struct IClass* cl, Object* obj, struct opSet* msg) {
     d->advance_cr = GetTagData(MUIA_String_AdvanceOnCR, FALSE, tags) != 0;
     d->edit_hook = (struct Hook*)GetTagData(MUIA_String_EditHook, 0, tags);
     d->esc_close = GetTagData(UPA_Field_EscClose, FALSE, tags) != 0;
+    d->hotkey = g_hotkey_class != NULL && cl == g_hotkey_class->mcc_Class;
+    d->snoop = d->hotkey; /* HotkeyString snoops by default; MUIA_HotkeyString_Snoop below may turn it off */
     {
         struct TagItem *tag, *list = tags;
         while ((tag = NextTagItem(&list)) != NULL) {
@@ -1226,6 +1309,8 @@ static ULONG __attribute__((used)) aafield_dispatch_c(struct IClass* cl, Object*
 
 extern ULONG aafield_dispatch(void);
 const struct aa_class_desc aafield_class_desc = {MUIC_Area, sizeof(aafield_data), aafield_dispatch, &g_class};
+/* UP-HotkeyString (HotkeyString.mcc): the same class under another name; OM_NEW tells them apart by the class pointer */
+const struct aa_class_desc aahotkeystring_class_desc = {MUIC_Area, sizeof(aafield_data), aafield_dispatch, &g_hotkey_class};
 __asm__(".text\n.even\n.globl _aafield_dispatch\n_aafield_dispatch:\n"
         "\tmove.l a1,-(sp)\n\tmove.l a2,-(sp)\n\tmove.l a0,-(sp)\n"
         "\tjbsr _aafield_dispatch_c\n\tlea 12(sp),sp\n\trts\n");
@@ -1338,6 +1423,13 @@ Object* UP_NewField(const struct TagItem* tags) {
         g_made++;
     }
     return o;
+}
+
+Object* UP_NewHotkeyString(const struct TagItem* tags) {
+    if (g_hotkey_class == NULL) {
+        g_hotkey_class = AA_CLASS_CREATE(&aahotkeystring_class_desc);
+    }
+    return g_hotkey_class != NULL ? NewObjectA(g_hotkey_class->mcc_Class, NULL, (struct TagItem*)tags) : NULL;
 }
 
 uint32_t mui_aafield_made(void) {

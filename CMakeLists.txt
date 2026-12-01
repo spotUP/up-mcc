@@ -119,6 +119,8 @@ list(APPEND MCC_CLASS_LIBS "Busy|src/class/mui_aabusy_class.c|aabusy_class_desc"
 # Hyperlink subclasses UP-Text by class name (opened at runtime), so its library links no UP-Text dispatcher
 list(APPEND MCC_AMIGA_SOURCES src/class/mui_aahyperlink_class.c src/mui_url.c)
 list(APPEND MCC_CLASS_LIBS "Hyperlink|src/class/mui_aahyperlink_class.c|aahyperlink_class_desc")
+# HotkeyString is UP-Field under another name (alias desc in mui_aafield_class.c)
+list(APPEND MCC_CLASS_LIBS "HotkeyString|src/class/mui_aafield_class.c|aahotkeystring_class_desc")
 set(_mcc_lib_sources "")
 foreach(row ${MCC_CLASS_LIBS})
   string(REPLACE "|" ";" cols "${row}")

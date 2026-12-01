@@ -1409,6 +1409,18 @@ struct MUIP_Hyperlink_Decode {
 Object* UP_NewHyperlink(const struct TagItem* tags);
 #endif
 
+/* UP-HotkeyString (HotkeyString.mcc): UP-Field (every MUIA_String_ and MUIA_BetterString_ id) whose key presses, while
+ * MUIA_HotkeyString_Snoop (IS BOOL, default TRUE) is on, replace the text with the commodities description of the key, e.g.
+ * "lshift control f1". MUIA_HotkeyString_IX (IS BOOL) is stored only. */
+#ifndef MUIA_HotkeyString_Snoop
+#define MUIA_HotkeyString_Snoop 0xad001000UL
+#define MUIA_HotkeyString_IX 0xad001002UL
+#endif
+#define MUIC_UP_HotkeyString "UP-HotkeyString.mcc"
+#if (defined(__amigaos__) || defined(AMIGA)) && (defined(UP_MCC_LIBRARY) || defined(UP_MCC_STATIC_CTORS))
+Object* UP_NewHotkeyString(const struct TagItem* tags);
+#endif
+
 /* Theme token names (I685d2): UPTOK_<id> equals SEL_GUI_TOKEN_<id> for every token of the SEL_GUI_TOKENS list in
  * selecta/uimodel/tokens.h. The names are generated from that list, so a token added or removed there appears or goes here. */
 #include <selecta/uimodel/tokens.h>

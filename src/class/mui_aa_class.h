@@ -49,6 +49,7 @@ extern const struct aa_class_desc aaflexgroup_class_desc, aaiconimage_class_desc
     aathebar_class_desc; /* B5 */
 extern const struct aa_class_desc aabusy_class_desc; /* gap 5: small drop-in MCCs */
 extern const struct aa_class_desc aahyperlink_class_desc; /* super: MUIC_UP_Text by name */
+extern const struct aa_class_desc aahotkeystring_class_desc; /* UP-Field, Snoop on */
 
 /* A class that queues MUIM_Application_PushMethod unpushes it at MUIM_DisconnectParent, the last point where the
  * application is known live (UP-Menustrip, UP-Scrollgroup); these IDs are missing from the MUI 3.8 SDK. */
