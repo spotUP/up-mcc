@@ -116,6 +116,9 @@ list(APPEND MCC_CLASS_LIBS "Listtree|src/class/mui_aalisttree_class.c|aalisttree
 # Gap 5 (audit 2026-12-01): small drop-in MCCs under their UP- names, answering the public ids of the original
 list(APPEND MCC_AMIGA_SOURCES src/class/mui_aabusy_class.c)
 list(APPEND MCC_CLASS_LIBS "Busy|src/class/mui_aabusy_class.c|aabusy_class_desc")
+# Hyperlink subclasses UP-Text by class name (opened at runtime), so its library links no UP-Text dispatcher
+list(APPEND MCC_AMIGA_SOURCES src/class/mui_aahyperlink_class.c src/mui_url.c)
+list(APPEND MCC_CLASS_LIBS "Hyperlink|src/class/mui_aahyperlink_class.c|aahyperlink_class_desc")
 set(_mcc_lib_sources "")
 foreach(row ${MCC_CLASS_LIBS})
   string(REPLACE "|" ";" cols "${row}")

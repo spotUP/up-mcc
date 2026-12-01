@@ -67,7 +67,8 @@ int mui_aa_ramp_slot(int kind, int coverage);
 int mui_aa_tier(int screen_rows);
 
 /* I667d (design 3.7, AAText): text tones, alignment and the ellipsis cut. Pure maths, tested on the host. */
-enum { MUI_AA_TONE_NORMAL = UPV_Text_Tone_Normal, MUI_AA_TONE_MUTED = UPV_Text_Tone_Muted, MUI_AA_TONE_TITLE = UPV_Text_Tone_Title, MUI_AA_TONE_HEADING = UPV_Text_Tone_Heading };
+enum { MUI_AA_TONE_NORMAL = UPV_Text_Tone_Normal, MUI_AA_TONE_MUTED = UPV_Text_Tone_Muted, MUI_AA_TONE_TITLE = UPV_Text_Tone_Title, MUI_AA_TONE_HEADING = UPV_Text_Tone_Heading,
+       MUI_AA_TONE_LINK = UPV_Text_Tone_Link };
 enum { MUI_AA_ALIGN_LEFT = UPV_Text_Align_Left, MUI_AA_ALIGN_CENTRE = UPV_Text_Align_Centre, MUI_AA_ALIGN_RIGHT = UPV_Text_Align_Right };
 #define MUI_AA_TITLE_EXTRA_PX 4
 /* I685w run 5: heading tone = twice the base size (Mac heading 32 px over a 16 px body); the bitmap tier stays on its font. */

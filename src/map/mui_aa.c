@@ -218,7 +218,7 @@ int mui_aa_check_plan(const uint32_t* token, const up_metrics_t* m, int state, m
 }
 
 int mui_aa_tone_token(int tone) {
-    return tone == MUI_AA_TONE_MUTED ? SEL_GUI_TOKEN_TEXT_MUTED : SEL_GUI_TOKEN_TEXT;
+    return tone == MUI_AA_TONE_MUTED ? SEL_GUI_TOKEN_TEXT_MUTED : tone == MUI_AA_TONE_LINK ? SEL_GUI_TOKEN_ACCENT : SEL_GUI_TOKEN_TEXT;
 }
 
 int mui_aa_tone_font_px(int tone, int base_px) {

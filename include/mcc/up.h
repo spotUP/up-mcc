@@ -108,7 +108,7 @@ struct Hook { /* the three fields the package reads; the Amiga struct has a MinN
 #define UPA_Text_Fixed UP_TAG(UP_CLS_TEXT, 0x06)    /* I BOOL never wider than the default width of the widest text */
 #define UPA_Text_FillHeight UP_TAG(UP_CLS_TEXT, 0x07) /* I BOOL grow to the height of the row, so the erase covers the whole row */
 #define UPA_Text_Timeout UP_TAG(UP_CLS_TEXT, 0x08)  /* IS ULONG ms: a non-empty UPA_Text_Contents set clears itself this long later (0 = stays); a newer text restarts the clock */
-enum { UPV_Text_Tone_Normal, UPV_Text_Tone_Muted, UPV_Text_Tone_Title, UPV_Text_Tone_Heading };
+enum { UPV_Text_Tone_Normal, UPV_Text_Tone_Muted, UPV_Text_Tone_Title, UPV_Text_Tone_Heading, UPV_Text_Tone_Link }; /* Link: Accent colour (UP-Hyperlink) */
 enum { UPV_Text_Align_Left, UPV_Text_Align_Centre, UPV_Text_Align_Right };
 
 /* UP-Progress and the slider value */
@@ -1368,6 +1368,45 @@ Object* UP_NewFrameadjust(const struct TagItem* tags);
 #define MUIC_UP_Busy "UP-Busy.mcc"
 #if (defined(__amigaos__) || defined(AMIGA)) && (defined(UP_MCC_LIBRARY) || defined(UP_MCC_STATIC_CTORS))
 Object* UP_NewBusy(const struct TagItem* tags);
+#endif
+
+/* UP-Hyperlink (Hyperlink.mcc): a UP-Text subclass in the Link tone. MUIA_Hyperlink_URI (ISG STRPTR, copied; also the text when no
+ * MUIA_Text_Contents is given, and the tooltip), MUIA_Hyperlink_HoverTip (..G, the URI), MUIA_Text_Contents / MUIA_Text_SetMax map
+ * onto UPA_Text_Contents / UPA_Text_Fixed. A click sends MUIM_Hyperlink_Follow (openurl.library); MUIM_Hyperlink_Copy puts the URI
+ * on the clipboard; MUIM_Hyperlink_Encode/Decode percent-encode (output NULL: return the bytes needed, NUL included). */
+#ifndef MUIA_Hyperlink_URI
+#define MUIA_Hyperlink_URI 0xfed10033
+#define MUIA_Hyperlink_HoverTip 0xfed10036
+#define MUIA_Hyperlink_Text MUIA_Text_Contents
+#define MUIA_Hyperlink_SetMax MUIA_Text_SetMax
+#define MUIM_Hyperlink_Follow 0xfed10034
+#define MUIM_Hyperlink_Copy 0xfed10035
+#define MUIM_Hyperlink_Encode 0xfed10037
+#define MUIM_Hyperlink_Decode 0xfed10038
+#define MUIV_Hyperlink_Encode_Count NULL
+#if defined(__amigaos__) || defined(AMIGA)
+struct MUIP_Hyperlink_Follow {
+    ULONG MethodID;
+};
+struct MUIP_Hyperlink_Copy {
+    ULONG MethodID;
+    ULONG unit;
+};
+struct MUIP_Hyperlink_Encode {
+    ULONG MethodID;
+    CONST_STRPTR input;
+    STRPTR output;
+};
+struct MUIP_Hyperlink_Decode {
+    ULONG MethodID;
+    CONST_STRPTR input;
+    STRPTR output;
+};
+#endif
+#endif
+#define MUIC_UP_Hyperlink "UP-Hyperlink.mcc"
+#if (defined(__amigaos__) || defined(AMIGA)) && (defined(UP_MCC_LIBRARY) || defined(UP_MCC_STATIC_CTORS))
+Object* UP_NewHyperlink(const struct TagItem* tags);
 #endif
 
 /* Theme token names (I685d2): UPTOK_<id> equals SEL_GUI_TOKEN_<id> for every token of the SEL_GUI_TOKENS list in
