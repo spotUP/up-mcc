@@ -61,6 +61,30 @@ void exit(int code) {
 }
 
 static struct MUI_CustomClass* g_lib_class;
+static struct Library* g_lib_base;
+static struct SignalSemaphore g_class_sem;
+extern ULONG up_origin_dispatch(void);
+
+/* A superclass held in another .mcc (Hyperlink on UP-Text.mcc) makes MUI open that library inside our
+ * init. Init runs on ramlib's small stack, and the nested load (OpenLibrary, the other class's init,
+ * up-mcc.library) overflows it: rig reset loop, no Guru. Such classes are made on the first
+ * MCC_Query(0) instead, which MUI calls from the opening app's task. Built-in superclasses stay in init. */
+static int super_is_external(void) {
+    const char* s = UP_CLASS_DESC.super;
+    ULONG n = 0;
+    while (s[n] != '\0') n++;
+    return n > 4 && s[n - 4] == '.' && s[n - 3] == 'm' && s[n - 2] == 'c' && s[n - 1] == 'c';
+}
+
+static struct MUI_CustomClass* make_class(void) {
+    ObtainSemaphore(&g_class_sem);
+    if (g_lib_class == NULL) {
+        g_lib_class = MUI_CreateCustomClass(g_lib_base, (char*)UP_CLASS_DESC.super, NULL, UP_CLASS_DESC.size, (APTR)(uintptr_t)up_origin_dispatch);
+        *UP_CLASS_DESC.slot = g_lib_class;
+    }
+    ReleaseSemaphore(&g_class_sem);
+    return g_lib_class;
+}
 
 static const uint32_t* store_tokens(void) {
     return (const uint32_t*)(const void*)UP_ThemeTokens();
@@ -150,12 +174,13 @@ LONG __stdargs __UserLibInit(struct Library* lib, REG(a4, APTR a4)) {
     up_store_bind(&g_store_ops);
     g_real_dispatch = UP_CLASS_DESC.dispatcher;
     up_origin_set(lib);
-    g_lib_class = MUI_CreateCustomClass(lib, (char*)UP_CLASS_DESC.super, NULL, UP_CLASS_DESC.size, (APTR)(uintptr_t)up_origin_dispatch);
-    if (g_lib_class == NULL) {
+    g_lib_base = lib;
+    InitSemaphore(&g_class_sem);
+    if (super_is_external()) return 0; /* made in MCC_Query(0), off ramlib's stack */
+    if (make_class() == NULL) {
         close_libs();
         return 1;
     }
-    *UP_CLASS_DESC.slot = g_lib_class;
     return 0;
 }
 
@@ -169,7 +194,7 @@ ULONG MCC_Query(LONG which) {
 #ifdef UP_PREFS_LIBRARY
     return which == 1 ? (ULONG)(uintptr_t)g_lib_class : 0;
 #else
-    return which == 0 ? (ULONG)(uintptr_t)g_lib_class : 0;
+    return which == 0 ? (ULONG)(uintptr_t)make_class() : 0;
 #endif
 }
 
