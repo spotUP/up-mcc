@@ -56,7 +56,8 @@ typedef struct aalist_data {
     /* MUI List entry model (MUIM_List_*, MUIA_List_*): on when neither UPA_List_RowHook nor CellHook is given; cell then is &ehook */
     int mui, con_str, own_pool, quiet;
     void** ent; /* FreeVec-owned, ecap slots, n entries */
-    LONG ecap, n, inspos;
+    LONG ecap, inspos;
+    long n; /* long, not LONG: up_ent_put/up_ent_take take long* */
     struct Hook ehook;
     struct Hook *con, *des, *disp, *cmp; /* caller's MUIA_List_*Hook */
     APTR pool;
