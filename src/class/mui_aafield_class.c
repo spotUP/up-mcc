@@ -3,7 +3,8 @@
  * prefs font and pens on events the edit hook missed (rig 3: a triple click turned the release date to topaz under a bar). Colours,
  * outline and radius come from map/mui_aa.c (mui_aa_field_*); the frame paint and the clipboard are shared with the textarea
  * (mui_aaedit.c); caret, selection, word and scroll maths are mui_text_lines.c (host tested). The class answers the MUIA_String_*
- * attributes callers use (Contents with notify, MaxLen, Acknowledge on Return, Accept, Reject, Secret, BufferPos, Integer, Format, AdvanceOnCR, AttachedList), so UPA_Field_String is
+ * attributes callers use (Contents with notify, MaxLen, Acknowledge on Return, Accept, Reject, Secret, BufferPos, Integer, Format, AdvanceOnCR, AttachedList,
+ * EditHook), so UPA_Field_String is
  * the field itself. */
 #include "mui_aafield_class.h"
 #include "mui_aa_class.h"
@@ -18,6 +19,7 @@
 #include <dos/dosextens.h>
 #include <proto/dos.h>
 #include <intuition/intuition.h>
+#include <intuition/sghooks.h>
 #include <proto/exec.h>
 #include "mui_gfxbase.h"
 #include <proto/intuition.h>
@@ -76,6 +78,10 @@ typedef struct aafield_data {
     int alt_len, alt_caret, undo_state, in_run;
     char* orig;           /* cap bytes: the text when the field became active, for DoAction_Revert (swapped back by a second call) */
     int orig_len;
+    struct Hook* edit_hook; /* MUIA_String_EditHook: Intuition string edit hook, called with SGH_KEY after each edit and on Return */
+    char* prev;             /* cap bytes: the text before the current edit (the hook's PrevBuffer; restored when it drops SGA_USE) */
+    int prev_len, prev_caret;
+    UWORD ev_code, ev_qual; /* the key event being handled, for the hook's IEvent and Code */
     int comp_lo, comp_end, comp_index, comp_on; /* file completion: replaced range start, caret after it, match index */
     char comp_part[108];  /* the name part the user typed before the first completion */
     struct MUI_EventHandlerNode ehn;
@@ -173,8 +179,64 @@ static void aafield_moved(Object* obj, aafield_data* d, int off, int extend) {
     aafield_redraw(obj);
 }
 
-/* After an edit: clear the error, repaint, announce the text (set notifies; the pointer is the buffer, so no copy). */
-static void aafield_edited(Object* obj, aafield_data* d) {
+/* MUIA_String_EditHook, as Intuition calls a string gadget's edit hook: SGH_KEY with an SGWork whose WorkBuffer already holds the
+ * edit (here the field buffer itself, MaxChars bytes) and PrevBuffer the text before it. The hook may change WorkBuffer, NumChars,
+ * BufferPos and Actions. Gadget and GadgetInfo are NULL (the field has no Intuition gadget); StringInfo describes the text before.
+ * Returns the Actions the hook leaves (actions unchanged when there is no hook or it returns 0, unknown command).
+ * shortcut: the hook hears edits and Return, not cursor moves or clicks (SGH_CLICK); SGA_REUSE is ignored. Upgrade if a caller needs them. */
+static LONG aafield_atol(const char* s);
+
+static ULONG aafield_hook(Object* obj, aafield_data* d, UWORD op, ULONG actions) {
+    struct SGWork w;
+    struct StringInfo si;
+    struct InputEvent ie;
+    ULONG cmd = SGH_KEY;
+    int n;
+    if (d->edit_hook == NULL) {
+        return actions;
+    }
+    memset(&w, 0, sizeof(w));
+    memset(&si, 0, sizeof(si));
+    memset(&ie, 0, sizeof(ie));
+    ie.ie_Class = IECLASS_RAWKEY;
+    ie.ie_Code = d->ev_code;
+    ie.ie_Qualifier = d->ev_qual;
+    si.Buffer = si.UndoBuffer = (STRPTR)d->prev;
+    si.BufferPos = si.UndoPos = (WORD)d->prev_caret;
+    si.MaxChars = (WORD)d->cap;
+    si.NumChars = (WORD)d->prev_len;
+    si.LongInt = aafield_atol(d->prev);
+    w.StringInfo = &si;
+    w.WorkBuffer = (STRPTR)d->buf;
+    w.PrevBuffer = (STRPTR)d->prev;
+    w.IEvent = &ie;
+    w.Code = op == EO_INSERTCHAR && d->caret > 0 ? (UWORD)(UBYTE)d->buf[d->caret - 1] : op == EO_ENTER ? 0x0D : 0;
+    w.BufferPos = (WORD)d->caret;
+    w.NumChars = (WORD)d->len;
+    w.Actions = actions;
+    w.LongInt = aafield_atol(d->buf);
+    w.EditOp = op;
+    if (CallHookPkt(d->edit_hook, &w, &cmd) == 0) {
+        return actions;
+    }
+    n = w.NumChars < 0 ? 0 : w.NumChars > d->cap - 1 ? d->cap - 1 : w.NumChars;
+    d->buf[n] = '\0';
+    d->len = n;
+    d->caret = w.BufferPos < 0 ? 0 : w.BufferPos > n ? n : w.BufferPos;
+    if (!(w.Actions & SGA_USE)) { /* refused: the text before stays */
+        memcpy(d->buf, d->prev, (size_t)d->prev_len + 1);
+        d->len = d->prev_len, d->caret = d->prev_caret;
+    }
+    if ((w.Actions & SGA_BEEP) && aa_live(obj)) {
+        DisplayBeep(_screen(obj));
+    }
+    return w.Actions;
+}
+
+/* Return: Integer and Acknowledge notify; AdvanceOnCR moves on. Also the hook's SGA_END. */
+static void aafield_ack(struct IClass* cl, Object* obj, aafield_data* d);
+
+static void aafield_announce(Object* obj, aafield_data* d) {
     d->error = 0;
     d->anchor = d->caret;
     aafield_redraw(obj);
@@ -186,8 +248,33 @@ static void aafield_edited(Object* obj, aafield_data* d) {
     set(obj, MUIA_String_Contents, (ULONG)(uintptr_t)d->buf);
 }
 
+/* After an edit: the edit hook, then clear the error, repaint, announce the text (set notifies; the pointer is the buffer, so no copy). */
+static void aafield_edited(Object* obj, aafield_data* d) {
+    UWORD op = d->len == d->prev_len + 1 ? EO_INSERTCHAR
+               : d->len == d->prev_len - 1 ? (d->caret < d->prev_caret ? EO_DELBACKWARD : EO_DELFORWARD)
+               : d->len == 0 ? EO_CLEAR : EO_BIGCHANGE;
+    ULONG act = aafield_hook(obj, d, op, SGA_USE);
+    if (!(act & SGA_USE)) {
+        d->anchor = d->caret;
+        aafield_redraw(obj);
+        return;
+    }
+    aafield_announce(obj, d);
+    if (act & SGA_END) {
+        aafield_ack(g_class->mcc_Class, obj, d);
+    } else if ((act & (SGA_NEXTACTIVE | SGA_PREVACTIVE)) && _win(obj) != NULL) {
+        set(_win(obj), MUIA_Window_ActiveObject, (ULONG)(act & SGA_NEXTACTIVE ? MUIV_Window_ActiveObject_Next : MUIV_Window_ActiveObject_Prev));
+    }
+}
+
 /* Undo snapshot before an edit. Typing, Backspace and Delete in a row (run = 1) are one undo step, as BetterString. */
+static void aafield_keep(aafield_data* d) {
+    memcpy(d->prev, d->buf, (size_t)d->len + 1);
+    d->prev_len = d->len, d->prev_caret = d->caret;
+}
+
 static void aafield_snap(aafield_data* d, int run) {
+    aafield_keep(d); /* every edit snaps first, so prev is the text before it */
     if (!(run && d->in_run && d->undo_state == 1)) {
         memcpy(d->alt, d->buf, (size_t)d->len + 1);
         d->alt_len = d->len, d->alt_caret = d->caret, d->undo_state = 1;
@@ -635,6 +722,7 @@ static int aafield_action(Object* obj, aafield_data* d, ULONG act) {
         if (d->undo_state != (act == MUIV_BetterString_DoAction_Undo ? 1 : 2)) {
             return 0;
         }
+        aafield_keep(d);
         aafield_swap(d, d->alt, &d->alt_len, &d->alt_caret);
         d->undo_state = 3 - d->undo_state, d->in_run = 0;
         aafield_edited(obj, d);
@@ -711,6 +799,14 @@ static void aafield_int_notify(struct IClass* cl, Object* obj, const aafield_dat
     }
 }
 
+static void aafield_ack(struct IClass* cl, Object* obj, aafield_data* d) {
+    aafield_int_notify(cl, obj, d);
+    set(obj, MUIA_String_Acknowledge, (ULONG)(uintptr_t)d->buf); /* Return: notify, the field stays active */
+    if (d->advance_cr && !d->stay_active && _win(obj) != NULL) {
+        set(_win(obj), MUIA_Window_ActiveObject, (ULONG)MUIV_Window_ActiveObject_Next);
+    }
+}
+
 static ULONG aafield_handle(struct IClass* cl, Object* obj, struct MUIP_HandleEvent* msg) {
     aafield_data* d = INST_DATA(cl, obj);
     struct IntuiMessage* im = msg->imsg;
@@ -754,6 +850,7 @@ static ULONG aafield_handle(struct IClass* cl, Object* obj, struct MUIP_HandleEv
         return 0;
     }
     code = im->Code;
+    d->ev_code = im->Code, d->ev_qual = im->Qualifier;
     if (im->Class == IDCMP_RAWKEY) {
         if (code & IECODE_UP_PREFIX) {
             return 0;
@@ -839,10 +936,14 @@ static ULONG aafield_handle(struct IClass* cl, Object* obj, struct MUIP_HandleEv
                 aafield_edited(obj, d);
             }
         } else if (code == 0x0D) {
-            aafield_int_notify(cl, obj, d);
-            set(obj, MUIA_String_Acknowledge, (ULONG)(uintptr_t)d->buf); /* Return: notify, the field stays active */
-            if (d->advance_cr && !d->stay_active && _win(obj) != NULL) {
-                set(_win(obj), MUIA_Window_ActiveObject, (ULONG)MUIV_Window_ActiveObject_Next);
+            ULONG act;
+            aafield_keep(d);
+            act = aafield_hook(obj, d, EO_ENTER, SGA_USE | SGA_END); /* a hook may refuse the Return by dropping SGA_END */
+            if (d->len != d->prev_len || memcmp(d->buf, d->prev, (size_t)d->len) != 0) {
+                aafield_announce(obj, d); /* the hook changed the text on Return */
+            }
+            if (act & SGA_END) {
+                aafield_ack(cl, obj, d);
             }
         } else if (code == 0x09) {
             /* Asking for VANILLAKEY makes Intuition deliver Tab only as vanilla 0x09, so MUI's forward cycle never sees it: announce
@@ -928,6 +1029,8 @@ static ULONG aafield_set(struct IClass* cl, Object* obj, struct opSet* msg) {
             d->attached = (Object*)tag->ti_Data;
         } else if (tag->ti_Tag == MUIA_String_AdvanceOnCR) {
             d->advance_cr = tag->ti_Data != 0;
+        } else if (tag->ti_Tag == MUIA_String_EditHook) {
+            d->edit_hook = (struct Hook*)tag->ti_Data;
         } else if (tag->ti_Tag == MUIA_String_Integer) {
             char num[12];
             aafield_ltoa((LONG)tag->ti_Data, num);
@@ -999,6 +1102,9 @@ static ULONG aafield_get(struct IClass* cl, Object* obj, struct opGet* msg) {
         break;
     case MUIA_String_AdvanceOnCR:
         v = (ULONG)d->advance_cr;
+        break;
+    case MUIA_String_EditHook:
+        v = (ULONG)(uintptr_t)d->edit_hook;
         break;
     case MUIA_String_Integer:
         v = (ULONG)aafield_atol(d->buf);
@@ -1074,10 +1180,11 @@ static ULONG aafield_new(struct IClass* cl, Object* obj, struct opSet* msg) {
     d->buf = (char*)AllocVec((ULONG)d->cap, MEMF_CLEAR);
     d->alt = (char*)AllocVec((ULONG)d->cap, MEMF_CLEAR);
     d->orig = (char*)AllocVec((ULONG)d->cap, MEMF_CLEAR);
+    d->prev = (char*)AllocVec((ULONG)d->cap, MEMF_CLEAR);
     if (GetTagData(MUIA_String_Secret, FALSE, tags)) {
         d->stars = (char*)AllocVec((ULONG)d->cap, MEMF_CLEAR);
     }
-    if (d->buf == NULL || d->alt == NULL || d->orig == NULL || (GetTagData(MUIA_String_Secret, FALSE, tags) && d->stars == NULL)) {
+    if (d->buf == NULL || d->alt == NULL || d->orig == NULL || d->prev == NULL || (GetTagData(MUIA_String_Secret, FALSE, tags) && d->stars == NULL)) {
         CoerceMethod(cl, obj, OM_DISPOSE);
         return 0;
     }
@@ -1088,6 +1195,7 @@ static ULONG aafield_new(struct IClass* cl, Object* obj, struct opSet* msg) {
     d->attached = (Object*)GetTagData(MUIA_String_AttachedList, 0, tags);
     d->format = (int)GetTagData(MUIA_String_Format, MUIV_String_Format_Left, tags);
     d->advance_cr = GetTagData(MUIA_String_AdvanceOnCR, FALSE, tags) != 0;
+    d->edit_hook = (struct Hook*)GetTagData(MUIA_String_EditHook, 0, tags);
     d->esc_close = GetTagData(UPA_Field_EscClose, FALSE, tags) != 0;
     {
         struct TagItem *tag, *list = tags;
@@ -1110,6 +1218,7 @@ static ULONG aafield_dispose(struct IClass* cl, Object* obj, Msg msg) {
     FreeVec(d->stars);
     FreeVec(d->alt);
     FreeVec(d->orig);
+    FreeVec(d->prev);
     return DoSuperMethodA(cl, obj, msg);
 }
 

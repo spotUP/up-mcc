@@ -10,6 +10,7 @@
 
 #include <clib/alib_protos.h>
 #include <clib/muimaster_protos.h>
+#include <dos/datetime.h>
 #include <dos/dosextens.h>
 #include <dos/exall.h>
 #include <graphics/displayinfo.h>
@@ -31,7 +32,7 @@ typedef struct aadl_data {
     int kind;
     APTR* ent; /* Dirlist: struct FileInfoBlock*; Volumelist: "Name:"; Scrmodelist: UP_Scrmode* */
     LONG n, cap, active, dbl;
-    struct Hook hook; /* UPA_List_RowHook: the entry text (h_Data is this data) */
+    struct Hook hook; /* UPA_List_RowHook (Dirlist: UPA_List_CellHook): the entry text (h_Data is this data) */
     /* Dirlist */
     STRPTR dir, accept, reject; /* the caller's strings, kept as pointers like MUI does */
     struct Hook* filter;
@@ -39,6 +40,7 @@ typedef struct aadl_data {
     LONG bytes, files, drawers, status;
     char path[256];
     char row[128];
+    char size[12], date[2 * LEN_DATSTRING + 1]; /* Dirlist size and date cells */
 } aadl_data;
 
 static struct MUI_CustomClass *g_dirlist_class, *g_volumelist_class, *g_scrmodelist_class;
@@ -199,6 +201,41 @@ static void aadl_reread(Object* obj, aadl_data* d) {
     }
 }
 
+/* Dirlist columns as MUI's: name, size ("Drawer" for a drawer), date and time (FORMAT_DOS) */
+static const char* aadl_dir_cell(aadl_data* d, const struct FileInfoBlock* f, LONG col) {
+    if (col == 0) {
+        return f->fib_FileName;
+    }
+    if (col == 1) {
+        ULONG v = (ULONG)f->fib_Size;
+        int i = (int)sizeof d->size - 1;
+        if (f->fib_DirEntryType > 0) {
+            return "Drawer";
+        }
+        d->size[i] = 0;
+        do {
+            d->size[--i] = (char)('0' + v % 10);
+            v /= 10;
+        } while (v != 0 && i > 0);
+        return d->size + i;
+    } else {
+        struct DateTime dt;
+        char day[LEN_DATSTRING], tm[LEN_DATSTRING];
+        memset(&dt, 0, sizeof dt);
+        dt.dat_Stamp = f->fib_Date;
+        dt.dat_Format = FORMAT_DOS;
+        dt.dat_StrDate = (STRPTR)day;
+        dt.dat_StrTime = (STRPTR)tm;
+        if (!DateToStr(&dt)) {
+            return "";
+        }
+        strcpy(d->date, day);
+        strcat(d->date, " ");
+        strcat(d->date, tm);
+        return d->date;
+    }
+}
+
 static const char* aadl_row(struct Hook* hook, Object* obj, UP_ListCell* cell) {
     aadl_data* d = (aadl_data*)hook->h_Data;
     APTR e;
@@ -213,13 +250,7 @@ static const char* aadl_row(struct Hook* hook, Object* obj, UP_ListCell* cell) {
     if (d->kind == AADL_K_MODE) {
         return ((UP_Scrmode*)e)->name;
     }
-    if (((struct FileInfoBlock*)e)->fib_DirEntryType <= 0) {
-        return ((struct FileInfoBlock*)e)->fib_FileName;
-    }
-    /* shortcut: one column, drawers marked by a suffix; MUI shows a size column with "Drawer", add UPA_List_Columns if asked */
-    strcpy(d->row, ((struct FileInfoBlock*)e)->fib_FileName);
-    strcat(d->row, " (Drawer)");
-    return d->row;
+    return aadl_dir_cell(d, (struct FileInfoBlock*)e, cell->col);
 }
 
 static LONG aadl_mode_row(aadl_data* d, ULONG id) {
@@ -281,7 +312,8 @@ static ULONG aadl_set(struct IClass* cl, Object* obj, struct opSet* msg) {
 
 static ULONG aadl_new(struct IClass* cl, Object* obj, struct opSet* msg, int kind) {
     struct TagItem gt[] = {{MUIA_Group_Horiz, TRUE}, {MUIA_Group_Spacing, 0}, {TAG_MORE, (ULONG)(uintptr_t)msg->ops_AttrList}};
-    struct TagItem tl[5];
+    struct TagItem tl[6];
+    static const UP_ListColumns dir_cols = {3, {1, 0, 0}, {NULL, "00000000", "00-Mmm-00 00:00:00"}};
     struct opSet sup = *msg;
     aadl_data* d;
     Object *list = NULL, *group;
@@ -296,15 +328,16 @@ static ULONG aadl_new(struct IClass* cl, Object* obj, struct opSet* msg, int kin
     d->hook.h_Entry = (__typeof__(d->hook.h_Entry))(void (*)(void))HookEntry;
     d->hook.h_SubEntry = (__typeof__(d->hook.h_SubEntry))(void (*)(void))aadl_row;
     d->hook.h_Data = d;
-    tl[0].ti_Tag = UPA_List_RowHook, tl[0].ti_Data = (ULONG)(uintptr_t)&d->hook;
+    tl[0].ti_Tag = kind == AADL_K_DIR ? UPA_List_CellHook : UPA_List_RowHook, tl[0].ti_Data = (ULONG)(uintptr_t)&d->hook;
     tl[1].ti_Tag = UPA_List_DoublePick, tl[1].ti_Data = TRUE;
     tl[2].ti_Tag = UPA_List_Count, tl[2].ti_Data = 0;
+    tl[3].ti_Tag = kind == AADL_K_DIR ? UPA_List_Columns : TAG_IGNORE, tl[3].ti_Data = (ULONG)(uintptr_t)&dir_cols;
 #ifdef UP_MCC_LIBRARY
     /* .mcc build: this library holds only its own class slots, so the list and its scroller are made by name */
     {
         Object* sc = MUI_NewObject((char*)"UP-Scroller.mcc", MUIA_Frame, MUIV_Frame_None, TAG_DONE);
-        tl[3].ti_Tag = UPA_List_Scroller, tl[3].ti_Data = (ULONG)(uintptr_t)sc;
-        tl[4].ti_Tag = TAG_DONE, tl[4].ti_Data = 0;
+        tl[4].ti_Tag = UPA_List_Scroller, tl[4].ti_Data = (ULONG)(uintptr_t)sc;
+        tl[5].ti_Tag = TAG_DONE, tl[5].ti_Data = 0;
         group = list = sc != NULL ? MUI_NewObjectA((char*)"UP-List.mcc", tl) : NULL;
         if (list == NULL) {
             if (sc != NULL) MUI_DisposeObject(sc);
@@ -315,7 +348,7 @@ static ULONG aadl_new(struct IClass* cl, Object* obj, struct opSet* msg, int kin
         }
     }
 #else
-    tl[3].ti_Tag = TAG_DONE, tl[3].ti_Data = 0;
+    tl[4].ti_Tag = TAG_DONE, tl[4].ti_Data = 0;
     group = UP_NewList(tl, &list);
     if (group != NULL) {
         DoMethod(obj, OM_ADDMEMBER, (ULONG)group);

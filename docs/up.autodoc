@@ -1070,8 +1070,18 @@
 *       inactive text only), _AdvanceOnCR (ISG: Return activates the next
 *       cycle chain object), _AttachedList (ISG: Up and Down set the list's
 *       MUIA_List_Active to MUIV_List_Active_Up/Down, Shift for PageUp/
-*       PageDown, Alt for Top/Bottom), _Secret (I, G) and _BufferPos (SG).
-*       MUIA_String_EditHook is not supported
+*       PageDown, Alt for Top/Bottom), _Secret (I, G), _BufferPos (SG) and
+*       _EditHook (ISG, struct Hook*): called as Intuition calls a string
+*       edit hook, object = struct SGWork*, message = ULONG* SGH_KEY, after
+*       each edit (WorkBuffer holds the new text, PrevBuffer the old; EditOp
+*       EO_INSERTCHAR, _DELBACKWARD, _DELFORWARD, _CLEAR or _BIGCHANGE) and
+*       on Return (EO_ENTER, Actions SGA_USE|SGA_END). The hook may change
+*       WorkBuffer (MaxLen bytes), NumChars, BufferPos and Actions: no
+*       SGA_USE restores the old text, no SGA_END on Return skips the
+*       Acknowledge, SGA_END after an edit acknowledges, SGA_BEEP flashes
+*       the screen, SGA_NEXTACTIVE/_PREVACTIVE move the activation. Gadget
+*       and GadgetInfo are NULL; StringInfo describes the old text. Cursor
+*       moves and clicks (SGH_CLICK) do not call it; SGA_REUSE is ignored
 *
 *   INPUTS
 *       UPA_Field_String - access G. Tag value from <mcc/up.h>.
@@ -3893,7 +3903,7 @@
 *       UP-Dirlist.mcc -- MUIC_Dirlist equivalent: the entries of one directory
 *
 *   FUNCTION
-*       A group around a UP-List and its scroller. Takes the MUI 3.8 ids MUIA_Dirlist_AcceptPattern, Directory (ISG), DrawersOnly, FilesOnly, FilterDrawers, FilterHook (called with a struct ExAllData*), MultiSelDirs (stored only), RejectIcons, RejectPattern, SortDirs, SortHighLow, SortType (IS) and NumBytes, NumDrawers, NumFiles, Path, Status (G), and the method MUIM_Dirlist_ReRead. A set of any read-affecting id reads the directory again, synchronously: Status is Valid (or Invalid) when the set returns. Patterns filter drawers only with FilterDrawers. Answers MUIA_List_Active (ISG, notifies), MUIA_List_Entries (G), MUIA_Listview_DoubleClick (G, notifies) and MUIM_List_GetEntry; an entry is a struct FileInfoBlock*. Drawers show with a " (Drawer)" suffix in one column
+*       A group around a UP-List and its scroller. Takes the MUI 3.8 ids MUIA_Dirlist_AcceptPattern, Directory (ISG), DrawersOnly, FilesOnly, FilterDrawers, FilterHook (called with a struct ExAllData*), MultiSelDirs (stored only), RejectIcons, RejectPattern, SortDirs, SortHighLow, SortType (IS) and NumBytes, NumDrawers, NumFiles, Path, Status (G), and the method MUIM_Dirlist_ReRead. A set of any read-affecting id reads the directory again, synchronously: Status is Valid (or Invalid) when the set returns. Patterns filter drawers only with FilterDrawers. Answers MUIA_List_Active (ISG, notifies), MUIA_List_Entries (G), MUIA_Listview_DoubleClick (G, notifies) and MUIM_List_GetEntry; an entry is a struct FileInfoBlock*. Three columns as in MUI: name, size in bytes ("Drawer" for a drawer) and date and time in FORMAT_DOS
 *
 *   SEE ALSO
 *       <mcc/up.h>, UP-List.mcc, UP-Volumelist.mcc
