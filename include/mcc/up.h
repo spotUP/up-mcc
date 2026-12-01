@@ -357,8 +357,8 @@ typedef struct UP_MenuItem {
 #define UPA_TextArea_Placeholder UP_TAG(UP_CLS_TEXTAREA, 0x03) /* I STRPTR hint while empty and not active; must outlive the object */
 #define UPA_TextArea_Error UP_TAG(UP_CLS_TEXTAREA, 0x04) /* SG BOOL: outline in the ERROR colour (a validation error names this field); a user edit clears it */
 /* UP-Textarea and MUIA_Font: a MUIA_Font given at OM_NEW (an open struct TextFont *, e.g. topaz 8 for NFO art) draws the text in that bitmap font instead of the TTF. */
-#define UPA_TextArea_LookupCmd UP_TAG(UP_CLS_TEXTAREA, 0x05) /* ISG STRPTR: TypeAndSpell / SuggestWord run "<cmd> <word>" (SystemTags); rc 0 = known word, else DisplayBeep. Copied */
-#define UPA_TextArea_SuggestCmd UP_TAG(UP_CLS_TEXTAREA, 0x06) /* ISG STRPTR: SuggestWord runs "<cmd> <word>" into T:; each press replaces the word with the next output line. Copied */
+#define UPA_TextArea_LookupCmd UP_TAG(UP_CLS_TEXTAREA, 0x05) /* ISG STRPTR: TypeAndSpell runs it per word: TextEditor template (first %s = word) or "<cmd> <word>"; rc != 0 or ENV:Found "0" = unknown, DisplayBeep. Copied */
+#define UPA_TextArea_SuggestCmd UP_TAG(UP_CLS_TEXTAREA, 0x06) /* ISG STRPTR: SuggestWord runs it: template (first %s = word, cmd writes T:Matches) or "<cmd> <word> >T:Matches"; each press puts the next T:Matches line in place of the word. Copied */
 #define UPM_TextArea_Redraw UP_TAG(UP_CLS_TEXTAREA, 0x10)      /* method: the window's active object changed, repaint. Internal */
 /* TextEditor.mcc ids (TextEditor_mcc.h of github.com/amiga-mui/texteditor, verbatim): UP-TextArea answers every attribute and method
  * below (te_core.c holds the text maths). ImportHook / ExportHook take a built-in or a struct Hook * (line-node messages, te_core.h).

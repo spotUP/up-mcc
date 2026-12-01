@@ -17,6 +17,7 @@
 #include <devices/inputevent.h>
 #include <dos/dos.h>
 #include <dos/dostags.h>
+#include <dos/var.h>
 #include <intuition/intuition.h>
 #include <proto/dos.h>
 #include <proto/exec.h>
@@ -438,26 +439,52 @@ static int ta_import(ta_data* d, const char* s, int at_end) {
     return 1;
 }
 
-/* Run "<cmd> <word>[ >out]" through dos.library; the return code, or -1 when it could not run. */
+/* Run a LookupCmd/SuggestCmd for word through dos.library; the return code, or -1 when it could not run.
+ * TextEditor.mcc form: cmd is a template whose first %s becomes the word (the command writes T:Matches itself).
+ * Plain form: "<cmd> <word>", with stdout sent to out when out is given. */
 static LONG ta_run(const char* cmd, const char* word, const char* out) {
-    struct DosLibrary* DOSBase = (struct DosLibrary*)OpenLibrary((STRPTR) "dos.library", 36);
-    char line[256];
+    struct DosLibrary* DOSBase;
+    const char* pct = strstr(cmd, "%s");
+    char line[512];
+    size_t n = pct != NULL ? (size_t)(pct - cmd) : strlen(cmd);
     LONG rc = -1;
-    if (DOSBase == NULL) {
+    if (n + strlen(word) + strlen(pct != NULL ? pct + 2 : "") + (out != NULL ? strlen(out) : 0) + 4 >= sizeof line) {
         return -1;
     }
-    if (strlen(cmd) + strlen(word) + (out != NULL ? strlen(out) : 0) + 4 < sizeof line) {
-        strcpy(line, cmd);
+    memcpy(line, cmd, n);
+    line[n] = '\0';
+    if (pct == NULL) {
         strcat(line, " ");
-        strcat(line, word);
-        if (out != NULL) {
-            strcat(line, " >");
-            strcat(line, out);
-        }
-        rc = SystemTags((STRPTR)line, TAG_DONE);
     }
+    strcat(line, word);
+    if (pct != NULL) {
+        strcat(line, pct + 2);
+    } else if (out != NULL) {
+        strcat(line, " >");
+        strcat(line, out);
+    }
+    if ((DOSBase = (struct DosLibrary*)OpenLibrary((STRPTR) "dos.library", 36)) == NULL) {
+        return -1;
+    }
+    rc = SystemTags((STRPTR)line, TAG_DONE);
     CloseLibrary((struct Library*)DOSBase);
     return rc;
+}
+
+/* LookupCmd verdict as TextEditor.mcc reads it: unknown when the command fails or sets ENV:Found to 0. */
+static int ta_known(const char* cmd, const char* word) {
+    struct DosLibrary* DOSBase;
+    char buf[4];
+    int known;
+    if (ta_run(cmd, word, NULL) != 0) {
+        return 0;
+    }
+    if ((DOSBase = (struct DosLibrary*)OpenLibrary((STRPTR) "dos.library", 36)) == NULL) {
+        return 1;
+    }
+    known = !(GetVar((STRPTR) "Found", (STRPTR)buf, sizeof buf, GVF_GLOBAL_ONLY) != -1 && buf[0] == '0');
+    CloseLibrary((struct Library*)DOSBase);
+    return known;
 }
 
 /* The word that ends just before off (the one just typed) into out; 0 when there is none. */
@@ -489,7 +516,7 @@ static int ta_suggest(Object* obj, ta_data* d) {
         }
         d->suggest_lo = lo;
         d->suggest_n = 0;
-        if (ta_run(d->suggest_cmd, d->suggest_word, "T:UP-TextArea.suggest") != 0) {
+        if (ta_run(d->suggest_cmd, d->suggest_word, "T:Matches") != 0) {
             DisplayBeep(NULL);
             return 1;
         }
@@ -497,7 +524,7 @@ static int ta_suggest(Object* obj, ta_data* d) {
     if ((DOSBase = (struct DosLibrary*)OpenLibrary((STRPTR) "dos.library", 36)) == NULL) {
         return 1;
     }
-    if ((fh = Open((STRPTR) "T:UP-TextArea.suggest", MODE_OLDFILE)) != 0) {
+    if ((fh = Open((STRPTR) "T:Matches", MODE_OLDFILE)) != 0) {
         while (FGets(fh, (STRPTR)line, sizeof line) != NULL) {
             int n = (int)strlen(line);
             while (n > 0 && (line[n - 1] == '\n' || line[n - 1] == '\r')) {
@@ -541,7 +568,7 @@ static void ta_typed(Object* obj, ta_data* d, unsigned char c) {
     if (d->keywords != NULL && te_keyword_at(d->keywords, d->doc.text, d->doc.caret - 1, d->matched, (int)sizeof d->matched) >= 0) {
         set(obj, MUIA_TextEditor_MatchedKeyword, (ULONG)(uintptr_t)d->matched);
     }
-    if (d->typespell && d->lookup_cmd != NULL && ta_word_before(d, d->doc.caret - 1, &lo, &hi, w, (int)sizeof w) && ta_run(d->lookup_cmd, w, NULL) != 0) {
+    if (d->typespell && d->lookup_cmd != NULL && ta_word_before(d, d->doc.caret - 1, &lo, &hi, w, (int)sizeof w) && !ta_known(d->lookup_cmd, w)) {
         DisplayBeep(NULL);
     }
 }
