@@ -122,6 +122,7 @@ static const char* aapop_row(struct Hook* hook, Object* obj, UP_ListCell* cell) 
 
 /* Poplist: the popup root = a Raised card around a UP-List of the entries (same build as UP-Cycle). */
 static int aapop_build_list(Object* obj, aapop_data* d) {
+    (void)obj;
     Object *list = NULL, *group, *card;
     struct TagItem tl[7];
     d->row_hook.h_Entry = (__typeof__(d->row_hook.h_Entry))(void (*)(void))HookEntry;
@@ -235,6 +236,7 @@ static void aapop_closed(Object* obj, aapop_data* d) {
 }
 
 static void aapop_set_active(Object* obj, aapop_data* d, int v) {
+    (void)obj;
     if (v < -1 || v >= d->n || v == d->active) {
         return;
     }
@@ -529,14 +531,14 @@ static void aapasl_run(Object* obj, aapop_data* d) {
     t[0].ti_Tag = ASLFR_Window, t[0].ti_Data = (ULONG)_window(obj); /* the same tag id for all three requester types */
     t[1].ti_Tag = t[2].ti_Tag = TAG_IGNORE;
     if (d->asl_type == ASL_FileRequest) {
-        mui_aa_path_split(cur, a, sizeof a, b, sizeof b);
+        mui_aa_path_split((const char*)cur, a, sizeof a, b, sizeof b);
         t[1].ti_Tag = ASLFR_InitialDrawer, t[1].ti_Data = (ULONG)a;
         t[2].ti_Tag = ASLFR_InitialFile, t[2].ti_Data = (ULONG)b;
-    } else if (d->asl_type == ASL_FontRequest && mui_aa_font_parse(cur, a, sizeof a, &size) && a[0] != 0) {
+    } else if (d->asl_type == ASL_FontRequest && mui_aa_font_parse((const char*)cur, a, sizeof a, &size) && a[0] != 0) {
         t[1].ti_Tag = ASLFO_InitialName, t[1].ti_Data = (ULONG)a;
         t[2].ti_Tag = size > 0 ? ASLFO_InitialSize : TAG_IGNORE, t[2].ti_Data = (ULONG)size;
     } else if (d->asl_type == ASL_ScreenModeRequest && cur[0] != 0) {
-        t[1].ti_Tag = ASLSM_InitialDisplayID, t[1].ti_Data = mui_aa_hex_parse(cur);
+        t[1].ti_Tag = ASLSM_InitialDisplayID, t[1].ti_Data = mui_aa_hex_parse((const char*)cur);
     }
     t[3].ti_Tag = TAG_MORE, t[3].ti_Data = (ULONG)(uintptr_t)d->asl_tags; /* the caller's ASL tags from the creation list */
     t[4].ti_Tag = TAG_DONE;
@@ -548,7 +550,7 @@ static void aapasl_run(Object* obj, aapop_data* d) {
             if (d->stop_hook != NULL) {
                 aapop_hook(d->stop_hook, obj, (Object*)req);
             } else if (d->asl_type == ASL_FileRequest) {
-                mui_aa_path_join(((struct FileRequester*)req)->fr_Drawer, ((struct FileRequester*)req)->fr_File, out, sizeof out);
+                mui_aa_path_join((const char*)((struct FileRequester*)req)->fr_Drawer, (const char*)((struct FileRequester*)req)->fr_File, out, sizeof out);
             } else if (d->asl_type == ASL_FontRequest) {
                 mui_aa_font_spec((const char*)((struct FontRequester*)req)->fo_Attr.ta_Name, ((struct FontRequester*)req)->fo_Attr.ta_YSize, out, sizeof out);
             } else {

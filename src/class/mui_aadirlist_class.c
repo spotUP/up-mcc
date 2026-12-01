@@ -78,7 +78,7 @@ static APTR aadl_add(aadl_data* d, const void* src, ULONG size) {
 }
 
 static void aadl_key(const struct FileInfoBlock* f, mui_aa_dirkey* k) {
-    k->name = f->fib_FileName, k->size = f->fib_Size, k->dir = f->fib_DirEntryType > 0;
+    k->name = (char*)f->fib_FileName, k->size = f->fib_Size, k->dir = f->fib_DirEntryType > 0;
     k->days = f->fib_Date.ds_Days, k->mins = f->fib_Date.ds_Minute, k->ticks = f->fib_Date.ds_Tick;
 }
 
@@ -107,12 +107,12 @@ static int aadl_match(STRPTR pat, const char* name) {
 
 static int aadl_keep(aadl_data* d, Object* obj, const struct FileInfoBlock* f) {
     int dir = f->fib_DirEntryType > 0;
-    if ((dir && d->files_only) || (!dir && d->drawers_only) || (!dir && d->reject_icons && mui_aa_icon_name(f->fib_FileName))) {
+    if ((dir && d->files_only) || (!dir && d->drawers_only) || (!dir && d->reject_icons && mui_aa_icon_name((const char*)f->fib_FileName))) {
         return 0;
     }
     if (!dir || d->filter_drawers) {
-        if (d->accept != NULL && !aadl_match(d->accept, f->fib_FileName)) return 0;
-        if (d->reject != NULL && aadl_match(d->reject, f->fib_FileName)) return 0;
+        if (d->accept != NULL && !aadl_match(d->accept, (const char*)f->fib_FileName)) return 0;
+        if (d->reject != NULL && aadl_match(d->reject, (const char*)f->fib_FileName)) return 0;
     }
     if (d->filter != NULL) {
         struct ExAllData ed;
@@ -176,7 +176,7 @@ static void aadl_read_mode(aadl_data* d) {
     ULONG id = INVALID_ID;
     struct NameInfo ni;
     UP_Scrmode m;
-    while ((id = NextDisplayInfo(id)) != INVALID_ID) {
+    while ((id = NextDisplayInfo(id)) != (ULONG)INVALID_ID) {
         if (ModeNotAvailable(id) == 0 && GetDisplayInfoData(NULL, (UBYTE*)&ni, sizeof ni, DTAG_NAME, id) > 0 && ni.Name[0] != 0) {
             m.id = id;
             strncpy(m.name, (const char*)ni.Name, sizeof m.name - 1);
@@ -376,7 +376,7 @@ static ULONG aadl_get(struct IClass* cl, Object* obj, struct opGet* msg) {
     case MUIA_List_Active: *s = (ULONG)d->active; return TRUE;
     case MUIA_List_Entries: *s = (ULONG)d->n; return TRUE;
     case MUIA_Listview_DoubleClick: *s = (ULONG)d->dbl; return TRUE;
-    case UPA_Scrmodelist_ModeID: *s = d->kind == AADL_K_MODE && d->active >= 0 ? ((UP_Scrmode*)d->ent[d->active])->id : INVALID_ID; return TRUE;
+    case UPA_Scrmodelist_ModeID: *s = d->kind == AADL_K_MODE && d->active >= 0 ? ((UP_Scrmode*)d->ent[d->active])->id : (ULONG)INVALID_ID; return TRUE;
     }
     if (d->kind == AADL_K_DIR) {
         switch (msg->opg_AttrID) {
@@ -387,8 +387,8 @@ static ULONG aadl_get(struct IClass* cl, Object* obj, struct opGet* msg) {
         case MUIA_Dirlist_Status: *s = (ULONG)d->status; return TRUE;
         case MUIA_Dirlist_Path:
             *s = 0;
-            if (d->active >= 0 && d->dir != NULL && strlen(d->dir) < sizeof d->path) {
-                strcpy(d->path, d->dir);
+            if (d->active >= 0 && d->dir != NULL && strlen((const char*)d->dir) < sizeof d->path) {
+                strcpy(d->path, (const char*)d->dir);
                 if (AddPart(d->path, ((struct FileInfoBlock*)d->ent[d->active])->fib_FileName, sizeof d->path)) {
                     *s = (ULONG)(uintptr_t)d->path;
                 }

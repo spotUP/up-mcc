@@ -503,6 +503,10 @@ int mui_aa_cycle_valid(int v, int n) {
     return v >= 0 && v < n;
 }
 
+int mui_aa_cycle_resolve(int v, int active, int n) {
+    return v == -1 ? mui_aa_cycle_step(active, n, 1) : v == -2 ? mui_aa_cycle_step(active, n, -1) : v;
+}
+
 int mui_aa_text_maxw(int fixed, int defw) {
     return fixed ? defw : MUI_AA_TEXT_UNBOUNDED;
 }
@@ -804,6 +808,35 @@ void mui_aa_list_header_rgb(const uint32_t* token, uint32_t* muted, uint32_t* di
     if (divider != NULL) {
         *divider = token[SEL_GUI_TOKEN_DIVIDER];
     }
+}
+
+void mui_aa_list_act_metrics(int font_px, int aspect_q8, mui_aa_list_act_t* out) {
+    up_list_t m;
+    up_metrics_t b;
+    up_list_metrics(font_px, aspect_q8, &m);
+    up_metrics_aspect(font_px, aspect_q8, &b);
+    out->gap = b.icon_gap;
+    out->px = b.icon_px;
+    out->h = b.icon_h;
+    if (out->h > m.row_h - 2) { /* S tier: the 12 px icon on a 10 px row is cut to the row, width kept in proportion */
+        out->px = out->px * (m.row_h - 2) / out->h;
+        out->h = m.row_h - 2;
+    }
+}
+
+int mui_aa_list_act_x(const mui_aa_list_act_t* a, int right, int n, int k) {
+    g_list_calls++;
+    return right - (n - k) * a->px - (n - 1 - k) * a->gap;
+}
+
+int mui_aa_list_act_at(const mui_aa_list_act_t* a, int right, int n, int x) {
+    int left = right - n * a->px - (n - 1) * a->gap, half = a->gap / 2, k;
+    g_list_calls++;
+    if (n <= 0 || x < left - half || x >= right + half) {
+        return -1;
+    }
+    k = (x - left + half) / (a->px + a->gap);
+    return k < n ? k : n - 1;
 }
 
 static uint32_t g_tabs_calls;

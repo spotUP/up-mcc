@@ -163,6 +163,9 @@ void mui_aa_cycle_chevron_row(const mui_aa_cycle_t* m, int r, int* x, int* w);
 int mui_aa_cycle_step(int active, int n, int dir);
 /* Whether v is a valid UPA_Cycle_Active for n entries (a popup pick of "no row" is ignored). */
 int mui_aa_cycle_valid(int v, int n);
+/* Stock MUIA_Cycle_Active value v resolved against the current active: MUIV_Cycle_Active_Next (-1) / _Prev (-2) step with wrap,
+ * any other value is returned as is (the caller still checks mui_aa_cycle_valid). */
+int mui_aa_cycle_resolve(int v, int active, int n);
 /* Calls of the cycle maths above: the sentinel that the class (and not a copy) runs it. */
 uint32_t mui_aa_cycle_calls(void);
 
@@ -251,6 +254,16 @@ void mui_aa_list_col_widths(const up_list_t* m, int total, int n, const int* wei
 int mui_aa_list_title_h(const up_list_t* m, int has_title);
 /* Secondary column text (TEXT_MUTED, also the header text) and the header divider / column divider colour (DIVIDER). Any out pointer may be NULL. */
 void mui_aa_list_header_rgb(const uint32_t* token, uint32_t* muted, uint32_t* divider);
+/* I1542: the row action strip (Mac row_act_at twin). Private to up-mcc: the public up_list_t stays unchanged (no library version bump).
+ * px x h is the icon box (the button icon, cut to the row), gap the space between icons. */
+typedef struct mui_aa_list_act_t {
+    int px, h, gap;
+} mui_aa_list_act_t;
+void mui_aa_list_act_metrics(int font_px, int aspect_q8, mui_aa_list_act_t* out);
+/* n icons with gap between, the last one ending at list-relative x right. act_x is the left edge of icon k; act_at the icon under x (each icon
+ * owns half the gap on both sides), -1 outside the strip. */
+int mui_aa_list_act_x(const mui_aa_list_act_t* a, int right, int n, int k);
+int mui_aa_list_act_at(const mui_aa_list_act_t* a, int right, int n, int x);
 
 /* I667j (design 3.9, AATabs): a row of tab captions with a 2 px ACCENT underline under the active one. Tested on the host (mui-tabs). */
 #define MUI_AA_TABS_LINE_PX 2

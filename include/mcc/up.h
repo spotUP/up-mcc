@@ -134,7 +134,7 @@ enum { UPV_Text_Align_Left, UPV_Text_Align_Centre, UPV_Text_Align_Right };
 
 /* UP-Cycle */
 #define UPA_Cycle_Active UP_TAG(UP_CLS_CYCLE, 0x01)  /* ISG LONG: index of the shown entry (notifies) */
-#define UPA_Cycle_Entries UP_TAG(UP_CLS_CYCLE, 0x02) /* I char**: NULL terminated, must outlive the object */
+#define UPA_Cycle_Entries UP_TAG(UP_CLS_CYCLE, 0x02) /* I char**: NULL terminated, must outlive the object; optional: without it the cycle is empty (draws no text, no popup, Up/Down do nothing) */
 #define UPM_Cycle_Closed UP_TAG(UP_CLS_CYCLE, 0x11)      /* method: the popup window closed. Internal */
 #define UPM_Cycle_Deactivated UP_TAG(UP_CLS_CYCLE, 0x12) /* method: the popup window lost activation. Internal */
 #define UPM_Cycle_PushClose UP_TAG(UP_CLS_CYCLE, 0x13)   /* method: queue the close of the popup window (a pick or Esc in it). Internal */
@@ -659,6 +659,9 @@ typedef struct UP_Scrmode {
 #define UPM_List_NextSelected UP_TAG(UP_CLS_LIST, 0x18) /* method UP_ListNextSelected (MUIM_List_NextSelected): *pos from UPV_List_NextSelected_Start to the next selected row, -1 at the end; with none selected the active row once */
 #define UPA_List_TitleClick UP_TAG(UP_CLS_LIST, 0x1A)   /* G LONG: column of the last title row click; notifies on every click (NList TitleClick) */
 #define UPA_List_Disabled UP_TAG(UP_CLS_LIST, 0x19)     /* ISG ULONG: bit i = row i (0..31) drawn in TEXT_DISABLED, no hover, a click or Return picks nothing (UP-Menu passes UPA_Menu_Disabled) */
+#define UPA_List_RowActs UP_TAG(UP_CLS_LIST, 0x1A)     /* IS const char* const*: NULL-terminated Lucide icon names (at most UP_LIST_ROW_ACTS), drawn as an action strip at the right end of the hover row (I1542); the array is NOT copied */
+#define UPA_List_RowAct UP_TAG(UP_CLS_LIST, 0x1B)      /* G LONG: index of the row action icon clicked; the row is made active first (notifies every time) */
+#define UP_LIST_ROW_ACTS 6
 #define UPV_List_MultiSelect_None 0
 #define UPV_List_MultiSelect_Default 1
 #define UPV_List_MultiSelect_Shifted 2 /* Shift+click toggles a row, a plain click selects that row alone */
