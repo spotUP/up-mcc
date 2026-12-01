@@ -28,7 +28,7 @@ typedef struct aabal_data {
     aa_ctx aa;
 } aabal_data;
 
-static struct MUI_CustomClass* g_class;
+static struct MUI_CustomClass *g_class, *g_nclass; /* g_nclass: UP-NBalance, this class under the NBalance.mcc name */
 static uint32_t g_made;
 static char g_bg_spec[40]; /* fallback MUIA_Background string; MUI keeps the pointer, so it lives for the process */
 
@@ -86,6 +86,7 @@ static ULONG __attribute__((used)) aabal_dispatch_c(struct IClass* cl, Object* o
 
 extern ULONG aabal_dispatch(void);
 const struct aa_class_desc aabal_class_desc = {MUIC_Balance, sizeof(aabal_data), aabal_dispatch, &g_class};
+const struct aa_class_desc aanbal_class_desc = {MUIC_Balance, sizeof(aabal_data), aabal_dispatch, &g_nclass};
 __asm__(".text\n.even\n.globl _aabal_dispatch\n_aabal_dispatch:\n"
         "\tmove.l a1,-(sp)\n\tmove.l a2,-(sp)\n\tmove.l a0,-(sp)\n"
         "\tjbsr _aabal_dispatch_c\n\tlea 12(sp),sp\n\trts\n");
@@ -100,6 +101,12 @@ static ULONG __attribute__((used)) aabal_dispatch_c(struct IClass* cl, Object* o
         return aabal_askminmax(cl, obj, (struct MUIP_AskMinMax*)msg);
     case MUIM_Draw:
         return aabal_draw(cl, obj, (struct MUIP_Draw*)msg);
+    case OM_GET: /* NBalance.mcc: MUIA_NBalance_Pointer is taken at I/S and ignored (MUI's own drag pointer stays), so it reads Off */
+        if (((struct opGet*)msg)->opg_AttrID == MUIA_NBalance_Pointer) {
+            *((struct opGet*)msg)->opg_Storage = MUIV_NBalance_Pointer_Off;
+            return TRUE;
+        }
+        break;
     }
     return DoSuperMethodA(cl, obj, msg);
 }
@@ -141,5 +148,9 @@ void mui_aabalance_class_free(void) {
     if (g_class != NULL) {
         MUI_DeleteCustomClass(g_class);
         g_class = NULL;
+    }
+    if (g_nclass != NULL) {
+        MUI_DeleteCustomClass(g_nclass);
+        g_nclass = NULL;
     }
 }

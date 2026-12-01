@@ -123,6 +123,11 @@ list(APPEND MCC_AMIGA_SOURCES src/class/mui_aahyperlink_class.c src/mui_url.c)
 list(APPEND MCC_CLASS_LIBS "Hyperlink|src/class/mui_aahyperlink_class.c|aahyperlink_class_desc")
 # HotkeyString is UP-Field under another name (alias desc in mui_aafield_class.c)
 list(APPEND MCC_CLASS_LIBS "HotkeyString|src/class/mui_aafield_class.c|aahotkeystring_class_desc")
+# NList family drop-ins: NFloattext and NBalance are UP-Floattext and UP-Balance under other names (alias descs); NListview is a
+# Group around a UP-NList opened by name, so it links no NList dispatcher
+list(APPEND MCC_AMIGA_SOURCES src/class/mui_aanlistview_class.c)
+list(APPEND MCC_CLASS_LIBS "NFloattext|src/class/mui_aafloattext_class.c|aanfloattext_class_desc"
+     "NBalance|src/class/mui_aabalance_class.c|aanbal_class_desc" "NListview|src/class/mui_aanlistview_class.c|aanlistview_class_desc")
 # Aboutbox is a Window subclass whose children are UP classes opened by name, so it links no UP dispatcher
 list(APPEND MCC_AMIGA_SOURCES src/class/mui_aaaboutbox_class.c)
 list(APPEND MCC_CLASS_LIBS "Aboutbox|src/class/mui_aaaboutbox_class.c|aaaboutbox_class_desc")

@@ -50,6 +50,8 @@ extern const struct aa_class_desc aaflexgroup_class_desc, aaiconimage_class_desc
     aathebar_class_desc; /* B5 */
 extern const struct aa_class_desc aabusy_class_desc; /* gap 5: small drop-in MCCs */
 extern const struct aa_class_desc aahyperlink_class_desc; /* super: MUIC_UP_Text by name */
+/* NList family drop-ins: NFloattext and NBalance are UP-Floattext and UP-Balance under other names, NListview a Group around a UP-NList */
+extern const struct aa_class_desc aanfloattext_class_desc, aanbal_class_desc, aanlistview_class_desc;
 extern const struct aa_class_desc aaaboutbox_class_desc; /* super: MUIC_Window; children UP classes by name */
 extern const struct aa_class_desc aahotkeystring_class_desc; /* UP-Field, Snoop on */
 

@@ -275,6 +275,44 @@ struct MUI_RawimageData {
 #endif
 #define MUIC_UP_NBitmap "UP-NBitmap.mcc"
 
+/* NList family drop-ins (public ids of NListview_mcc.h, NFloattext_mcc.h, NBalance_mcc.h, github.com/amiga-mui/nlist).
+ * UP-NListview: a Group around a UP-NList (MUIA_NListview_NList, or one made from the NListview's own tags). NList methods, NList
+ * attributes and MUIM_Notify on NList attributes sent to it go to the list. Vert/Horiz_ScrollBar are accepted and ignored (the list
+ * keeps its one vertical scroller); VSB_Width and HSB_Height read 0.
+ * UP-NFloattext: UP-Floattext under the NFloattext.mcc name; Text/SkipChars/TabSize/Justify are the Floattext twins, Align
+ * ALIGN_JUSTIFY (0x0400) justifies (centre/right draw left), GetEntry gives the pos'th wrapped line.
+ * UP-NBalance: UP-Balance under the NBalance.mcc name; MUIA_NBalance_Pointer is accepted and reads Off. */
+#ifndef MUIA_NListview_NList
+#define MUIA_NListview_NList 0x9d510020UL           /* I.G Object*: the list; a UP-NList is made when none is given */
+#define MUIA_NListview_Vert_ScrollBar 0x9d510021UL  /* ISG LONG MUIV_NListview_VSB_*: ignored */
+#define MUIA_NListview_Horiz_ScrollBar 0x9d510022UL /* ISG LONG MUIV_NListview_HSB_*: ignored */
+#define MUIA_NListview_VSB_Width 0x9d510023UL       /* ..G LONG: 0 */
+#define MUIA_NListview_HSB_Height 0x9d510024UL      /* ..G LONG: 0 */
+#define MUIV_NListview_VSB_Default 5
+#define MUIV_NListview_HSB_Default 5
+#endif
+#ifndef MUIA_NFloattext_Text
+#define MUIA_NFloattext_Text 0x9d5100a1UL      /* ISG STRPTR: as MUIA_Floattext_Text */
+#define MUIA_NFloattext_SkipChars 0x9d5100a2UL /* ISG char*: as MUIA_Floattext_SkipChars */
+#define MUIA_NFloattext_TabSize 0x9d5100a3UL   /* ISG ULONG: as MUIA_Floattext_TabSize */
+#define MUIA_NFloattext_Justify 0x9d5100a4UL   /* ISG BOOL: as MUIA_Floattext_Justify */
+#define MUIA_NFloattext_Align 0x9d5100a5UL     /* ISG LONG: ALIGN_JUSTIFY justifies, the rest left */
+#define MUIM_NFloattext_GetEntry 0x9d5100afUL
+struct MUIP_NFloattext_GetEntry {
+    ULONG MethodID;
+    LONG pos;
+    APTR* entry;
+};
+#endif
+#ifndef MUIA_NBalance_Pointer
+#define MUIA_NBalance_Pointer 0xa95f0000UL /* IS. LONG MUIV_NBalance_Pointer_*: ignored, reads Off */
+#define MUIV_NBalance_Pointer_Off 0
+#define MUIV_NBalance_Pointer_Standard 1
+#endif
+#define MUIC_UP_NListview "UP-NListview.mcc"
+#define MUIC_UP_NFloattext "UP-NFloattext.mcc"
+#define MUIC_UP_NBalance "UP-NBalance.mcc"
+
 /* UP-Menu (MUIC_Menustrip-like, one menu): a UP-Button caption that opens a dark popup list of items under it. Several UP-Menu objects side by
  * side in a horizontal group make a menu strip. One popup window, created at the first open and reused (as UP-Poplist). */
 #define UPA_Menu_Title UP_TAG(UP_CLS_MENU, 0x01)  /* I STRPTR: caption of the menu button; must outlive the object */
@@ -1470,6 +1508,7 @@ struct MUIP_Hyperlink_Decode {
 #define MUIC_UP_Hyperlink "UP-Hyperlink.mcc"
 #if (defined(__amigaos__) || defined(AMIGA)) && (defined(UP_MCC_LIBRARY) || defined(UP_MCC_STATIC_CTORS))
 Object* UP_NewHyperlink(const struct TagItem* tags);
+Object* UP_NewNListview(const struct TagItem* tags);
 #endif
 
 /* UP-Aboutbox (Aboutbox.mcc): a Window subclass built from UP-Image, UP-Text and UP-Button. Shows the application's Title (or

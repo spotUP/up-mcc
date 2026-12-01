@@ -44,9 +44,22 @@ typedef struct ft_data {
     aa_ctx aa;
     int shown; /* AA_SHOWN_CASES; outside aa_ctx, whose ABI 2 layout is frozen */
     struct MUI_EventHandlerNode ehn;
+    char entry[FT_LINE_BUF]; /* MUIM_NFloattext_GetEntry: the line asked for, NUL terminated */
 } ft_data;
 
-static struct MUI_CustomClass* g_class;
+static struct MUI_CustomClass *g_class, *g_nclass; /* g_nclass: UP-NFloattext, this class under the NFloattext.mcc name */
+
+/* A Floattext tag or its NFloattext twin (NFloattext_mcc.h: same meaning). Both are taken by both class names. */
+static struct TagItem* ft_tag(Tag mui, Tag nf, struct TagItem* tags) {
+    struct TagItem* t = FindTagItem(mui, tags);
+    return t != NULL ? t : FindTagItem(nf, tags);
+}
+
+/* MUIA_NFloattext_Align: ALIGN_JUSTIFY (NList_mcc.h 0x0400) justifies, the rest draw left.
+ * shortcut: ALIGN_CENTER / ALIGN_RIGHT draw left aligned; upgrade in ft_draw_line if a caller needs them. */
+static int ft_align_justify(ULONG align) {
+    return (align & 0x0400) != 0;
+}
 
 /* MtlMeasure: ink width of the first len bytes in the object's font. */
 static int ft_width(void* ctx, const char* s, int len) {
@@ -298,21 +311,25 @@ static ULONG ft_set(struct IClass* cl, Object* obj, struct opSet* msg) {
     struct TagItem* tag;
     int redraw = 0;
     int reprep = 0;
-    if ((tag = FindTagItem(MUIA_Floattext_SkipChars, msg->ops_AttrList)) != NULL) {
+    if ((tag = ft_tag(MUIA_Floattext_SkipChars, MUIA_NFloattext_SkipChars, msg->ops_AttrList)) != NULL) {
         d->skip = (const char*)tag->ti_Data;
         reprep = 1;
     }
-    if ((tag = FindTagItem(MUIA_Floattext_TabSize, msg->ops_AttrList)) != NULL) {
+    if ((tag = ft_tag(MUIA_Floattext_TabSize, MUIA_NFloattext_TabSize, msg->ops_AttrList)) != NULL) {
         d->tabsize = (int)tag->ti_Data;
         reprep = 1;
     }
-    if ((tag = FindTagItem(MUIA_Floattext_Text, msg->ops_AttrList)) != NULL) {
+    if ((tag = ft_tag(MUIA_Floattext_Text, MUIA_NFloattext_Text, msg->ops_AttrList)) != NULL) {
         redraw |= ft_set_text(d, (const char*)tag->ti_Data);
     } else if (reprep && d->raw != NULL) {
         redraw |= ft_prep(d, d->raw); /* MUI applies SkipChars and TabSize to the shown text at once */
     }
-    if ((tag = FindTagItem(MUIA_Floattext_Justify, msg->ops_AttrList)) != NULL && d->justify != (tag->ti_Data != 0)) {
+    if ((tag = ft_tag(MUIA_Floattext_Justify, MUIA_NFloattext_Justify, msg->ops_AttrList)) != NULL && d->justify != (tag->ti_Data != 0)) {
         d->justify = tag->ti_Data != 0;
+        redraw = 1;
+    }
+    if ((tag = FindTagItem(MUIA_NFloattext_Align, msg->ops_AttrList)) != NULL && d->justify != ft_align_justify(tag->ti_Data)) {
+        d->justify = ft_align_justify(tag->ti_Data);
         redraw = 1;
     }
     if ((tag = FindTagItem(UPA_Floattext_First, msg->ops_AttrList)) != NULL) {
@@ -332,8 +349,13 @@ static ULONG ft_set(struct IClass* cl, Object* obj, struct opSet* msg) {
 static ULONG ft_get(struct IClass* cl, Object* obj, struct opGet* msg) {
     ft_data* d = INST_DATA(cl, obj);
     switch (msg->opg_AttrID) {
-    case MUIA_Floattext_Text: *msg->opg_Storage = (ULONG)(uintptr_t)d->text; return TRUE;
-    case MUIA_Floattext_Justify: *msg->opg_Storage = (ULONG)d->justify; return TRUE;
+    case MUIA_Floattext_Text:
+    case MUIA_NFloattext_Text: *msg->opg_Storage = (ULONG)(uintptr_t)d->text; return TRUE;
+    case MUIA_Floattext_Justify:
+    case MUIA_NFloattext_Justify: *msg->opg_Storage = (ULONG)d->justify; return TRUE;
+    case MUIA_NFloattext_Align: *msg->opg_Storage = d->justify ? 0x0400 : 0; return TRUE;
+    case MUIA_NFloattext_SkipChars: *msg->opg_Storage = (ULONG)(uintptr_t)d->skip; return TRUE;
+    case MUIA_NFloattext_TabSize: *msg->opg_Storage = (ULONG)d->tabsize; return TRUE;
     case UPA_Floattext_First: *msg->opg_Storage = (ULONG)d->first; return TRUE;
     }
     return DoSuperMethodA(cl, obj, (Msg)msg);
@@ -347,13 +369,14 @@ static ULONG ft_new(struct IClass* cl, Object* obj, struct opSet* msg) {
         return 0;
     }
     d = INST_DATA(cl, obj); /* BOOPSI instance data starts cleared */
-    d->skip = (const char*)GetTagData(MUIA_Floattext_SkipChars, 0, tags);
-    d->tabsize = (int)GetTagData(MUIA_Floattext_TabSize, 8, tags);
-    d->justify = GetTagData(MUIA_Floattext_Justify, FALSE, tags) != 0;
+    d->skip = (const char*)GetTagData(MUIA_Floattext_SkipChars, GetTagData(MUIA_NFloattext_SkipChars, 0, tags), tags);
+    d->tabsize = (int)GetTagData(MUIA_Floattext_TabSize, GetTagData(MUIA_NFloattext_TabSize, 8, tags), tags);
+    d->justify = GetTagData(MUIA_Floattext_Justify, GetTagData(MUIA_NFloattext_Justify, FALSE, tags), tags) != 0 ||
+                 ft_align_justify(GetTagData(MUIA_NFloattext_Align, 0, tags));
     d->scroller = (Object*)(uintptr_t)GetTagData(UPA_Floattext_Scroller, 0, tags);
     d->line_cap = 32;
     d->lines = (MtlLine*)AllocVec((ULONG)d->line_cap * sizeof(MtlLine), MEMF_ANY);
-    if (d->lines == NULL || !ft_set_text(d, (const char*)GetTagData(MUIA_Floattext_Text, 0, tags))) {
+    if (d->lines == NULL || !ft_set_text(d, (const char*)GetTagData(MUIA_Floattext_Text, GetTagData(MUIA_NFloattext_Text, 0, tags), tags))) {
         CoerceMethod(cl, obj, OM_DISPOSE);
         return 0;
     }
@@ -373,6 +396,7 @@ static ULONG __attribute__((used)) ft_dispatch_c(struct IClass* cl, Object* obj,
 
 extern ULONG aafloattext_dispatch(void);
 const struct aa_class_desc aafloattext_class_desc = {MUIC_Area, sizeof(ft_data), aafloattext_dispatch, &g_class};
+const struct aa_class_desc aanfloattext_class_desc = {MUIC_Area, sizeof(ft_data), aafloattext_dispatch, &g_nclass};
 __asm__(".text\n.even\n.globl _aafloattext_dispatch\n_aafloattext_dispatch:\n"
         "\tmove.l a1,-(sp)\n\tmove.l a2,-(sp)\n\tmove.l a0,-(sp)\n"
         "\tjbsr _ft_dispatch_c\n\tlea 12(sp),sp\n\trts\n");
@@ -397,6 +421,20 @@ static ULONG __attribute__((used)) ft_dispatch_c(struct IClass* cl, Object* obj,
         return ft_askminmax(cl, obj, (struct MUIP_AskMinMax*)msg);
     case MUIM_Draw:
         return ft_draw(cl, obj, (struct MUIP_Draw*)msg);
+    case MUIM_NFloattext_GetEntry: { /* the pos'th wrapped line as shown (lines exist once the object was laid out) */
+        struct MUIP_NFloattext_GetEntry* m = (struct MUIP_NFloattext_GetEntry*)msg;
+        ft_data* d = INST_DATA(cl, obj);
+        int n;
+        *m->entry = NULL;
+        if (m->pos < 0 || m->pos >= d->nlines) {
+            return 0;
+        }
+        n = d->lines[m->pos].len < FT_LINE_BUF - 1 ? d->lines[m->pos].len : FT_LINE_BUF - 1;
+        memcpy(d->entry, d->text + d->lines[m->pos].start, (size_t)n);
+        d->entry[n] = '\0';
+        *m->entry = d->entry;
+        return (ULONG)(uintptr_t)d->entry;
+    }
     AA_SHOWN_CASES(ft_data)
     }
     return DoSuperMethodA(cl, obj, msg);
@@ -446,6 +484,10 @@ void mui_aafloattext_class_free(void) {
     if (g_class != NULL) {
         MUI_DeleteCustomClass(g_class);
         g_class = NULL;
+    }
+    if (g_nclass != NULL) {
+        MUI_DeleteCustomClass(g_nclass);
+        g_nclass = NULL;
     }
     mui_aascroller_class_free();
 }
