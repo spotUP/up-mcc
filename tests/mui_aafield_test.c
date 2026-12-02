@@ -38,6 +38,12 @@ int main(void) {
         CHECK(mui_aa_field_text(tok, "", 0, &rgb) == 0);           /* empty: the placeholder shows instead */
         CHECK(mui_aa_field_text(tok, NULL, 0, &rgb) == 0);
     }
+    { /* TextEditor InactiveContents (UP-Textarea draw): a filled editor shows its text, not "Click to edit", while inactive */
+        uint32_t rgb;
+        CHECK(mui_aa_field_placeholder(tok, "UP-TextEditor\nBold", 0, &rgb) == 0);
+        CHECK(mui_aa_field_placeholder(tok, "", 0, &rgb) == 1 && rgb == tok[SEL_GUI_TOKEN_TEXT_MUTED]); /* empty + inactive: shown */
+        CHECK(mui_aa_field_placeholder(tok, NULL, 1, &rgb) == 0);                                        /* active: the caret shows */
+    }
     puts("mui_aafield_test: ok");
     return 0;
 }

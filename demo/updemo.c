@@ -634,7 +634,8 @@ static int demo_body(int argc, char** argv) {
                                       MUIA_TextEditor_WrapMode, (ULONG)MUIV_TextEditor_WrapMode_SoftWrap, MUIA_TextEditor_TabSize, 4UL, MUIA_TextEditor_UndoLevels, 100UL,
                                       MUIA_TextEditor_MultiColorQuoting, (ULONG)TRUE, MUIA_TextEditor_Keywords, (ULONG) "UP,TextEditor,Amiga", MUIA_TextEditor_AutoClip, (ULONG)TRUE,
                                       MUIA_TextEditor_Rows, 8UL, MUIA_TextEditor_Columns, 60UL, MUIA_TextEditor_InactiveContents, (ULONG) "Click to edit", TAG_DONE);
-                    b = label("Shift + arrows select; double click selects a word, triple click a line", UPV_Text_Tone_Muted);
+                    a = box(FALSE, a, label("Shift + arrows select; double click selects a word, triple click a line", UPV_Text_Tone_Muted), NULL, NULL, NULL,
+                            NULL); /* stacked: a label beside the editor caps its row at the label height, so 8 rows became 2 */
                 } else if (mode == 24) { /* String attrs: Secret, Integer + Accept digits right-aligned, MaxLen 8, Reject space, Format Center + AdvanceOnCR */
                     a = MUI_NewObject((char*)"UP-Field.mcc", MUIA_String_Secret, (ULONG)TRUE, MUIA_String_Contents, (ULONG) "password", TAG_DONE);
                     b = MUI_NewObject((char*)"UP-Field.mcc", MUIA_String_Integer, 1200UL, MUIA_String_Accept, (ULONG) "0123456789-", MUIA_String_Format,

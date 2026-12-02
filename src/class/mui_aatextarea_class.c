@@ -67,7 +67,7 @@ typedef struct ta_data {
     int dirty;  /* text changed: wrap again */
     int reveal; /* caret moved: the next draw scrolls it into view (the wheel does not set it) */
     const char* placeholder;
-    const char* inactive; /* MUIA_TextEditor_InactiveContents: shown instead of the text while another object is active */
+    const char* inactive; /* MUIA_TextEditor_InactiveContents: shown muted while the editor is empty and another object is active */
     mui_aa_field_t m;
     aa_ctx aa;
     int shown; /* MUIM_Show seen, MUIM_Hide not yet (AA_SHOWN_CASES); outside aa_ctx, whose ABI 2 layout is frozen */
@@ -1021,11 +1021,14 @@ static ULONG ta_draw(struct IClass* cl, Object* obj, struct MUIP_Draw* msg) {
         struct up_bar b = {UP_BAR_PAINT, d->dragging == 3 ? MUI_AA_PRESSED : MUI_AA_NORMAL, g.x, g.hy, g.w, d->sbw, 0, 0, d->left, g.w, ta_wide(obj, d, &g) + 2};
         aa_bar(&d->aa, rp, &b);
     }
-    if (!focus && d->inactive != NULL) {
-        char fit[160];
-        mui_aa_text_fit(d->inactive, g.w, ta_width, &f, fit, (int)sizeof fit);
-        aa_text(&d->aa, obj, rp, g.x, g.y, fit, d->aa.tok[SEL_GUI_TOKEN_TEXT_MUTED], d->aa.tok[MUI_AA_FIELD_FACE]);
-        return 0;
+    if (d->inactive != NULL) { /* InactiveContents stands in for an empty editor only, as BetterString's does; filled text always shows */
+        uint32_t rgb;
+        if (mui_aa_field_placeholder(d->aa.tok, d->doc.text, focus, &rgb)) {
+            char fit[160];
+            mui_aa_text_fit(d->inactive, g.w, ta_width, &f, fit, (int)sizeof fit);
+            aa_text(&d->aa, obj, rp, g.x, g.y, fit, rgb, d->aa.tok[MUI_AA_FIELD_FACE]);
+            return 0;
+        }
     }
     if (d->placeholder != NULL) {
         uint32_t rgb;
