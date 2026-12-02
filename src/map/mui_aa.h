@@ -398,16 +398,13 @@ void mui_aa_menuitem_fill(UP_MenuItem* out, const char* title, const char* short
                           int enabled, int cmdstr);
 /* UP-Menustrip hold-drag-release (host test mui-menu-check). *cur: -2 the right button is not held since it opened the bar, -1 held with no
  * menu opened yet, else the menu the drag opened. title: the menu under the pointer, -1 none; up: the button went up. OPEN: open menu *cur
- * (then close the one before); PICK: a drag release, send it to the open menu and close the bar; KEEP: a release that opened no menu, the
- * bar stays for click style. *cur is -2 after every release. */
+ * (then close the one before); PICK: a drag release, send it to the open menu and close the bar; CANCEL: a release with no menu open (a quick
+ * click included) closes the bar, as Intuition does. *cur is -2 after every release. */
 #define MUI_AA_STRIP_NONE 0
 #define MUI_AA_STRIP_OPEN 1
 #define MUI_AA_STRIP_PICK 2
-#define MUI_AA_STRIP_KEEP 3
-#define MUI_AA_STRIP_CANCEL 4 /* released away from the press without a menu open: close the bar */
-#define MUI_AA_STRIP_SLOP 2   /* pixels a click-style press and release may drift */
-/* dist: on a release, the larger of |dx| |dy| in pixels from the press that opened the bar */
-int mui_aa_strip_track(int* cur, int title, int up, int dist);
+#define MUI_AA_STRIP_CANCEL 4 /* released without a menu open: close the bar */
+int mui_aa_strip_track(int* cur, int title, int up);
 /* UP-Menu item Family methods (host test mui-menu-check): a 32-bit item mask after an item is inserted at p (bits from p move up one,
  * bit p = on) or removed at p (bits above p move down one). p outside 0..31 leaves the mask as it is. */
 unsigned long mui_aa_mask_insert(unsigned long m, int p, int on);

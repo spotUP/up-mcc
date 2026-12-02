@@ -17,8 +17,8 @@
  * set of a pick, since an application notify on it may close the windows (MUIA_Application_Iconified).
  * MUIM_DisconnectParent drops the pushes still queued for the strip, the bar and the window reactivation (MUIM_Application_UnpushMethod, MUI V20 and OpenMUI;
  * MUI 3.8 has none and ignores the method), so a strip removed and disposed while the application runs leaves no dangling target.
- * Two styles: click (press and release the right button, then click a title and an item) and hold-drag-release (hold the right button,
- * move over the titles, release over an item). While the button is held the bar and the menu popups open inactive, so the application
+ * Mouse style is Intuition's hold-drag-release only: hold the right button, move over the titles, release over an item; a release
+ * anywhere else, a quick click included, closes the bar. While the button is held the bar and the menu popups open inactive, so the application
  * window keeps getting the pointer moves and the release; the strip hit-tests the titles and hands moves and the release to the open menu
  * (UPM_Menu_Track). The decision is mui_aa_strip_track (host test mui-menu-check).
  * Keyboard: a tap of the Right Amiga key (down and up with no key between) in the application window opens the bar with its first enabled
@@ -95,7 +95,6 @@ typedef struct aamenustrip_data {
     ULONG trigger;
     int cur;           /* mui_aa_strip_track: -2 no hold, -1 held, else the menu the drag opened */
     int tap;           /* Right Amiga is down with no other key or button since */
-    int px, py;        /* screen point of the right press that opened the bar (cur -1) */
     struct MUI_EventHandlerNode ehn, bhn; /* bhn: the right button pressed in the active click-style bar */
     Object* app;       /* the application seen at MUIM_ConnectParent, cleared at the unpush: a non-NULL _app(obj) is no proof of life */
     Object* act_win;   /* the window of the last queued MUIA_Window_Activate push, and its PushMethod token (OpenMUI: the queue node) */
@@ -210,7 +209,7 @@ static void aamenustrip_toggle(Object* obj, aamenustrip_data* d) {
         DoMethod(d->bar, MUIM_Notify, MUIA_Window_Open, FALSE, (ULONG)obj, 1, UPM_Menustrip_Check);
     }
     SetAttrs(d->bar, MUIA_Window_Screen, (ULONG)w->WScreen, MUIA_Window_LeftEdge, 0UL, MUIA_Window_TopEdge, 0UL, TAG_DONE);
-    set(d->bar, MUIA_Window_Activate, FALSE); /* the held button stays with this window; a click-style release activates the bar */
+    set(d->bar, MUIA_Window_Activate, FALSE); /* the held button stays with this window; the release closes the bar or picks */
     set(d->bar, MUIA_Window_Open, TRUE);
     open = 0, bw = NULL;
     GetAttr(MUIA_Window_Open, d->bar, &open);
@@ -247,14 +246,13 @@ static int aamenustrip_hit(const aamenustrip_data* d, const struct Window* bw, i
 static ULONG aamenustrip_drag(Object* obj, aamenustrip_data* d, struct IntuiMessage* im) {
     struct Window *w = im->IDCMPWindow != NULL ? im->IDCMPWindow : _window(obj), *bw = NULL; /* the strip's window or the bar (bhn) */
     int old = d->cur, up = im->Class == IDCMP_MOUSEBUTTONS, x = w->LeftEdge + im->MouseX, y = w->TopEdge + im->MouseY;
-    int dx = x > d->px ? x - d->px : d->px - x, dy = y > d->py ? y - d->py : d->py - y;
     Object* o;
     GetAttr(MUIA_Window_Window, d->bar, (ULONG*)&bw);
     if (bw == NULL) { /* the bar closed under the hold (Amiga+key, another window) */
         d->cur = -2;
         return 0;
     }
-    switch (mui_aa_strip_track(&d->cur, aamenustrip_hit(d, bw, x, y), up, dx > dy ? dx : dy)) {
+    switch (mui_aa_strip_track(&d->cur, aamenustrip_hit(d, bw, x, y), up)) {
     case MUI_AA_STRIP_OPEN: /* open the new menu first: the old one's Open FALSE notify then sees an open menu and keeps the bar */
         if ((o = aamenustrip_nth(d, d->cur)) != NULL) {
             set(o, UPA_Menu_Open, TRUE);
@@ -269,11 +267,8 @@ static ULONG aamenustrip_drag(Object* obj, aamenustrip_data* d, struct IntuiMess
         }
         aamenustrip_close(obj, d);
         break;
-    case MUI_AA_STRIP_CANCEL: /* held and moved but never reached a title (or the moves were not seen): release elsewhere cancels */
+    case MUI_AA_STRIP_CANCEL: /* released with no menu open (a quick click too): the bar goes */
         aamenustrip_close(obj, d);
-        break;
-    case MUI_AA_STRIP_KEEP:
-        set(d->bar, MUIA_Window_Activate, TRUE);
         break;
     default:
         if ((o = aamenustrip_nth(d, old)) != NULL) {
@@ -461,9 +456,6 @@ static ULONG aamenustrip_event(Object* obj, aamenustrip_data* d, struct IntuiMes
         d->tap = 0; /* Amiga+key or Amiga+click: no tap */
     }
     if (im->Class == IDCMP_MOUSEBUTTONS && im->Code == MENUDOWN) {
-        if (im->IDCMPWindow != NULL) {
-            d->px = im->IDCMPWindow->LeftEdge + im->MouseX, d->py = im->IDCMPWindow->TopEdge + im->MouseY;
-        }
         aamenustrip_toggle(obj, d);
         return MUI_EventHandlerRC_Eat;
     }
