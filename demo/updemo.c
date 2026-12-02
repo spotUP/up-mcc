@@ -663,11 +663,11 @@ static int demo_body(int argc, char** argv) {
                         e = box(TRUE, t[0], t[1], t[2], NULL, NULL, NULL);
                     }
                     if (c != NULL && d != NULL) { /* live methods on the text bar c; Grid (ID 3) disables the image bar until Kill Notify */
-                        static const char* const cap[5] = {"Add Spacer", "Rebuild", "Kill Notify", "Text Only", "Remove Spacers"};
-                        Object* m[5];
-                        for (i = 0; i < 5; i++) {
+                        static const char* const cap[6] = {"Add Spacer", "Rebuild", "Kill Notify", "Text Only", "Remove Spacers", "Enable Paste"};
+                        Object* m[6];
+                        for (i = 0; i < 6; i++) {
                             m[i] = MUI_NewObject((char*)"UP-Button.mcc", UPA_Button_Caption, (ULONG)cap[i], UPA_Button_Role,
-                                                 (ULONG)(i < 3 ? UPV_Button_Role_Normal : UPV_Button_Role_Toggle), TAG_DONE);
+                                                 (ULONG)(i < 3 || i == 5 ? UPV_Button_Role_Normal : UPV_Button_Role_Toggle), TAG_DONE);
                         }
                         DoMethod(c, MUIM_TheBar_Notify, 3UL, MUIA_Selected, MUIV_EveryTime, (ULONG)d, 3, MUIM_Set, MUIA_Disabled, MUIV_TriggerValue);
                         if (m[0] != NULL) DoMethod(m[0], MUIM_Notify, MUIA_Pressed, FALSE, (ULONG)c, 3, MUIM_TheBar_AddSpacer, 9UL, MUIV_TheBar_BarSpacer);
@@ -681,7 +681,9 @@ static int demo_body(int argc, char** argv) {
                             DoMethod(m[4], MUIM_Notify, MUIA_Selected, TRUE, (ULONG)c, 3, MUIM_Set, MUIA_TheBar_RemoveSpacers, MUIV_TheBar_RemoveSpacers_All);
                             DoMethod(m[4], MUIM_Notify, MUIA_Selected, FALSE, (ULONG)c, 3, MUIM_Set, MUIA_TheBar_RemoveSpacers, 0UL);
                         }
-                        f = box(TRUE, m[0], m[1], m[2], m[3], m[4], NULL);
+                        /* Enable Paste (ID 13) while Grid disables bar d: Paste stays grey, turns on when Grid goes off */
+                        if (m[5] != NULL) DoMethod(m[5], MUIM_Notify, MUIA_Pressed, FALSE, (ULONG)d, 4, MUIM_TheBar_SetAttr, 13UL, MUIA_Disabled, FALSE);
+                        f = box(TRUE, m[0], m[1], m[2], m[3], m[4], m[5]);
                     }
                 } else if (mode == 20) { /* the same URL at each error correction level (denser from L to H), then a version 40 symbol */
                     for (i = 0; i < (int)sizeof g_qr_long - 1; i++) {
