@@ -156,6 +156,37 @@
   )
 )
 
+; GadgetSkin (Up Rough Release Dropper archive only): window gadget art. It starts from SYS:WBStartup, which runs after all of
+; S:User-Startup, so screen pens set there (UP-Term Patina-Pens) cannot overwrite its frame pens. No User-Startup line is written.
+(if (= 2 (exists (tackon #src "GadgetSkin") (noreq)))
+  (if (askbool
+        (prompt "Install GadgetSkin, which draws window gadgets (close, depth, zoom, size) from a skin file, and start it at every boot?")
+        (help "GadgetSkin goes to C: and a start icon to SYS:WBStartup. It reads ENV:Sys/GadgetSkin.gsk and does nothing until that file exists. "
+              "Make one on a computer with Python from a skin drawer: UP-MCC/GadgetSkin/gadgetskin_pack.py. To stop it: delete SYS:WBStartup/GadgetSkin and its icon.")
+        (default 1)
+      )
+    (
+      (copyfiles (prompt "Copying GadgetSkin to C:") (source (tackon #src "GadgetSkin/GadgetSkin")) (dest "C:"))
+      (copyfiles (prompt "Copying the GadgetSkin start icon to SYS:WBStartup") (source (tackon #src "GadgetSkin/WBStartup")) (dest "SYS:WBStartup") (all))
+      ; A skin file ships only when the package has one; a user's own skin is replaced only on a yes.
+      (if (= 1 (exists (tackon #src "GadgetSkin/GadgetSkin.gsk") (noreq)))
+        (
+          (set #gsk 1)
+          (if (= 1 (exists "ENVARC:Sys/GadgetSkin.gsk" (noreq)))
+            (set #gsk (askbool (prompt "ENVARC:Sys/GadgetSkin.gsk already exists. Replace it with the skin in this package?") (help "No keeps your skin.") (default 0)))
+          )
+          (if #gsk
+            (
+              (copyfiles (source (tackon #src "GadgetSkin/GadgetSkin.gsk")) (dest "ENVARC:Sys"))
+              (copyfiles (source (tackon #src "GadgetSkin/GadgetSkin.gsk")) (dest "ENV:Sys"))
+            )
+          )
+        )
+      )
+    )
+  )
+)
+
 (complete 80)
 
 (copyfiles
