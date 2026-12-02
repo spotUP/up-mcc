@@ -131,6 +131,49 @@ static ULONG probe_objstr(struct Hook* hook, Object* list, Object* str) {
     return 0;
 }
 static struct Hook g_probe_row_hook, g_probe_objstr_hook;
+/* CASE 19 second NList: name, length, row; entry NULL is the title row */
+static struct Hook g_ncols_hook;
+static ULONG demo_ncols(struct Hook* hook, char** array, const char* entry) {
+    static char len[8], row[8];
+    (void)hook;
+    if (entry == NULL) {
+        array[0] = (char*)"Name", array[1] = (char*)"Length", array[2] = (char*)"Row";
+        return 0;
+    }
+    sprintf(len, "%ld", (long)strlen(entry));
+    sprintf(row, "%ld", (long)array[-1]);
+    array[0] = (char*)entry, array[1] = len, array[2] = row;
+    return 0;
+}
+/* CASE 49 and 51: printed or opened once the window is open */
+static Object *g_case_ft, *g_case_about;
+/* CASE 50 NListtree: name and kind columns, TreeNode NULL is the title row; notes print the active node, double click and selection */
+static struct Hook g_tree_disp, g_tree_note;
+static ULONG demo_tree_cell(struct Hook* hook, Object* obj, struct MUIP_NListtree_DisplayMessage* m) {
+    (void)hook, (void)obj;
+    if (m->TreeNode == NULL) {
+        m->Array[0] = (STRPTR) "Name", m->Array[1] = (STRPTR) "Kind";
+    } else {
+        m->Array[0] = m->TreeNode->tn_Name, m->Array[1] = (STRPTR)((m->TreeNode->tn_Flags & TNF_LIST) ? "Folder" : "File");
+    }
+    return 0;
+}
+static ULONG demo_tree_note(struct Hook* hook, Object* obj, ULONG* arg) { /* arg[0]: 0 active, 1 double click; arg[1]: the node */
+    struct MUIS_Listtree_TreeNode* tn = (struct MUIS_Listtree_TreeNode*)arg[1];
+    int n = 0;
+    (void)hook;
+    if (arg[0] == 1 && (LONG)arg[1] >= -16 && (LONG)arg[1] <= 16) GetAttr(MUIA_NListtree_Active, obj, (ULONG*)&tn); /* a MUIV value, not a node */
+    printf(arg[0] == 0 ? "[ACTIVE] %s\n" : "[DCLICK] %s\n", tn != NULL ? (const char*)tn->tn_Name : "(none)");
+    if (arg[0] == 0) {
+        struct MUIS_Listtree_TreeNode* p = (struct MUIS_Listtree_TreeNode*)(intptr_t)MUIV_NListtree_PrevSelected_Start;
+        for (;;) {
+            DoMethod(obj, MUIM_NListtree_PrevSelected, (ULONG)&p);
+            if (p == (struct MUIS_Listtree_TreeNode*)(intptr_t)MUIV_NListtree_PrevSelected_End || p == NULL || ++n >= 64) break;
+        }
+        printf("[PREV] %d\n", n);
+    }
+    return 0;
+}
 static const LONG g_graph_values[] = {3, 7, 2, 9, 5, 6, 1, 8}; /* CASE 17 */
 static char g_qr_long[2954];                                      /* CASE 20: 2953 bytes, the most a version 40 symbol holds at level L */
 static const char* g_nlist_rows[] = {"Alpha", "Bravo", "Charlie", "Delta", NULL}; /* CASE 19 */
@@ -400,7 +443,7 @@ static int demo_body(int argc, char** argv) {
     int auto_close = argc > 1 && argv[1] != NULL && strcmp(argv[1], "AUTO") == 0;
     int i, ok = 0, ticks = 0;
     int tier = demo_tier();
-    int mode = argc > 2 && argv[1] != NULL && strcmp(argv[1], "CASE") == 0 ? atoi(argv[2]) : 0; /* RIGCHECK: 1 menustrip, 2 imagedisplay, 3 textarea, 4 Popasl/Popscreen/Popobject, 5 Framedisplay/Popimage/Popframe/Imageadjust/Frameadjust, 6 Pendisplay/Poppen/Penadjust, 7 Dirlist, 8 Volumelist, 9 Scrmodelist, 10 Floattext, 11 Image ByteRun1 body + Amiga+K menu (557), 12 bare Cycle (716), 13 Popobject ObjStrHook (516), 14 Bitmap/Bodychunk/Dtpic/Pixmap/Rawimage (MUI gap B1), 15 Scrollbutton/Coloradjust/Lamp/Crawling (MUI gaps B2 + B4), 16 Register + Title (gap B3), 17 Flexgroup/Qrcode/Graph/Iconimage + Field BetterString options (gap B5), 18 UP-Window + UP-Application (gap B6), 19 Listtree/NList/Thebar (gap B5 rest), 20 Qrcode ECC L/M/Q/H + version 40, 21 Field NoNotify/StayActive/SelectOnActive/InactiveContents + DoAction keys, 22 Flexgroup height-for-width, 23 TextEditor (stub), 24 Field String attrs, 25 List drag reorder */
+    int mode = argc > 2 && argv[1] != NULL && strcmp(argv[1], "CASE") == 0 ? atoi(argv[2]) : 0; /* RIGCHECK: 1 menustrip, 2 imagedisplay, 3 textarea, 4 Popasl/Popscreen/Popobject, 5 Framedisplay/Popimage/Popframe/Imageadjust/Frameadjust, 6 Pendisplay/Poppen/Penadjust, 7 Dirlist, 8 Volumelist, 9 Scrmodelist, 10 Floattext, 11 Image ByteRun1 body + Amiga+K menu (557), 12 bare Cycle (716), 13 Popobject ObjStrHook (516), 14 Bitmap/Bodychunk/Dtpic/Pixmap/Rawimage (MUI gap B1), 15 Scrollbutton/Coloradjust/Lamp/Crawling (MUI gaps B2 + B4), 16 Register + Title (gap B3), 17 Flexgroup/Qrcode/Graph/Iconimage + Field BetterString options (gap B5), 18 UP-Window + UP-Application (gap B6), 19 Listtree/NList/Thebar (gap B5 rest), 20 Qrcode ECC L/M/Q/H + version 40, 21 Field NoNotify/StayActive/SelectOnActive/InactiveContents + DoAction keys, 22 Flexgroup height-for-width, 23 TextEditor (stub), 24 Field String attrs, 25 List drag reorder, 49 NListview/NBalance/NFloattext, 50 NListtree columns + notifies, 51 Aboutbox */
 
     memset(obj, 0, sizeof obj);
     MUIMasterBase = OpenLibrary((CONST_STRPTR) "muimaster.library", 19);
@@ -575,7 +618,24 @@ static int demo_body(int argc, char** argv) {
                     }
                     b = MUI_NewObject((char*)"UP-NList.mcc", MUIA_NList_SourceArray, (ULONG)g_nlist_rows, TAG_DONE);
                     if (b == NULL) b = label("UP-NList: NList.mcc missing", UPV_Text_Tone_Muted);
-                    else DoMethod(b, MUIM_NList_InsertSingle, (ULONG) "Bravissimo", (ULONG)MUIV_NList_Insert_Sorted); /* lands after Bravo */
+                    else {
+                        Object* b2;
+                        ULONG act = 0;
+                        DoMethod(b, MUIM_NList_InsertSingle, (ULONG) "Bravissimo", (ULONG)MUIV_NList_Insert_Sorted); /* lands after Bravo */
+                        SetAttrs(b, MUIA_NList_Active, 2UL, TAG_DONE);
+                        GetAttr(MUIA_NList_Active, b, &act);
+                        printf("[NLIST] b active %ld\n", (long)act);
+                        g_ncols_hook.h_Entry = (__typeof__(g_ncols_hook.h_Entry))(void (*)(void))HookEntry;
+                        g_ncols_hook.h_SubEntry = (__typeof__(g_ncols_hook.h_SubEntry))(void (*)(void))demo_ncols;
+                        b2 = MUI_NewObject((char*)"UP-NList.mcc", MUIA_NList_SourceArray, (ULONG)g_nlist_rows, MUIA_NList_Format, (ULONG) ",,",
+                                           MUIA_NList_Title, (ULONG)TRUE, MUIA_NList_DisplayHook, (ULONG)&g_ncols_hook, MUIA_NList_Active, 1UL, TAG_DONE);
+                        if (b2 != NULL) {
+                            act = 0;
+                            GetAttr(MUIA_NList_Active, b2, &act);
+                            printf("[NLIST] b2 3 columns, active %ld\n", (long)act);
+                            b = box(FALSE, b, b2, NULL, NULL, NULL, NULL);
+                        }
+                    }
                     c = MUI_NewObject((char*)"UP-Thebar.mcc", MUIA_TheBar_Buttons, (ULONG)g_thebar_buttons, MUIA_TheBar_DragBar, (ULONG)TRUE,
                                       MUIA_TheBar_LabelPos, (ULONG)MUIV_TheBar_LabelPos_Right, TAG_DONE);
                     if (c == NULL) c = label("UP-Thebar: Thebar.mcc missing", UPV_Text_Tone_Muted);
@@ -602,20 +662,20 @@ static int demo_body(int argc, char** argv) {
                         if (t[2] != NULL) DoMethod(t[2], MUIM_Notify, MUIA_Selected, MUIV_EveryTime, (ULONG)c, 3, MUIM_Set, MUIA_TheBar_DragBar, MUIV_TriggerValue);
                         e = box(TRUE, t[0], t[1], t[2], NULL, NULL, NULL);
                     }
-                    if (c != NULL && d != NULL) { /* live methods on the text bar c; Grid (ID 2) disables the image bar until Kill Notify */
+                    if (c != NULL && d != NULL) { /* live methods on the text bar c; Grid (ID 3) disables the image bar until Kill Notify */
                         static const char* const cap[5] = {"Add Spacer", "Rebuild", "Kill Notify", "Text Only", "Remove Spacers"};
                         Object* m[5];
                         for (i = 0; i < 5; i++) {
                             m[i] = MUI_NewObject((char*)"UP-Button.mcc", UPA_Button_Caption, (ULONG)cap[i], UPA_Button_Role,
                                                  (ULONG)(i < 3 ? UPV_Button_Role_Normal : UPV_Button_Role_Toggle), TAG_DONE);
                         }
-                        DoMethod(c, MUIM_TheBar_Notify, 2UL, MUIA_Selected, MUIV_EveryTime, (ULONG)d, 3, MUIM_Set, MUIA_Disabled, MUIV_TriggerValue);
+                        DoMethod(c, MUIM_TheBar_Notify, 3UL, MUIA_Selected, MUIV_EveryTime, (ULONG)d, 3, MUIM_Set, MUIA_Disabled, MUIV_TriggerValue);
                         if (m[0] != NULL) DoMethod(m[0], MUIM_Notify, MUIA_Pressed, FALSE, (ULONG)c, 3, MUIM_TheBar_AddSpacer, 9UL, MUIV_TheBar_BarSpacer);
                         if (m[1] != NULL) DoMethod(m[1], MUIM_Notify, MUIA_Pressed, FALSE, (ULONG)c, 1, MUIM_TheBar_Rebuild);
-                        if (m[2] != NULL) DoMethod(m[2], MUIM_Notify, MUIA_Pressed, FALSE, (ULONG)c, 4, MUIM_TheBar_KillNotify, 2UL, MUIA_Selected, 0UL);
-                        if (m[3] != NULL) { /* TextOnly FALSE is a no-op in TheBar, so going back sets the text+image view */
-                            DoMethod(m[3], MUIM_Notify, MUIA_Selected, TRUE, (ULONG)c, 3, MUIM_Set, MUIA_TheBar_TextOnly, TRUE);
-                            DoMethod(m[3], MUIM_Notify, MUIA_Selected, FALSE, (ULONG)c, 3, MUIM_Set, MUIA_TheBar_ViewMode, MUIV_TheBar_ViewMode_TextGfx);
+                        if (m[2] != NULL) DoMethod(m[2], MUIM_Notify, MUIA_Pressed, FALSE, (ULONG)c, 4, MUIM_TheBar_KillNotify, 3UL, MUIA_Selected, 0UL);
+                        for (i = 0; i < 2 && m[3] != NULL; i++) { /* both bars; TextOnly FALSE is a no-op in TheBar, so going back sets the text+image view */
+                            DoMethod(m[3], MUIM_Notify, MUIA_Selected, TRUE, (ULONG)(i == 0 ? c : d), 3, MUIM_Set, MUIA_TheBar_TextOnly, TRUE);
+                            DoMethod(m[3], MUIM_Notify, MUIA_Selected, FALSE, (ULONG)(i == 0 ? c : d), 3, MUIM_Set, MUIA_TheBar_ViewMode, MUIV_TheBar_ViewMode_TextGfx);
                         }
                         if (m[4] != NULL) { /* on: Add Spacer adds nothing */
                             DoMethod(m[4], MUIM_Notify, MUIA_Selected, TRUE, (ULONG)c, 3, MUIM_Set, MUIA_TheBar_RemoveSpacers, MUIV_TheBar_RemoveSpacers_All);
@@ -670,6 +730,50 @@ static int demo_body(int argc, char** argv) {
                 } else if (mode == 25) { /* List drag reorder: drag a row onto another row of the same list to move it there */
                     a = MUI_NewObject((char*)"UP-List.mcc", MUIA_List_SourceArray, (ULONG)g_nlist_rows, MUIA_List_DragSortable, (ULONG)TRUE, UPA_List_MaxRows, 4UL, TAG_DONE);
                     a = box(FALSE, label("Drag a row up or down to reorder", UPV_Text_Tone_Muted), a, NULL, NULL, NULL, NULL); /* stacked: a row beside a label caps the list at one row */
+                } else if (mode == 49) { /* NList family: NListview around an NList, NBalance, NFloattext (GetEntry 0 printed once laid out) */
+                    Object* nl = MUI_NewObject((char*)"UP-NList.mcc", MUIA_NList_SourceArray, (ULONG)g_nlist_rows, TAG_DONE);
+                    a = nl != NULL ? MUI_NewObject((char*)"UP-NListview.mcc", MUIA_NListview_NList, (ULONG)nl, TAG_DONE) : NULL;
+                    if (a != NULL) {
+                        ULONG act = 0, n = 0;
+                        DoMethod(a, MUIM_NList_InsertSingle, (ULONG) "Echo", (ULONG)MUIV_NList_Insert_Bottom);
+                        SetAttrs(a, MUIA_NList_Active, 1UL, TAG_DONE);
+                        GetAttr(MUIA_NList_Active, a, &act);
+                        GetAttr(MUIA_NList_Entries, a, &n);
+                        printf("[NLISTVIEW] entries %ld active %ld\n", (long)n, (long)act);
+                    } else {
+                        if (nl != NULL) MUI_DisposeObject(nl);
+                        a = label("UP-NListview: NListview.mcc missing", UPV_Text_Tone_Muted);
+                    }
+                    b = MUI_NewObject((char*)"UP-NBalance.mcc", TAG_DONE);
+                    c = g_case_ft = MUI_NewObject((char*)"UP-NFloattext.mcc", MUIA_NFloattext_Text,
+                                                  (ULONG) "First line of the floattext.\nSecond line wraps when the window is narrow enough to need it.\nThird line.", TAG_DONE);
+                    printf("[NLIST49] nbalance %s nfloattext %s\n", b != NULL ? "ok" : "missing", c != NULL ? "ok" : "missing");
+                } else if (mode == 50) { /* NListtree: two columns (name, kind) with a title row; Demos closed then opened, a leaf active */
+                    g_tree_disp.h_Entry = (__typeof__(g_tree_disp.h_Entry))(void (*)(void))HookEntry;
+                    g_tree_disp.h_SubEntry = (__typeof__(g_tree_disp.h_SubEntry))(void (*)(void))demo_tree_cell;
+                    g_tree_note.h_Entry = (__typeof__(g_tree_note.h_Entry))(void (*)(void))HookEntry;
+                    g_tree_note.h_SubEntry = (__typeof__(g_tree_note.h_SubEntry))(void (*)(void))demo_tree_note;
+                    a = MUI_NewObject((char*)"UP-NListtree.mcc", MUIA_NListtree_Format, (ULONG) ",", MUIA_NListtree_DisplayHook, (ULONG)&g_tree_disp,
+                                      MUIA_NListtree_Title, (ULONG)TRUE, TAG_DONE);
+                    if (a != NULL) {
+                        APTR folder = (APTR)DoMethod(a, MUIM_NListtree_Insert, (ULONG) "Demos", 0UL, (ULONG)MUIV_Listtree_Insert_ListNode_Root,
+                                                     (ULONG)MUIV_Listtree_Insert_PrevNode_Tail, (ULONG)(TNF_LIST | TNF_OPEN));
+                        APTR leaf = (APTR)DoMethod(a, MUIM_NListtree_Insert, (ULONG) "Intro", 0UL, (ULONG)folder, (ULONG)MUIV_Listtree_Insert_PrevNode_Tail, 0UL);
+                        DoMethod(a, MUIM_NListtree_Insert, (ULONG) "Trackmo", 0UL, (ULONG)folder, (ULONG)MUIV_Listtree_Insert_PrevNode_Tail, 0UL);
+                        DoMethod(a, MUIM_NListtree_Insert, (ULONG) "Readme", 0UL, (ULONG)MUIV_Listtree_Insert_ListNode_Root, (ULONG)MUIV_Listtree_Insert_PrevNode_Tail, 0UL);
+                        DoMethod(a, MUIM_Notify, MUIA_NListtree_Active, MUIV_EveryTime, MUIV_Notify_Self, 4, MUIM_CallHook, (ULONG)&g_tree_note, 0UL, MUIV_TriggerValue);
+                        DoMethod(a, MUIM_Notify, MUIA_NListtree_DoubleClick, MUIV_EveryTime, MUIV_Notify_Self, 4, MUIM_CallHook, (ULONG)&g_tree_note, 1UL, MUIV_TriggerValue);
+                        DoMethod(a, MUIM_NListtree_Close, 0UL, (ULONG)folder, 0UL);
+                        printf("[NLTREE] close Demos open %d\n", folder != NULL && (((struct MUIS_Listtree_TreeNode*)folder)->tn_Flags & TNF_OPEN) ? 1 : 0);
+                        DoMethod(a, MUIM_NListtree_Open, 0UL, (ULONG)folder, 0UL);
+                        printf("[NLTREE] open Demos open %d\n", folder != NULL && (((struct MUIS_Listtree_TreeNode*)folder)->tn_Flags & TNF_OPEN) ? 1 : 0);
+                        SetAttrs(a, MUIA_NListtree_Active, (ULONG)leaf, TAG_DONE);
+                    } else {
+                        a = label("UP-NListtree: NListtree.mcc missing", UPV_Text_Tone_Muted);
+                    }
+                } else if (mode == 51) { /* Aboutbox: a second window, opened once the application runs */
+                    g_case_about = MUI_NewObject((char*)"UP-Aboutbox.mcc", MUIA_Aboutbox_Credits, (ULONG) "line1\nline2", MUIA_Aboutbox_Build, (ULONG) "7accc7f", TAG_DONE);
+                    a = label(g_case_about != NULL ? "UP-Aboutbox: the about window opens beside this one" : "UP-Aboutbox: Aboutbox.mcc missing", UPV_Text_Tone_Normal);
                 } else if (mode == 18) { /* gap B6: this window and the application are UP-Window.mcc and UP-Application.mcc */
                     a = label("UP-Window + UP-Application: themed window background", UPV_Text_Tone_Normal);
                 } else {
@@ -764,6 +868,18 @@ static int demo_body(int argc, char** argv) {
             DoMethod(win, MUIM_Notify, MUIA_Window_InputEvent, (ULONG) "esc", (ULONG)app, 2UL, MUIM_Application_ReturnID, (ULONG)MUIV_Application_ReturnID_Quit);
             SetAttrs(win, MUIA_Window_Open, TRUE, TAG_DONE);
             GetAttr(MUIA_Window_Open, win, &is_open);
+            if (g_case_ft != NULL && is_open) { /* CASE 49: wrapped lines exist once laid out */
+                APTR line = NULL;
+                DoMethod(g_case_ft, MUIM_NFloattext_GetEntry, 0UL, (ULONG)&line);
+                printf("[NFLOAT] entry 0 \"%s\"\n", line != NULL ? (const char*)line : "(null)");
+            }
+            if (g_case_about != NULL) { /* CASE 51 */
+                ULONG ab = 0;
+                DoMethod(app, OM_ADDMEMBER, (ULONG)g_case_about);
+                SetAttrs(g_case_about, MUIA_Window_Open, TRUE, TAG_DONE);
+                GetAttr(MUIA_Window_Open, g_case_about, &ab);
+                printf("[ABOUT] open %ld\n", (long)ab);
+            }
             if (!is_open) {
                 /* MUI leaves the root's AskMinMax result in place: a content minimum above the screen is the usual cause */
                 printf("[ERROR] window did not open (content minimum %ld x %ld)\n", (long)_minwidth(root), (long)_minheight(root));
