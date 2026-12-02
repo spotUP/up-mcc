@@ -657,7 +657,7 @@ typedef struct UP_Scrmode {
 #define UPA_List_Input UP_TAG(UP_CLS_LIST, 0x16)        /* ISG BOOL: rows can be hovered and selected (default TRUE); FALSE = UPA_List_NoSelect */
 #define UPM_List_Select UP_TAG(UP_CLS_LIST, 0x17)       /* method UP_ListSelect (MUIM_List_Select): pos row or UPV_List_Select_Active/All; seltype Off/On/Toggle/Ask; *state (may be NULL) = the row's state, for All the selected count. Multi-select lists only (else state 0) */
 #define UPM_List_NextSelected UP_TAG(UP_CLS_LIST, 0x18) /* method UP_ListNextSelected (MUIM_List_NextSelected): *pos from UPV_List_NextSelected_Start to the next selected row, -1 at the end; with none selected the active row once */
-#define UPA_List_TitleClick UP_TAG(UP_CLS_LIST, 0x1A)   /* G LONG: column of the last title row click; notifies on every click (NList TitleClick) */
+#define UPA_List_TitleClick UP_TAG(UP_CLS_LIST, 0x1C)   /* G LONG: column of the last title row click; notifies on every click (NList TitleClick) */
 #define UPA_List_Disabled UP_TAG(UP_CLS_LIST, 0x19)     /* ISG ULONG: bit i = row i (0..31) drawn in TEXT_DISABLED, no hover, a click or Return picks nothing (UP-Menu passes UPA_Menu_Disabled) */
 #define UPA_List_RowActs UP_TAG(UP_CLS_LIST, 0x1A)     /* IS const char* const*: NULL-terminated Lucide icon names (at most UP_LIST_ROW_ACTS), drawn as an action strip at the right end of the hover row (I1542); the array is NOT copied */
 #define UPA_List_RowAct UP_TAG(UP_CLS_LIST, 0x1B)      /* G LONG: index of the row action icon clicked; the row is made active first (notifies every time) */
@@ -1123,6 +1123,25 @@ Object* UP_NewTitle(const struct TagItem* tags);
 #define MUIV_Listtree_GetEntry_Position_Head 0
 #define MUIV_Listtree_GetEntry_Position_Tail (-1)
 #define MUIV_Listtree_GetEntry_Position_Active (-2)
+#endif
+#ifndef MUIM_Listtree_TestPos
+#define MUIA_Listtree_DragDropSort 0x80020031 /* ISG BOOL: stored; the tree does not yet move nodes on a drop */
+#define MUIM_Listtree_TestPos 0x8002004b
+#define MUIM_Listtree_SetDropMark 0x8002004c
+#define MUIV_Listtree_SetDropMark_Entry_None (-1)
+#define MUIV_Listtree_SetDropMark_Values_None 0
+#define MUIV_Listtree_SetDropMark_Values_Above 1
+#define MUIV_Listtree_SetDropMark_Values_Below 2
+#define MUIV_Listtree_SetDropMark_Values_Onto 3
+#define MUIV_Listtree_SetDropMark_Values_Sorted 4
+#define MUIV_Listtree_TestPos_Result_Flags_None 0
+#define MUIV_Listtree_TestPos_Result_Flags_Above 1
+#define MUIV_Listtree_TestPos_Result_Flags_Below 2
+#define MUIV_Listtree_TestPos_Result_Flags_Onto 3
+#define MUIV_Listtree_TestPos_Result_Flags_Sorted 4
+struct MUIP_Listtree_SetDropMark { ULONG MethodID; LONG Entry; ULONG Values; };
+struct MUIP_Listtree_TestPos { ULONG MethodID; LONG X; LONG Y; APTR Result; };
+struct MUIS_Listtree_TestPos_Result { APTR tpr_TreeNode; UWORD tpr_Flags; LONG tpr_ListEntry; UWORD tpr_ListFlags; };
 #define MUIV_Listtree_GetEntry_Position_Next (-3)
 #define MUIV_Listtree_GetEntry_Position_Previous (-4)
 #define MUIV_Listtree_GetEntry_Position_Parent (-5)
@@ -1381,7 +1400,7 @@ struct MUIP_NListtree_Clear {
 };
 /* The rest of NListtree_mcc.h. Hooks named here are called with the message structs below, object = the NListtree object. */
 #define MUIA_NListtree_CloseHook 0xfec81203UL        /* IS. struct Hook*: struct MUIP_NListtree_CloseMessage, after a node closes */
-#define MUIA_NListtree_DragDropSort 0xfec81208UL     /* IS. BOOL: stored only (drag sort is UP-List's, not yet the tree's) */
+#define MUIA_NListtree_DragDropSort 0xfec81208UL     /* IS. BOOL: stored only (the tree does not yet move nodes on a drop) */
 #define MUIA_NListtree_DupNodeName 0xfec81209UL      /* IS. BOOL: stored only, names are always copied */
 #define MUIA_NListtree_EmptyNodes 0xfec8120aUL       /* IS. BOOL: stored only */
 #define MUIA_NListtree_OpenHook 0xfec8120cUL         /* IS. struct Hook*: struct MUIP_NListtree_OpenMessage, after a node opens */
@@ -1399,7 +1418,7 @@ struct MUIP_NListtree_Clear {
 #define MUIA_NListtree_SelectChange 0xfec8121dUL     /* ISGN BOOL: set TRUE (notify) when MUIM_NListtree_Select changes a node */
 #define MUIM_NListtree_Exchange 0xfec81105UL         /* nodes with subtrees swap; neither may hold the other */
 #define MUIM_NListtree_Move 0xfec81106UL             /* KeepStructure rebuilds the parent path, by name, in NewListNode */
-#define MUIM_NListtree_TestPos 0xfec8110cUL          /* Result: always type None */
+#define MUIM_NListtree_TestPos 0xfec8110cUL          /* Result: the row under X/Y (window coordinates) and Above/Below/Onto */
 #define MUIM_NListtree_Redraw 0xfec8110dUL
 #define MUIM_NListtree_NextSelected 0xfec81110UL
 #define MUIM_NListtree_MultiTest 0xfec81111UL        /* calls MUIA_NListtree_MultiTestHook (TRUE without one) */
@@ -1482,6 +1501,10 @@ struct MUIP_NListtree_Clear {
 #define MUIV_NListtree_Copy_DestTreeNode_Sorted (-4)
 #define MUIV_NListtree_Copy_Flag_KeepStructure (1 << 13)
 #define MUIV_NListtree_TestPos_Result_None 0
+#define MUIV_NListtree_TestPos_Result_Above 1
+#define MUIV_NListtree_TestPos_Result_Below 2
+#define MUIV_NListtree_TestPos_Result_Onto 3
+#define MUIV_NListtree_TestPos_Result_Sorted 4
 #define MUIV_NListtree_Redraw_Active (-1)
 #define MUIV_NListtree_Redraw_All (-2)
 #define MUIV_NListtree_Redraw_Flag_Nr (1 << 15)

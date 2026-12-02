@@ -795,6 +795,7 @@ static ULONG aalist_mui_method(struct IClass* cl, Object* obj, Msg msg) {
     return DoSuperMethodA(cl, obj, msg);
 }
 
+static void aalist_set_mark(Object* obj, aalist_data* d, long r);
 static ULONG aalist_set(struct IClass* cl, Object* obj, struct opSet* msg) {
     aalist_data* d = INST_DATA(cl, obj);
     struct TagItem *tc = FindTagItem(UPA_List_Count, msg->ops_AttrList), *ta = FindTagItem(UPA_List_Active, msg->ops_AttrList),
@@ -815,6 +816,10 @@ static ULONG aalist_set(struct IClass* cl, Object* obj, struct opSet* msg) {
         changed = 1;
     }
     d->def_col = (long)GetTagData(UPA_List_DefClickColumn, (ULONG)d->def_col, msg->ops_AttrList);
+    if (FindTagItem(MUIA_List_DropMark, msg->ops_AttrList) != NULL) { /* set by a tree (MUIM_Listtree_SetDropMark); -1 erases */
+        long r = (long)GetTagData(MUIA_List_DropMark, (ULONG)-1, msg->ops_AttrList);
+        aalist_set_mark(obj, d, r < -1 || r > d->n ? -1 : r);
+    }
     if (FindTagItem(UPA_List_DragType, msg->ops_AttrList) != NULL) {
         d->drag_type = (long)GetTagData(UPA_List_DragType, 0, msg->ops_AttrList);
     }

@@ -59,6 +59,7 @@ typedef struct aalt_data {
     struct Hook *con, *des;   /* Listtree Construct/DestructHook (copy covers the _String values) */
     ULONG sortv;              /* Listtree SortHook: a Hook* or MUIV_Listtree_SortHook_* */
     LONG ltdbl;               /* MUIA_Listtree_DoubleClick mode */
+    int ddsort;               /* MUIA_Listtree_DragDropSort, stored */
     Object* self;             /* the object NListtree hooks get */
     ULONG nlt[17];            /* NListtree attributes kept as given, in nlt_kept order */
 } aalt_data;
@@ -274,6 +275,25 @@ static const char* lt_text(struct Hook* hook, Object* obj, UP_ListCell* cell) {
     for (s = d->disp != NULL ? aalt_cols(d, cell->row, tc, x) : lt_name(x); *s != '\0' && k < room; s++) d->row[k++] = *s;
     d->row[k] = '\0';
     return d->row;
+}
+
+/* Hit test X/Y (window coordinates) against the shown rows through UPM_List_GetRow.
+   Returns the row or -1; *where is 1 Above, 2 Below, 3 Onto (middle half of a list node). */
+static LONG lt_testpos(aalt_data* d, LONG x, LONG y, ULONG* where) {
+    LONG r;
+    *where = 0;
+    for (r = 0; r < d->nvis; r++) {
+        UP_ListGetRow g;
+        memset(&g, 0, sizeof(g));
+        g.MethodID = UPM_List_GetRow, g.row = r, g.text = d->row, g.cap = (LONG)sizeof(d->row);
+        if (!DoMethodA(d->list, (Msg)&g) || g.h <= 0 || y < g.y || y >= g.y + g.h || x < g.x || x >= g.x + g.w) continue;
+        if (d->node[d->vis[r]]->tn.tn_Flags & TNF_LIST)
+            *where = y < g.y + g.h / 4 ? 1 : y >= g.y + g.h - g.h / 4 ? 2 : 3;
+        else
+            *where = y < g.y + g.h / 2 ? 1 : 2;
+        return r;
+    }
+    return -1;
 }
 
 static lt_node* lt_listnode(const aalt_data* d, APTR v) { /* Root (0) or Active (-2): a non-list active node means its parent */
@@ -615,6 +635,9 @@ static void aalt_tags(Object* obj, struct IClass* cl, aalt_data* d, struct TagIt
         case MUIA_Listtree_SortHook:
             d->sortv = t->ti_Data;
             break;
+        case MUIA_Listtree_DragDropSort:
+            d->ddsort = v != 0;
+            break;
         case MUIA_Listtree_Quiet:
             r = d->quiet;
             d->quiet = v != 0;
@@ -727,6 +750,7 @@ static ULONG aalt_get(struct IClass* cl, Object* obj, struct opGet* msg) {
         switch (msg->opg_AttrID) {
         case MUIA_Listtree_Active: *s = (ULONG)(uintptr_t)d->active; return TRUE;
         case MUIA_Listtree_Quiet: *s = (ULONG)d->quiet; return TRUE;
+        case MUIA_Listtree_DragDropSort: *s = (ULONG)d->ddsort; return TRUE;
         case MUIA_Listtree_DoubleClick: *s = (ULONG)d->ltdbl; return TRUE;
         case MUIA_List_Active: *s = (ULONG)lt_row_of(d, d->active); return TRUE;
         case MUIA_List_Entries: *s = (ULONG)d->nvis; return TRUE;
@@ -851,6 +875,23 @@ static ULONG aalt_dispatch_c(struct IClass* cl, Object* obj, Msg msg, int kind) 
         case MUIM_Listtree_FindName: return lt_findname(d, (struct MUIP_Listtree_FindName*)msg, d->kind == AALT_K_NLTREE ? MUIA_NListtree_FindNameHook : 0);
         case MUIM_Listtree_Rename: return lt_rename(d, (struct MUIP_Listtree_Rename*)msg);
         case MUIM_Listtree_Sort: return lt_sort(d, (struct MUIP_Listtree_Sort*)msg);
+        case MUIM_Listtree_TestPos: {
+            struct MUIP_Listtree_TestPos* m = (struct MUIP_Listtree_TestPos*)msg;
+            struct MUIS_Listtree_TestPos_Result* q = (struct MUIS_Listtree_TestPos_Result*)m->Result;
+            ULONG w;
+            LONG row = lt_testpos(d, m->X, m->Y, &w);
+            if (q != NULL) {
+                q->tpr_TreeNode = row >= 0 ? (APTR)d->node[d->vis[row]] : NULL;
+                q->tpr_Flags = (UWORD)w, q->tpr_ListEntry = row, q->tpr_ListFlags = 0;
+            }
+            return 0;
+        }
+        case MUIM_Listtree_SetDropMark: { /* Below marks the gap under the row: UP-List draws the mark above its row */
+            struct MUIP_Listtree_SetDropMark* m = (struct MUIP_Listtree_SetDropMark*)msg;
+            LONG e = m->Entry < 0 || m->Entry >= d->nvis || m->Values == 0 ? -1 : m->Entry + (m->Values == 2);
+            SetAttrs(d->list, MUIA_List_DropMark, (ULONG)e, TAG_DONE);
+            return 0;
+        }
         case MUIM_Listtree_GetNr: {
             struct MUIP_Listtree_GetNr* m = (struct MUIP_Listtree_GetNr*)msg;
             return (ULONG)lt_row_of(d, (LONG)(uintptr_t)m->TreeNode == -2 ? d->active : (lt_node*)m->TreeNode);
@@ -1189,9 +1230,18 @@ static ULONG __attribute__((used)) aanltree_dispatch_c(struct IClass* cl, Object
         d = INST_DATA(cl, obj);
         return lt_index(d, (lt_node*)m->TreeNode) < 0 || nlt_multitest(d, (lt_node*)m->TreeNode, m->SelType, m->SelFlags);
     }
-    case MUIM_NListtree_TestPos: { /* shortcut: never hits; add when an app drags onto the tree */
-        struct MUI_NListtree_TestPos_Result* q = ((struct MUIP_NListtree_TestPos*)msg)->Result;
-        if (q != NULL) memset(q, 0, sizeof(*q)), q->tpr_ListEntry = -1;
+    case MUIM_NListtree_TestPos: {
+        struct MUIP_NListtree_TestPos* m = (struct MUIP_NListtree_TestPos*)msg;
+        struct MUI_NListtree_TestPos_Result* q = m->Result;
+        ULONG w;
+        LONG row;
+        d = INST_DATA(cl, obj);
+        row = lt_testpos(d, m->X, m->Y, &w);
+        if (q != NULL) {
+            memset(q, 0, sizeof(*q));
+            q->tpr_TreeNode = row >= 0 ? &d->node[d->vis[row]]->tn : NULL;
+            q->tpr_Type = (UWORD)w, q->tpr_ListEntry = row, q->tpr_Column = row >= 0 ? 0 : -1;
+        }
         return 0;
     }
     case MUIM_NListtree_DropType:
