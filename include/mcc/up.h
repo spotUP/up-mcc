@@ -1126,7 +1126,7 @@ Object* UP_NewTitle(const struct TagItem* tags);
 #define MUIV_Listtree_GetEntry_Position_Active (-2)
 #endif
 #ifndef MUIM_Listtree_TestPos
-#define MUIA_Listtree_DragDropSort 0x80020031 /* ISG BOOL: stored; the tree does not yet move nodes on a drop */
+#define MUIA_Listtree_DragDropSort 0x80020031 /* ISG BOOL: dragging a node onto another moves it above, below or into it */
 #define MUIM_Listtree_TestPos 0x8002004b
 #define MUIM_Listtree_SetDropMark 0x8002004c
 #define MUIV_Listtree_SetDropMark_Entry_None (-1)
@@ -1564,7 +1564,7 @@ struct MUIP_NListtree_Clear {
 };
 /* The rest of NListtree_mcc.h. Hooks named here are called with the message structs below, object = the NListtree object. */
 #define MUIA_NListtree_CloseHook 0xfec81203UL        /* IS. struct Hook*: struct MUIP_NListtree_CloseMessage, after a node closes */
-#define MUIA_NListtree_DragDropSort 0xfec81208UL     /* IS. BOOL: stored only (the tree does not yet move nodes on a drop) */
+#define MUIA_NListtree_DragDropSort 0xfec81208UL     /* IS. BOOL: dragging a node onto another moves it (as MUIA_Listtree_DragDropSort) */
 #define MUIA_NListtree_DupNodeName 0xfec81209UL      /* IS. BOOL: stored only, names are always copied */
 #define MUIA_NListtree_EmptyNodes 0xfec8120aUL       /* IS. BOOL: stored only */
 #define MUIA_NListtree_OpenHook 0xfec8120cUL         /* IS. struct Hook*: struct MUIP_NListtree_OpenMessage, after a node opens */

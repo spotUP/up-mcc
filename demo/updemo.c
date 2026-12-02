@@ -554,9 +554,9 @@ static int demo_body(int argc, char** argv) {
                     d = MUI_NewObject((char*)"UP-Iconimage.mcc", UPA_Iconimage_File, (ULONG) "SYS:Disk", TAG_DONE);
                     e = MUI_NewObject((char*)"UP-Field.mcc", MUIA_BetterString_Columns, 12UL, MUIA_BetterString_NoInput, (ULONG)TRUE, TAG_DONE);
                     if (e != NULL) DoMethod(e, MUIM_BetterString_Insert, (ULONG) "read only", (ULONG)MUIV_BetterString_Insert_EndOfString);
-                } else if (mode == 19) { /* gap B5: sorted tree (folders first, Title row, renamed leaf), sorted NList insert, bar with drag bar */
+                } else if (mode == 19) { /* gap B5: sorted tree (folders first, Title row, renamed leaf), sorted NList insert, bar with drag bar, live TheBar methods, drag-drop tree */
                     a = MUI_NewObject((char*)"UP-Listtree.mcc", MUIA_Listtree_Title, (ULONG) "Files", MUIA_Listtree_SortHook,
-                                      (ULONG)MUIV_Listtree_SortHook_LeavesBottom, TAG_DONE);
+                                      (ULONG)MUIV_Listtree_SortHook_LeavesBottom, MUIA_Listtree_DragDropSort, (ULONG)TRUE, TAG_DONE); /* drag a node onto another to move it */
                     if (a != NULL) {
                         APTR folder = (APTR)DoMethod(a, MUIM_Listtree_Insert, (ULONG) "Demos", 0UL, (ULONG)MUIV_Listtree_Insert_ListNode_Root,
                                                      (ULONG)MUIV_Listtree_Insert_PrevNode_Tail, (ULONG)(TNF_LIST | TNF_OPEN));
@@ -601,6 +601,27 @@ static int demo_body(int argc, char** argv) {
                         }
                         if (t[2] != NULL) DoMethod(t[2], MUIM_Notify, MUIA_Selected, MUIV_EveryTime, (ULONG)c, 3, MUIM_Set, MUIA_TheBar_DragBar, MUIV_TriggerValue);
                         e = box(TRUE, t[0], t[1], t[2], NULL, NULL, NULL);
+                    }
+                    if (c != NULL && d != NULL) { /* live methods on the text bar c; Grid (ID 2) disables the image bar until Kill Notify */
+                        static const char* const cap[5] = {"Add Spacer", "Rebuild", "Kill Notify", "Text Only", "Remove Spacers"};
+                        Object* m[5];
+                        for (i = 0; i < 5; i++) {
+                            m[i] = MUI_NewObject((char*)"UP-Button.mcc", UPA_Button_Caption, (ULONG)cap[i], UPA_Button_Role,
+                                                 (ULONG)(i < 3 ? UPV_Button_Role_Normal : UPV_Button_Role_Toggle), TAG_DONE);
+                        }
+                        DoMethod(c, MUIM_TheBar_Notify, 2UL, MUIA_Selected, MUIV_EveryTime, (ULONG)d, 3, MUIM_Set, MUIA_Disabled, MUIV_TriggerValue);
+                        if (m[0] != NULL) DoMethod(m[0], MUIM_Notify, MUIA_Pressed, FALSE, (ULONG)c, 3, MUIM_TheBar_AddSpacer, 9UL, MUIV_TheBar_BarSpacer);
+                        if (m[1] != NULL) DoMethod(m[1], MUIM_Notify, MUIA_Pressed, FALSE, (ULONG)c, 1, MUIM_TheBar_Rebuild);
+                        if (m[2] != NULL) DoMethod(m[2], MUIM_Notify, MUIA_Pressed, FALSE, (ULONG)c, 4, MUIM_TheBar_KillNotify, 2UL, MUIA_Selected, 0UL);
+                        if (m[3] != NULL) { /* TextOnly FALSE is a no-op in TheBar, so going back sets the text+image view */
+                            DoMethod(m[3], MUIM_Notify, MUIA_Selected, TRUE, (ULONG)c, 3, MUIM_Set, MUIA_TheBar_TextOnly, TRUE);
+                            DoMethod(m[3], MUIM_Notify, MUIA_Selected, FALSE, (ULONG)c, 3, MUIM_Set, MUIA_TheBar_ViewMode, MUIV_TheBar_ViewMode_TextGfx);
+                        }
+                        if (m[4] != NULL) { /* on: Add Spacer adds nothing */
+                            DoMethod(m[4], MUIM_Notify, MUIA_Selected, TRUE, (ULONG)c, 3, MUIM_Set, MUIA_TheBar_RemoveSpacers, MUIV_TheBar_RemoveSpacers_All);
+                            DoMethod(m[4], MUIM_Notify, MUIA_Selected, FALSE, (ULONG)c, 3, MUIM_Set, MUIA_TheBar_RemoveSpacers, 0UL);
+                        }
+                        f = box(TRUE, m[0], m[1], m[2], m[3], m[4], NULL);
                     }
                 } else if (mode == 20) { /* the same URL at each error correction level (denser from L to H), then a version 40 symbol */
                     for (i = 0; i < (int)sizeof g_qr_long - 1; i++) {
