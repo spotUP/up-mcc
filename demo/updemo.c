@@ -786,8 +786,15 @@ static int demo_body(int argc, char** argv) {
                 if (id == (ULONG)MUIV_Application_ReturnID_Quit || (SetSignal(0, SIGBREAKF_CTRL_C) & SIGBREAKF_CTRL_C) != 0) { /* close gadget or Ctrl-C from a script; the break is consumed so the exit flush does not abort */
                     break;
                 }
-                Delay(5);
-                ticks++;
+                if (auto_close) {
+                    Delay(5);
+                    ticks++;
+                } else if (sigs != 0) { /* MUI's documented loop: NewInput takes the signals Wait received, not its own mask again */
+                    sigs = Wait(sigs | SIGBREAKF_CTRL_C);
+                    if ((sigs & SIGBREAKF_CTRL_C) != 0) {
+                        break;
+                    }
+                }
             }
             MUI_DisposeObject(app); /* the application owns window, group and the class objects */
         }
