@@ -139,6 +139,32 @@ LONG UP_ThemeSetTokens(const ULONG* rgb, ULONG count) {
     return 0;
 }
 
+/* OpenMUI MUICFG_Theme (0x516) follow, run from aa_setup: a config reload reopens every window, so this runs at config load (each
+ * object's MUIM_Setup), never per draw. "Up Rough Dark"/"Up Rough Light" load the matching UP-MCC token theme (installed in
+ * ENV:UP-MCC/ by Install-UP-MCC). Any other name leaves the store alone unless an Up Rough theme was followed before; then the
+ * user's own ENV:UP-MCC/theme comes back. Equal name: one strcmp, nothing else. shortcut: g_mui_theme is not locked; two apps
+ * setting up at the same moment may load the same theme twice, harmless. */
+static char g_mui_theme[16];
+
+void up_theme_follow_mui(const char* name) {
+    const char* file = NULL;
+    if (name == NULL) {
+        name = "";
+    }
+    if (strcmp(name, g_mui_theme) == 0) {
+        return;
+    }
+    if (strcmp(name, "Up Rough Dark") == 0) {
+        file = "ENV:UP-MCC/Dark.theme";
+    } else if (strcmp(name, "Up Rough Light") == 0) {
+        file = "ENV:UP-MCC/Light.theme";
+    } else if (g_mui_theme[0] == '\0') {
+        return; /* never followed an Up Rough theme: current behaviour */
+    }
+    strcpy(g_mui_theme, file != NULL ? name : "");
+    (void)UP_ThemeLoad((STRPTR)file); /* NULL: back to ENV:UP-MCC/theme; a missing file leaves the tokens as they are */
+}
+
 const ULONG* UP_ThemeTokens(void) {
     lazy_load();
     return (const ULONG*)(const void*)mui_theme_tokens();

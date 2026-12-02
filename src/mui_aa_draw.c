@@ -321,6 +321,13 @@ void aa_setup(Object* obj, aa_ctx* c, const uint32_t* rgb, int n) {
     g_ctx_list = c;
     c->linked = 1;
     LIST_UNLOCK();
+#ifdef UP_DRAW_LIBRARY
+    {
+        /* OpenMUI 0x516 (MUICFG_Theme): UP classes follow an Up Rough theme picked in the MUI prefs. MUI 3.8 has no such item. */
+        ULONG theme = 0;
+        up_theme_follow_mui(DoMethod(obj, MUIM_GetConfigItem, 0x516UL, (ULONG)(uintptr_t)&theme) ? (const char*)(uintptr_t)theme : NULL);
+    }
+#endif
     memcpy(c->tok, mui_theme_tokens(), sizeof c->tok);
 #if defined(UP_CLASS_LIBRARY) || defined(UP_DRAW_LIBRARY)
     /* I685n: a recolour started in another process (the prefs Save) reaches this object through the registry of up-mcc.library. */
