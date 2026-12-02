@@ -48,6 +48,7 @@ typedef struct aatb_ent {
     Object* img; /* the image, or the page group of the state images; NULL without an image */
     Object* lab; /* the label text; NULL without text or image */
     ULONG id;    /* AATB_SPACER for a spacer */
+    ULONG spc;   /* a spacer's kind, MUIV_TheBar_BarSpacer or MUIV_TheBar_ButtonSpacer, for a later RemoveSpacers */
     ULONG excl;
     STRPTR path[3];                 /* owned picture paths, the Dtpic keeps the pointer */
     struct MUI_RawimageData* raw[3]; /* owned pixels, the Rawimage keeps the pointer */
@@ -333,6 +334,7 @@ static int aatb_add(Object* obj, aatb_data* d, struct MUIS_TheBar_Button* b, int
     }
     e.o = o;
     e.id = b->img == MUIV_TheBar_BarSpacer || b->img == MUIV_TheBar_ButtonSpacer ? AATB_SPACER : b->ID;
+    e.spc = e.id == AATB_SPACER ? b->img : 0;
     e.excl = b->exclude;
     if (live) DoMethod(obj, MUIM_Group_InitChange);
     DoMethod(obj, OM_ADDMEMBER, (ULONG)o);
@@ -461,7 +463,15 @@ static int aatb_tags(Object* obj, aatb_data* d, struct TagItem* tags) {
             d->view = a->viewMode, d->labelpos = a->labelPos, d->app.flags = a->flags;
             break;
         }
-        case MUIA_TheBar_RemoveSpacers: d->rmsp = t->ti_Data; break;
+        case MUIA_TheBar_RemoveSpacers: /* also drops the spacers already in the bar (owner 2026-12-02) */
+            d->rmsp = t->ti_Data;
+            for (i = d->n - 1; i >= 0; i--) {
+                if (d->e[i].id == AATB_SPACER && (((d->rmsp & MUIV_TheBar_RemoveSpacers_Bar) && d->e[i].spc == MUIV_TheBar_BarSpacer) ||
+                                                  ((d->rmsp & MUIV_TheBar_RemoveSpacers_Button) && d->e[i].spc == MUIV_TheBar_ButtonSpacer))) {
+                    aatb_drop(obj, d, i);
+                }
+            }
+            break;
         case MUIA_TheBar_HorizSpacing: SetAttrs(obj, MUIA_Group_HorizSpacing, t->ti_Data, TAG_DONE); break;
         case MUIA_TheBar_VertSpacing: SetAttrs(obj, MUIA_Group_VertSpacing, t->ti_Data, TAG_DONE); break;
         }
