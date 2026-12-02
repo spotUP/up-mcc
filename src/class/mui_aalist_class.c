@@ -87,6 +87,7 @@ typedef struct aalist_data {
     STRPTR fmt;
     ULONG title_v; /* MUIA_List_Title: TRUE, or the title string of a list without DisplayHook */
     int drag_sort;    /* MUIA_List_DragSortable: a row dragged onto this list moves to the drop row */
+    LONG drop_y;      /* UPA_List_DropY: window y of the last own-row drop on a row-hook list */
     long drop_mark;   /* MUIA_List_DropMark: the row a sortable drag would land on, -1 when no drag is over the list */
     long title_click; /* UPA_List_TitleClick: column of the last title row click, -1 none */
     struct MUI_DragImage* drag_img; /* our one-row drag image while a drag runs; any other image belongs to the superclass */
@@ -881,6 +882,7 @@ static ULONG aalist_get(struct IClass* cl, Object* obj, struct opGet* msg) {
     case UPA_List_Active: *msg->opg_Storage = (ULONG)d->active; return TRUE;
     case UPA_List_First: *msg->opg_Storage = (ULONG)d->first; return TRUE;
     case UPA_List_Picked: *msg->opg_Storage = (ULONG)d->picked; return TRUE;
+    case UPA_List_DropY: *msg->opg_Storage = (ULONG)d->drop_y; return TRUE;
     case UPA_List_Playing: *msg->opg_Storage = (ULONG)d->playing; return TRUE;
     case UPA_List_RowAct: *msg->opg_Storage = (ULONG)d->row_act; return TRUE;
     case UPA_List_MultiSelect: *msg->opg_Storage = (ULONG)d->multi; return TRUE;
@@ -978,7 +980,7 @@ static ULONG __attribute__((used)) aalist_dispatch_c(struct IClass* cl, Object* 
 /* MUIA_List_DragSortable (Zune list.c): the list takes its own rows only, the dragged row is the active one. */
 static ULONG aalist_dragquery(struct IClass* cl, Object* obj, struct MUIP_DragQuery* m) {
     aalist_data* d = INST_DATA(cl, obj);
-    if (m->obj == obj && d->drag_sort && d->mui) {
+    if (m->obj == obj && d->drag_sort) { /* a row-hook list hands the drop to its owner through UPA_List_DropY */
         return MUIV_DragQuery_Accept;
     }
     return DoSuperMethodA(cl, obj, (Msg)m);
@@ -1068,10 +1070,15 @@ static ULONG aalist_dragfinish(struct IClass* cl, Object* obj, struct MUIP_DragF
 static ULONG aalist_dragdrop(struct IClass* cl, Object* obj, struct MUIP_DragDrop* m) {
     aalist_data* d = INST_DATA(cl, obj);
     long r;
-    if (m->obj != obj || !d->drag_sort || !d->mui) {
+    if (m->obj != obj || !d->drag_sort) {
         return DoSuperMethodA(cl, obj, (Msg)m);
     }
     aalist_set_mark(obj, d, -1);
+    if (!d->mui) { /* the rows belong to the owner (UP-Listtree): it moves them */
+        d->drop_y = m->y;
+        set(obj, UPA_List_DropY, (ULONG)m->y);
+        return 0;
+    }
     r = aalist_drop_row(obj, d, m->y);
     if (d->active >= 0 && r >= 0 && r != d->active) {
         DoMethod(obj, MUIM_List_Move, (ULONG)d->active, (ULONG)r);

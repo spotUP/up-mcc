@@ -657,6 +657,7 @@ typedef struct UP_Scrmode {
 #define UPA_List_Input UP_TAG(UP_CLS_LIST, 0x16)        /* ISG BOOL: rows can be hovered and selected (default TRUE); FALSE = UPA_List_NoSelect */
 #define UPM_List_Select UP_TAG(UP_CLS_LIST, 0x17)       /* method UP_ListSelect (MUIM_List_Select): pos row or UPV_List_Select_Active/All; seltype Off/On/Toggle/Ask; *state (may be NULL) = the row's state, for All the selected count. Multi-select lists only (else state 0) */
 #define UPM_List_NextSelected UP_TAG(UP_CLS_LIST, 0x18) /* method UP_ListNextSelected (MUIM_List_NextSelected): *pos from UPV_List_NextSelected_Start to the next selected row, -1 at the end; with none selected the active row once */
+#define UPA_List_DropY UP_TAG(UP_CLS_LIST, 0x1D)        /* G LONG: window y of an own-row drop on a row-hook list with MUIA_List_DragSortable; notifies every drop (UP-Listtree DragDropSort) */
 #define UPA_List_TitleClick UP_TAG(UP_CLS_LIST, 0x1C)   /* G LONG: column of the last title row click; notifies on every click (NList TitleClick) */
 #define UPA_List_Disabled UP_TAG(UP_CLS_LIST, 0x19)     /* ISG ULONG: bit i = row i (0..31) drawn in TEXT_DISABLED, no hover, a click or Return picks nothing (UP-Menu passes UPA_Menu_Disabled) */
 #define UPA_List_RowActs UP_TAG(UP_CLS_LIST, 0x1A)     /* IS const char* const*: NULL-terminated Lucide icon names (at most UP_LIST_ROW_ACTS), drawn as an action strip at the right end of the hover row (I1542); the array is NOT copied */
@@ -1237,6 +1238,169 @@ struct MUIP_Listtree_Sort { /* layout as MUIP_NListtree_Sort (nlist NListtree_mc
 #define MUIA_NList_MultiSelect 0x9d51004a  /* I.. LONG: same values as MUIA_Listview_MultiSelect */
 #define MUIA_NList_TitleClick 0x9d51009B   /* ISGN LONG: column of the last title click */
 #define MUIA_NList_DragSortable 0x9d510054 /* ISG BOOL: drag a row to move it */
+
+/* NList SDK ids and messages UP-NList takes beyond the MUI List twins (values from NList_mcc.h, github.com/amiga-mui/nlist) */
+#define MUIA_NList_ActiveObjectOnClick 0x9d5100C3UL
+#define MUIA_NList_AdjustHeight 0x9d51004dUL
+#define MUIA_NList_AdjustWidth 0x9d51004eUL
+#define MUIA_NList_AutoClip 0x9d5100C0UL
+#define MUIA_NList_AutoCopyToClip 0x9d51006AUL
+#define MUIA_NList_AutoVisible 0x9d51004fUL
+#define MUIA_NList_ButtonClick 0x9d5100F8UL
+#define MUIA_NList_Columns 0x9d5100F6UL
+#define MUIA_NList_CopyColumnToClipHook 0x9d510068UL
+#define MUIA_NList_CopyEntryToClipHook 0x9d510064UL
+#define MUIA_NList_CursorBackground 0x9d510041UL
+#define MUIA_NList_CursorPen 0x9d51003cUL
+#define MUIA_NList_DefaultObjectOnClick 0x9d510044UL
+#define MUIA_NList_DisplayRecall 0x9d51006DUL
+#define MUIA_NList_DragColOnly 0x9d51009AUL
+#define MUIA_NList_DragSortInsert 0x9d5100F2UL
+#define MUIA_NList_DragType 0x9d510048UL
+#define MUIA_NList_DropType 0x9d51009CUL
+#define MUIA_NList_EntryClick 0x9d510099UL
+#define MUIA_NList_EntryValueDependent 0x9d51006FUL
+#define MUIA_NList_Exports 0x9d5100F5UL
+#define MUIA_NList_ForcePen 0x9d51009DUL
+#define MUIA_NList_Horiz_DeltaFactor 0x9d510032UL
+#define MUIA_NList_Horiz_Entries 0x9d510035UL
+#define MUIA_NList_Horiz_First 0x9d510033UL
+#define MUIA_NList_Horiz_Visible 0x9d510034UL
+#define MUIA_NList_IgnoreSpecialChars 0x9d510070UL
+#define MUIA_NList_Imports 0x9d5100F4UL
+#define MUIA_NList_InactiveBackground 0x9d5100C2UL
+#define MUIA_NList_InactivePen 0x9d5100C1UL
+#define MUIA_NList_KeepActive 0x9d510065UL
+#define MUIA_NList_KeyDownFocus 0x9d5100C5UL
+#define MUIA_NList_KeyLeftFocus 0x9d5100C6UL
+#define MUIA_NList_KeyRightFocus 0x9d5100C7UL
+#define MUIA_NList_KeyUpFocus 0x9d5100C4UL
+#define MUIA_NList_LineHeight 0x9d5100F7UL
+#define MUIA_NList_ListAltBackground 0x9d5100C8UL
+#define MUIA_NList_ListBackground 0x9d51003eUL
+#define MUIA_NList_ListCompatibility 0x9d510069UL
+#define MUIA_NList_ListPen 0x9d51003aUL
+#define MUIA_NList_MinColSortable 0x9d5100F3UL
+#define MUIA_NList_MinLineHeight 0x9d51005aUL
+#define MUIA_NList_MultiClick 0x9d510043UL
+#define MUIA_NList_MultiClickAlone 0x9d5100F0UL
+#define MUIA_NList_MultiTestHook 0x9d51005bUL
+#define MUIA_NList_PoolPuddleSize 0x9d51005dUL
+#define MUIA_NList_PoolThreshSize 0x9d51005eUL
+#define MUIA_NList_PrivateData 0x9d51006EUL
+#define MUIA_NList_Prop_DeltaFactor 0x9d510031UL
+#define MUIA_NList_SelectBackground 0x9d510040UL
+#define MUIA_NList_SelectChange 0x9d51004bUL
+#define MUIA_NList_SelectPen 0x9d51003bUL
+#define MUIA_NList_ShowDropMarks 0x9d510060UL
+#define MUIA_NList_SkipChars 0x9d51006CUL
+#define MUIA_NList_SortType 0x9d5100FFUL
+#define MUIA_NList_StackCheck 0x9d510097UL
+#define MUIA_NList_TabSize 0x9d51006BUL
+#define MUIA_NList_TitleBackground 0x9d51003fUL
+#define MUIA_NList_TitleMark 0x9d5100F1UL
+#define MUIA_NList_TitlePen 0x9d510039UL
+#define MUIA_NList_TitleSeparator 0x9d51009FUL
+#define MUIA_NList_TypeSelect 0x9d510030UL
+#define MUIA_NList_UnselCurBackground 0x9d510042UL
+#define MUIA_NList_UnselCurPen 0x9d51003dUL
+#define MUIA_NList_VertDeltaFactor MUIA_NList_Prop_DeltaFactor
+#define MUIA_NList_WordSelectChars 0x9d510098UL
+#define MUIA_NList_ClickColumn 0x9d510045UL
+#define MUIA_NList_DefClickColumn 0x9d510046UL
+#define MUIA_NList_Prop_Entries 0x9d510038UL
+#define MUIA_NList_Prop_First 0x9d510036UL
+#define MUIA_NList_Prop_Visible 0x9d510037UL
+#define MUIA_NList_MakeActive 0x9d510066UL
+#define MUIA_NList_SourceString 0x9d510067UL
+#define MUIA_NList_SourceInsert 0x9d51009EUL
+#define MUIV_NList_DragType_None 0
+#define MUIV_NList_EntryValue (MUIV_TriggerValue+0x100)
+#define MUIV_NList_EntryPosValue (MUIV_TriggerValue+0x102)
+#define MUIV_NList_GetEntryInfo_Line -2
+#define MUI_NLPR_ABOVE (1<<0)
+#define MUI_NLPR_BELOW (1<<1)
+#define MUIV_NList_CopyToClip_Active -1
+#define MUIV_NList_CopyToClip_Selected -2
+#define MUIV_NList_CopyToClip_Entry -5
+#define MUIV_NList_CopyToClip_String -7
+#define MUIV_NList_DoMethod_Active -1
+#define MUIV_NList_DoMethod_Selected -2
+#define MUIV_NList_DoMethod_Entry -1
+#define MUIV_NList_DoMethod_Self -2
+#define MUIV_NList_DoMethod_App -3
+#define MUIM_NList_InsertWrap 0x9d510082UL
+#define MUIM_NList_TestPos 0x9d51007eUL
+#define MUIM_NList_GetEntryInfo 0x9d510084UL
+#define MUIM_NList_GetSelectInfo 0x9d510086UL
+#define MUIM_NList_RedrawEntry 0x9d51008aUL
+#define MUIM_NList_CopyToClip 0x9d51007fUL
+#define MUIM_NList_CopyTo 0x9d510087UL
+#define MUIM_NList_ColToColumn 0x9d51008fUL
+#define MUIM_NList_ColumnToCol 0x9d510091UL
+#define MUIM_NList_ColWidth 0x9d51008cUL
+#define MUIM_NList_SetColumnCol 0x9d510094UL
+#define MUIM_NList_DoMethod 0x9d51008bUL
+#define MUIM_NList_Compare 0x9d5100A3UL
+#define MUIM_NList_Construct 0x9d5100A1UL
+#define MUIM_NList_Destruct 0x9d5100A2UL
+#define MUIM_NList_Display 0x9d5100A4UL
+#define MUIM_NList_CreateImage 0x9d510071UL
+#define MUIM_NList_DeleteImage 0x9d510072UL
+#define MUIM_NList_UseImage 0x9d510080UL
+#define MUIM_NList_ContextMenuBuild 0x9d51008dUL
+#define MUIM_NList_DropDraw 0x9d510089UL
+#define MUIM_NList_DropEntryDrawErase 0x9d51008eUL
+#define MUIM_NList_DropType 0x9d510088UL
+#define MUIM_NList_GoActive 0x9d5100A5UL
+#define MUIM_NList_GoInactive 0x9d5100A6UL
+#define MUIM_NList_QueryBeginning 0x9d510085UL
+#define MUIM_NList_SelectChange 0x9d5100A0UL
+struct MUI_NList_TestPos_Result
+{
+ LONG entry; 
+ WORD column; 
+ UWORD flags; 
+ WORD xoffset; 
+ WORD yoffset; 
+ WORD preparse; 
+ WORD char_number; 
+ WORD char_xoffset; 
+};
+struct MUIP_NList_TestPos { ULONG MethodID; LONG x; LONG y; struct MUI_NList_TestPos_Result *res; };
+struct MUI_NList_GetEntryInfo
+{
+ LONG pos; 
+ LONG line; 
+ LONG entry_pos; 
+ APTR entry; 
+ LONG wrapcol; 
+ LONG charpos; 
+ LONG charlen; 
+};
+struct MUIP_NList_GetEntryInfo { ULONG MethodID; struct MUI_NList_GetEntryInfo *res; };
+struct MUI_NList_GetSelectInfo
+{
+ LONG start; 
+ LONG end; 
+ LONG num; 
+ LONG start_column; 
+ LONG end_column; 
+ LONG start_pos; 
+ LONG end_pos; 
+ LONG vstart; 
+ LONG vend; 
+ LONG vnum; 
+};
+struct MUIP_NList_GetSelectInfo { ULONG MethodID; struct MUI_NList_GetSelectInfo *res; };
+struct MUIP_NList_RedrawEntry { ULONG MethodID; APTR entry; };
+struct MUIP_NList_CopyToClip { ULONG MethodID; LONG pos; ULONG clipnum; APTR *entries; struct Hook *hook; };
+struct MUIP_NList_CopyTo { ULONG MethodID; LONG pos; char *filename; APTR *result; APTR *entries; };
+struct MUIP_NList_InsertWrap { ULONG MethodID; APTR *entries; LONG count; LONG pos; LONG wrapcol; LONG align; ULONG flags; };
+struct MUIP_NList_DoMethod { ULONG MethodID; LONG pos; APTR DestObj; ULONG FollowParams; };
+struct MUIP_NList_ColToColumn { ULONG MethodID; LONG col; };
+struct MUIP_NList_ColumnToCol { ULONG MethodID; LONG column; };
+
 #define MUIA_NList_DropMark 0x9d510055     /* ..G LONG: row a sortable drag would land on, -1 none */
 #define MUIA_NList_Active 0x9d51004c       /* ISGN LONG: active row, MUIV_NList_Active_Off none */
 #define MUIA_NList_ConstructHook 0x9d510051 /* I.. only MUIV_NList_ConstructHook_String (copy the strings) is supported */
