@@ -1822,6 +1822,99 @@ struct MUIP_TheBar_SetAttr { ULONG MethodID; ULONG ID; Tag attr; ULONG value; };
 struct MUIP_TheBar_GetAttr { ULONG MethodID; ULONG ID; Tag attr; ULONG* storage; };
 struct MUIP_TheBar_Remove { ULONG MethodID; ULONG ID; };
 struct MUIP_TheBar_Notify { ULONG MethodID; ULONG ID; Tag attr; ULONG value; Object* dest; ULONG followParams; /* args */ };
+/* The rest of TheBar_mcc.h (v21): UP-Thebar acts on Rebuild, AddSpacer, KillNotify, TextOnly, Appearance, Frame, Columns, Rows,
+ * HorizSpacing, VertSpacing and RemoveSpacers; every other attribute is kept and returned (mui_aathebar_class.c tb_kept). */
+#define MUIA_TheBar_Active 0xF76B024A
+#define MUIA_TheBar_Appearance 0xF76B0277
+#define MUIA_TheBar_Attr_Disabled MUIV_TheBar_Attr_Disabled
+#define MUIA_TheBar_Attr_Hide MUIV_TheBar_Attr_Hide
+#define MUIA_TheBar_Attr_Selected MUIV_TheBar_Attr_Selected
+#define MUIA_TheBar_Attr_Sleep MUIV_TheBar_Attr_Sleep
+#define MUIA_TheBar_BarPos 0xF76B0246
+#define MUIA_TheBar_BarSpacer 0xF76B0250
+#define MUIA_TheBar_BarSpacerSpacing 0xF76B0261
+#define MUIA_TheBar_Borderless 0xF76B023C
+#define MUIA_TheBar_BottomBarFrameSpacing 0xF76B0268
+#define MUIA_TheBar_BottomInnerSpacing 0xF76B0264
+#define MUIA_TheBar_Columns 0xF76B024B
+#define MUIA_TheBar_DisMode 0xF76B026E
+#define MUIA_TheBar_DontMove 0xF76B0273
+#define MUIA_TheBar_EnableKeys 0xF76B0243
+#define MUIA_TheBar_Frame 0xF76B0248
+#define MUIA_TheBar_Free 0xF76B024F
+#define MUIA_TheBar_FreeHoriz 0xF76B024D
+#define MUIA_TheBar_FreeVert 0xF76B024E
+#define MUIA_TheBar_HorizInnerSpacing 0xF76B0262
+#define MUIA_TheBar_HorizSpacing 0xF76B025F
+#define MUIA_TheBar_HorizTextGfxSpacing 0xF76B0269
+#define MUIA_TheBar_HoveredButton 0xF76B0279
+#define MUIA_TheBar_IgnoreAppearance 0xF76B0278
+#define MUIA_TheBar_IgnoreDisImages 0xF76B0272
+#define MUIA_TheBar_IgnoreSelImages 0xF76B0271
+#define MUIA_TheBar_LeftBarFrameSpacing 0xF76B0265
+#define MUIA_TheBar_Limbo 0xF76B0249
+#define MUIA_TheBar_MinVer 0xF76B0236
+#define MUIA_TheBar_MouseOver 0xF76B0274
+#define MUIA_TheBar_NtRaiseActive 0xF76B0275
+#define MUIA_TheBar_Precision 0xF76B026B
+#define MUIA_TheBar_Raised 0xF76B023D
+#define MUIA_TheBar_RemoveSpacers 0xF76B0251
+#define MUIA_TheBar_RightBarFrameSpacing 0xF76B0266
+#define MUIA_TheBar_Rows 0xF76B024C
+#define MUIA_TheBar_Scale 0xF76B026D
+#define MUIA_TheBar_Scaled 0xF76B023F
+#define MUIA_TheBar_SpacerIndex 0xF76B0240
+#define MUIA_TheBar_SpacersSize 0xF76B0276
+#define MUIA_TheBar_SpecialSelect 0xF76B026F
+#define MUIA_TheBar_Sunny 0xF76B023E
+#define MUIA_TheBar_TextOnly 0xF76B0244
+#define MUIA_TheBar_TextOverUseShine 0xF76B0270
+#define MUIA_TheBar_TopBarFrameSpacing 0xF76B0267
+#define MUIA_TheBar_TopInnerSpacing 0xF76B0263
+#define MUIA_TheBar_VertSpacing 0xF76B0260
+#define MUIA_TheBar_VertTextGfxSpacing 0xF76B026A
+#define MUIM_TheBar_AddSpacer 0xF76B0230
+#define MUIM_TheBar_DeActivate 0xF76B022E
+#define MUIM_TheBar_GetDragImage 0xF76B0238
+#define MUIM_TheBar_KillNotify 0xF76B023A
+#define MUIM_TheBar_Rebuild 0xF76B022C
+#define MUIV_TheBar_BarPos_Left 0
+#define MUIV_TheBar_BarPos_Center 1
+#define MUIV_TheBar_BarPos_Right 2
+#define MUIV_TheBar_BarPos_Up MUIV_TheBar_BarPos_Left
+#define MUIV_TheBar_BarPos_Down MUIV_TheBar_BarPos_Right
+#define MUIV_TheBar_RemoveSpacers_Bar (1 << 0)
+#define MUIV_TheBar_RemoveSpacers_Button (1 << 1)
+#define MUIV_TheBar_RemoveSpacers_Image (1 << 2)
+#define MUIV_TheBar_RemoveSpacers_All 7
+#define MUIV_TheBar_Precision_GUI 0
+#define MUIV_TheBar_Precision_Icon 1
+#define MUIV_TheBar_Precision_Image 2
+#define MUIV_TheBar_Precision_Exact 3
+#define MUIV_TheBar_DisMode_Shape 0
+#define MUIV_TheBar_DisMode_Grid 1
+#define MUIV_TheBar_DisMode_FullGrid 2
+#define MUIV_TheBar_DisMode_Sunny 3
+#define MUIV_TheBar_DisMode_Blend 4
+#define MUIV_TheBar_DisMode_BlendGrey 5
+#define MUIV_TheBar_SpacersSize_Quarter 0
+#define MUIV_TheBar_SpacersSize_Half 1
+#define MUIV_TheBar_SpacersSize_One 2
+#define MUIV_TheBar_SpacersSize_None 3
+#define MUIV_TheBar_SpacersSize_OnePoint 4
+#define MUIV_TheBar_SpacersSize_TwoPoint 5
+#define MUIV_TheBar_Appearance_Borderless (1 << 0)
+#define MUIV_TheBar_Appearance_Raised (1 << 1)
+#define MUIV_TheBar_Appearance_Sunny (1 << 2)
+#define MUIV_TheBar_Appearance_Scaled (1 << 3)
+#define MUIV_TheBar_Appearance_BarSpacer (1 << 4)
+#define MUIV_TheBar_Appearance_EnableKeys (1 << 5)
+#define MUIV_TheBar_SkipPic ((STRPTR)(-1))
+struct MUIS_TheBar_Appearance { ULONG viewMode; ULONG flags; ULONG labelPos; ULONG dummy[2]; };
+struct MUIS_TheBar_DragImage { ULONG width; ULONG height; struct BitMap* bitMap; struct MUI_DragImage* di; ULONG dummy[8]; };
+struct MUIP_TheBar_AddSpacer { ULONG MethodID; ULONG ID; ULONG type; };
+struct MUIP_TheBar_GetDragImage { ULONG MethodID; ULONG horiz; ULONG flags; };
+struct MUIP_TheBar_KillNotify { ULONG MethodID; ULONG ID; Tag attr; Object* dest; };
 #endif
 #if (defined(__amigaos__) || defined(AMIGA)) && (defined(UP_MCC_LIBRARY) || defined(UP_MCC_STATIC_CTORS))
 Object* UP_NewWindow(const struct TagItem* tags);

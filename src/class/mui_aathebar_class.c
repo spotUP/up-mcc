@@ -9,7 +9,9 @@
  * MUIA_TheBar_ViewMode, LabelPos and DragBar are settable: the labels move, show or hide and the grip bar comes or goes live.
  * A button's exclude mask deselects the buttons whose ID bit it holds when the button turns selected, also through SetAttr (TheBar
  * applies it there too); IDs from 32 up have no bit, as 1 << ID is 0 in TheBar_mcc.h's 32-bit masks. A bar or button spacer is a small
- * fixed-width rectangle; an image spacer is skipped. */
+ * fixed-width rectangle; an image spacer is skipped. RemoveSpacers drops the spacer kinds it names when buttons are added; AddSpacer
+ * adds one. TextOnly and Appearance set the view mode (Appearance also LabelPos); Frame, Columns and Rows go to the Group at creation,
+ * HorizSpacing and VertSpacing to its spacing. Rebuild re-lays out every button, KillNotify kills a notify on one button. */
 
 #include "mui_aathebar_class.h"
 #include "mui_aa_class.h"
@@ -62,7 +64,69 @@ typedef struct aatb_data {
     STRPTR drawer;
     LONG cols, rows, hs, vs;
     Object* drag;
+    ULONG rmsp;                       /* MUIA_TheBar_RemoveSpacers */
+    struct MUIS_TheBar_Appearance app; /* what a MUIA_TheBar_Appearance get points to */
+    ULONG k[48];                       /* tb_kept values, in table order */
 } aatb_data;
+
+/* TheBar attributes UP-Thebar stores and returns as given, {id, default}: looks (Raised, Sunny, Scaled, DisMode, Precision, inner and
+ * frame spacings), key and mouse handling, free placement and the version check. They do not change how the bar draws or behaves. The
+ * acted ones are here too so a get returns them. */
+static const ULONG tb_kept[][2] = {
+    {MUIA_TheBar_MinVer, 0},
+    {MUIA_TheBar_Borderless, FALSE},
+    {MUIA_TheBar_Raised, FALSE},
+    {MUIA_TheBar_Sunny, FALSE},
+    {MUIA_TheBar_Scaled, FALSE},
+    {MUIA_TheBar_SpacerIndex, 0},
+    {MUIA_TheBar_EnableKeys, TRUE},
+    {MUIA_TheBar_TextOnly, FALSE},
+    {MUIA_TheBar_BarPos, MUIV_TheBar_BarPos_Left},
+    {MUIA_TheBar_Frame, FALSE},
+    {MUIA_TheBar_Limbo, FALSE},
+    {MUIA_TheBar_Active, (ULONG)-1},
+    {MUIA_TheBar_Columns, 0},
+    {MUIA_TheBar_Rows, 0},
+    {MUIA_TheBar_FreeHoriz, TRUE},
+    {MUIA_TheBar_FreeVert, TRUE},
+    {MUIA_TheBar_Free, TRUE},
+    {MUIA_TheBar_BarSpacer, FALSE},
+    {MUIA_TheBar_RemoveSpacers, 0},
+    {MUIA_TheBar_HorizSpacing, 2},
+    {MUIA_TheBar_VertSpacing, 2},
+    {MUIA_TheBar_BarSpacerSpacing, 0},
+    {MUIA_TheBar_HorizInnerSpacing, 0},
+    {MUIA_TheBar_TopInnerSpacing, 0},
+    {MUIA_TheBar_BottomInnerSpacing, 0},
+    {MUIA_TheBar_LeftBarFrameSpacing, 0},
+    {MUIA_TheBar_RightBarFrameSpacing, 0},
+    {MUIA_TheBar_TopBarFrameSpacing, 0},
+    {MUIA_TheBar_BottomBarFrameSpacing, 0},
+    {MUIA_TheBar_HorizTextGfxSpacing, 0},
+    {MUIA_TheBar_VertTextGfxSpacing, 0},
+    {MUIA_TheBar_Precision, MUIV_TheBar_Precision_GUI},
+    {MUIA_TheBar_Scale, 100},
+    {MUIA_TheBar_DisMode, MUIV_TheBar_DisMode_Shape},
+    {MUIA_TheBar_SpecialSelect, FALSE},
+    {MUIA_TheBar_TextOverUseShine, FALSE},
+    {MUIA_TheBar_IgnoreSelImages, FALSE},
+    {MUIA_TheBar_IgnoreDisImages, FALSE},
+    {MUIA_TheBar_DontMove, FALSE},
+    {MUIA_TheBar_MouseOver, 0},
+    {MUIA_TheBar_NtRaiseActive, FALSE},
+    {MUIA_TheBar_SpacersSize, MUIV_TheBar_SpacersSize_Half},
+    {MUIA_TheBar_IgnoreAppearance, FALSE},
+    {MUIA_TheBar_HoveredButton, (ULONG)-1},
+};
+typedef char tb_kept_fits[sizeof tb_kept / sizeof tb_kept[0] <= sizeof(((aatb_data*)0)->k) / sizeof(ULONG) ? 1 : -1];
+
+static LONG tb_slot(Tag id) {
+    LONG i;
+    for (i = 0; i < (LONG)(sizeof tb_kept / sizeof tb_kept[0]); i++) {
+        if (tb_kept[i][0] == id) return i;
+    }
+    return -1;
+}
 
 static struct MUI_CustomClass* g_thebar_class;
 
@@ -259,7 +323,8 @@ static int aatb_add(Object* obj, aatb_data* d, struct MUIS_TheBar_Button* b, int
     aatb_ent e;
     Object* o;
     memset(&e, 0, sizeof e);
-    if (b->img == MUIV_TheBar_ImageSpacer || !aa_grow((void**)&d->e, &d->cap, d->n + 1, sizeof(aatb_ent))) {
+    if (b->img == MUIV_TheBar_ImageSpacer || (b->img == MUIV_TheBar_BarSpacer && (d->rmsp & MUIV_TheBar_RemoveSpacers_Bar)) ||
+        (b->img == MUIV_TheBar_ButtonSpacer && (d->rmsp & MUIV_TheBar_RemoveSpacers_Button)) || !aa_grow((void**)&d->e, &d->cap, d->n + 1, sizeof(aatb_ent))) {
         return 0;
     }
     if ((o = aatb_button(d, b, &e)) == NULL) {
@@ -378,13 +443,46 @@ static Tag aatb_attr(Tag a) { /* MUIV_TheBar_Attr_* to the Area attribute it sta
     return 0;
 }
 
+/* TheBar tags beyond images, view and drag bar: kept values, then the acted ones; returns whether the buttons need a relayout. */
+static int aatb_tags(Object* obj, aatb_data* d, struct TagItem* tags) {
+    struct TagItem* t;
+    LONG i;
+    int re = 0;
+    while ((t = NextTagItem(&tags)) != NULL) {
+        if ((i = tb_slot(t->ti_Tag)) >= 0) d->k[i] = t->ti_Data;
+        switch (t->ti_Tag) {
+        case MUIA_TheBar_TextOnly:
+            if (t->ti_Data) re |= d->view != MUIV_TheBar_ViewMode_Text, d->view = MUIV_TheBar_ViewMode_Text;
+            break;
+        case MUIA_TheBar_Appearance: {
+            const struct MUIS_TheBar_Appearance* a = (const struct MUIS_TheBar_Appearance*)t->ti_Data;
+            if (a == NULL) break;
+            re |= d->view != a->viewMode || d->labelpos != a->labelPos;
+            d->view = a->viewMode, d->labelpos = a->labelPos, d->app.flags = a->flags;
+            break;
+        }
+        case MUIA_TheBar_RemoveSpacers: d->rmsp = t->ti_Data; break;
+        case MUIA_TheBar_HorizSpacing: SetAttrs(obj, MUIA_Group_HorizSpacing, t->ti_Data, TAG_DONE); break;
+        case MUIA_TheBar_VertSpacing: SetAttrs(obj, MUIA_Group_VertSpacing, t->ti_Data, TAG_DONE); break;
+        }
+    }
+    return re;
+}
+
 static ULONG aatb_new(struct IClass* cl, Object* obj, struct opSet* msg) {
     static const Tag ti[3] = {MUIA_TheBar_Images, MUIA_TheBar_SelImages, MUIA_TheBar_DisImages};
     static const Tag tp[3] = {MUIA_TheBar_Pics, MUIA_TheBar_SelPics, MUIA_TheBar_DisPics};
     static const Tag tf[3] = {MUIA_TheBar_Strip, MUIA_TheBar_SelStrip, MUIA_TheBar_DisStrip};
     static const Tag tb[3] = {MUIA_TheBar_StripBrush, MUIA_TheBar_SelStripBrush, MUIA_TheBar_DisStripBrush};
-    struct TagItem gt[] = {{MUIA_Group_Horiz, TRUE}, {MUIA_Group_Spacing, 2}, {TAG_MORE, (ULONG)(uintptr_t)msg->ops_AttrList}};
     struct TagItem* tags = msg->ops_AttrList;
+    ULONG cols = GetTagData(MUIA_TheBar_Columns, 0, tags), rows = GetTagData(MUIA_TheBar_Rows, 0, tags);
+    struct TagItem gt[] = {{MUIA_Group_Horiz, TRUE},
+                           {MUIA_Group_Spacing, 2},
+                           {GetTagData(MUIA_TheBar_Frame, FALSE, tags) ? MUIA_Frame : TAG_IGNORE, MUIV_Frame_Group},
+                           {cols != 0 ? MUIA_Group_Columns : TAG_IGNORE, cols},
+                           {cols == 0 && rows != 0 ? MUIA_Group_Rows : TAG_IGNORE, rows},
+                           {TAG_MORE, (ULONG)(uintptr_t)msg->ops_AttrList}};
+    LONG i;
     struct opSet sup = *msg;
     struct MUIS_TheBar_Button *b, *b0;
     aatb_data* d;
@@ -399,6 +497,8 @@ static ULONG aatb_new(struct IClass* cl, Object* obj, struct opSet* msg) {
     d->view = GetTagData(MUIA_TheBar_ViewMode, MUIV_TheBar_ViewMode_TextGfx, tags);
     d->labelpos = GetTagData(MUIA_TheBar_LabelPos, MUIV_TheBar_LabelPos_Bottom, tags);
     d->drawer = (STRPTR)(uintptr_t)GetTagData(MUIA_TheBar_PicsDrawer, 0, tags);
+    for (i = 0; i < (LONG)(sizeof tb_kept / sizeof tb_kept[0]); i++) d->k[i] = tb_kept[i][1];
+    aatb_tags(obj, d, tags); /* before the buttons: RemoveSpacers, TextOnly and Appearance shape them */
     b0 = (struct MUIS_TheBar_Button*)(uintptr_t)GetTagData(MUIA_TheBar_Buttons, 0, tags);
     for (b = b0; b != NULL && b->img != MUIV_TheBar_End; b++) d->cols += b->img != MUIV_TheBar_BarSpacer; /* TheBar: one cell per button */
     d->cols = (LONG)GetTagData(MUIA_TheBar_StripCols, (ULONG)d->cols, tags);
@@ -434,6 +534,7 @@ static ULONG aatb_dispatch_c(struct IClass* cl, Object* obj, Msg msg) {
             case MUIA_TheBar_DragBar: re |= drag != (t->ti_Data != 0), drag = t->ti_Data != 0; break;
             }
         }
+        re |= aatb_tags(obj, d, ((struct opSet*)msg)->ops_AttrList);
         if (re) aatb_relayout(obj, d, drag);
         break;
     }
@@ -443,6 +544,11 @@ static ULONG aatb_dispatch_c(struct IClass* cl, Object* obj, Msg msg) {
         if (g->opg_AttrID == MUIA_TheBar_ViewMode) return *g->opg_Storage = d->view, TRUE;
         if (g->opg_AttrID == MUIA_TheBar_LabelPos) return *g->opg_Storage = d->labelpos, TRUE;
         if (g->opg_AttrID == MUIA_TheBar_DragBar) return *g->opg_Storage = d->drag != NULL, TRUE;
+        if (g->opg_AttrID == MUIA_TheBar_Appearance) {
+            d->app.viewMode = d->view, d->app.labelPos = d->labelpos;
+            return *g->opg_Storage = (ULONG)(uintptr_t)&d->app, TRUE;
+        }
+        if (tb_slot(g->opg_AttrID) >= 0) return *g->opg_Storage = d->k[tb_slot(g->opg_AttrID)], TRUE;
         break;
     }
     case OM_DISPOSE: { /* the group disposes the children; only the side buffers are ours (a disposed image does not draw) */
@@ -508,6 +614,25 @@ static ULONG aatb_dispatch_c(struct IClass* cl, Object* obj, Msg msg) {
         aatb_drop(obj, d, i);
         return TRUE;
     }
+    case MUIM_TheBar_AddSpacer: {
+        struct MUIP_TheBar_AddSpacer* m = (struct MUIP_TheBar_AddSpacer*)msg;
+        struct MUIS_TheBar_Button b;
+        memset(&b, 0, sizeof b);
+        b.img = m->type, b.ID = m->ID;
+        return (ULONG)aatb_add(obj, INST_DATA(cl, obj), &b, 1);
+    }
+    case MUIM_TheBar_Rebuild:
+        d = INST_DATA(cl, obj);
+        aatb_relayout(obj, d, d->drag != NULL);
+        return TRUE;
+    case MUIM_TheBar_KillNotify: {
+        struct MUIP_TheBar_KillNotify* m = (struct MUIP_TheBar_KillNotify*)msg;
+        if ((o = aatb_find(INST_DATA(cl, obj), m->ID)) == NULL) return FALSE;
+        return m->dest != NULL ? DoMethod(o, MUIM_KillNotifyObj, m->attr, (ULONG)(uintptr_t)m->dest) : DoMethod(o, MUIM_KillNotify, m->attr);
+    }
+    case MUIM_TheBar_DeActivate:   /* no keyboard-active button to drop: UP-Thebar buttons take focus through the cycle chain */
+    case MUIM_TheBar_GetDragImage: /* no bar drag: NULL tells the caller there is no image */
+        return 0;
     case MUIM_TheBar_Clear:
         d = INST_DATA(cl, obj);
         while (d->n > 0) aatb_drop(obj, d, d->n - 1);
