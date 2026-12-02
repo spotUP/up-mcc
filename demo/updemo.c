@@ -683,7 +683,7 @@ static int demo_body(int argc, char** argv) {
                         }
                         /* Enable Paste (ID 13) while Grid disables bar d: Paste stays grey, turns on when Grid goes off */
                         if (m[5] != NULL) DoMethod(m[5], MUIM_Notify, MUIA_Pressed, FALSE, (ULONG)d, 4, MUIM_TheBar_SetAttr, 13UL, MUIA_Disabled, FALSE);
-                        f = box(TRUE, m[0], m[1], m[2], m[3], m[4], m[5]);
+                        f = box(FALSE, box(TRUE, m[0], m[1], m[2], NULL, NULL, NULL), box(TRUE, m[3], m[4], m[5], NULL, NULL, NULL), NULL, NULL, NULL, NULL); /* two rows: six in one passed 800 wide */
                     }
                 } else if (mode == 20) { /* the same URL at each error correction level (denser from L to H), then a version 40 symbol */
                     for (i = 0; i < (int)sizeof g_qr_long - 1; i++) {
