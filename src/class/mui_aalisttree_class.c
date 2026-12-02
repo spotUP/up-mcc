@@ -720,7 +720,7 @@ static void aalt_clear(aalt_data* d) {
 }
 
 static void aalt_tags(Object* obj, struct IClass* cl, aalt_data* d, struct TagItem* tags) {
-    struct TagItem* t;
+    struct TagItem *t, *all = tags;
     LONG r;
     while ((t = NextTagItem(&tags)) != NULL) {
         LONG v = (LONG)t->ti_Data;
@@ -799,6 +799,10 @@ static void aalt_tags(Object* obj, struct IClass* cl, aalt_data* d, struct TagIt
                 d->active = x;
                 for (x = x != NULL ? x->parent : NULL; x != NULL; x = x->parent) x->tn.tn_Flags |= TNF_OPEN; /* show it */
                 lt_refresh(d);
+                /* the NListtree wrapper passed this tag on as MUIA_Listtree_Active: its own id notifies here, as a real set does */
+                if (d->kind == AALT_K_NLTREE) {
+                    SetSuperAttrs(cl, obj, MUIA_NoNotify, GetTagData(MUIA_NoNotify, FALSE, all), MUIA_NListtree_Active, (ULONG)(uintptr_t)d->active, TAG_DONE);
+                }
             }
             break;
         case MUIA_Listtree_DoubleClick:
@@ -854,6 +858,7 @@ static ULONG aalt_new(struct IClass* cl, Object* obj, struct opSet* msg, int kin
             d->des = dh != 0 && dh != MUIV_Listtree_DestructHook_String ? (struct Hook*)(uintptr_t)dh : NULL;
             d->sortv = GetTagData(MUIA_Listtree_SortHook, (ULONG)MUIV_Listtree_SortHook_Tail, tags);
             d->ltdbl = (LONG)GetTagData(MUIA_Listtree_DoubleClick, (ULONG)MUIV_Listtree_DoubleClick_Default, tags);
+            d->ddsort = GetTagData(MUIA_Listtree_DragDropSort, FALSE, tags) != 0; /* the list turns sortable at the end of new */
         }
         tl[k].ti_Tag = UPA_List_DoublePick, tl[k++].ti_Data = TRUE;
         if (tree) {

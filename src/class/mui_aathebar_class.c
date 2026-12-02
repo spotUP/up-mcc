@@ -50,6 +50,7 @@ typedef struct aatb_ent {
     ULONG id;    /* AATB_SPACER for a spacer */
     ULONG spc;   /* a spacer's kind, MUIV_TheBar_BarSpacer or MUIV_TheBar_ButtonSpacer, for a later RemoveSpacers */
     ULONG excl;
+    ULONG dis; /* the button's own disabled state, put back when the bar is enabled */
     STRPTR path[3];                 /* owned picture paths, the Dtpic keeps the pointer */
     struct MUI_RawimageData* raw[3]; /* owned pixels, the Rawimage keeps the pointer */
 } aatb_ent;
@@ -336,6 +337,7 @@ static int aatb_add(Object* obj, aatb_data* d, struct MUIS_TheBar_Button* b, int
     e.id = b->img == MUIV_TheBar_BarSpacer || b->img == MUIV_TheBar_ButtonSpacer ? AATB_SPACER : b->ID;
     e.spc = e.id == AATB_SPACER ? b->img : 0;
     e.excl = b->exclude;
+    e.dis = (b->flags & MUIV_TheBar_ButtonFlag_Disabled) != 0;
     if (live) DoMethod(obj, MUIM_Group_InitChange);
     DoMethod(obj, OM_ADDMEMBER, (ULONG)o);
     if (live) DoMethod(obj, MUIM_Group_ExitChange);
@@ -546,6 +548,15 @@ static ULONG aatb_dispatch_c(struct IClass* cl, Object* obj, Msg msg) {
         }
         re |= aatb_tags(obj, d, ((struct opSet*)msg)->ops_AttrList);
         if (re) aatb_relayout(obj, d, drag);
+        if ((t = FindTagItem(MUIA_Disabled, ((struct opSet*)msg)->ops_AttrList)) != NULL && !t->ti_Data) {
+            /* the Group hands MUIA_Disabled FALSE to every child: re-disable the buttons that are disabled on their own */
+            ULONG r = DoSuperMethodA(cl, obj, msg);
+            LONG i;
+            for (i = 0; i < d->n; i++) {
+                if (d->e[i].dis) SetAttrs(d->e[i].btn, MUIA_Disabled, TRUE, TAG_DONE);
+            }
+            return r;
+        }
         break;
     }
     case OM_GET: {
@@ -602,6 +613,7 @@ static ULONG aatb_dispatch_c(struct IClass* cl, Object* obj, Msg msg) {
         o = aatb_find(d, m->ID);
         if (o == NULL || a == 0) return FALSE;
         SetAttrs(o, MUIA_NoNotify, msg->MethodID == MUIM_TheBar_NoNotifySetAttr, a, v, TAG_DONE);
+        if (a == MUIA_Disabled) d->e[aatb_index(d, m->ID)].dis = v != 0;
         if (a == MUIA_Selected && v) aatb_pick(d, m->ID);
         return TRUE;
     }
