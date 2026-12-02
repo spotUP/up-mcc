@@ -612,8 +612,14 @@ static ULONG aatb_dispatch_c(struct IClass* cl, Object* obj, Msg msg) {
         d = INST_DATA(cl, obj);
         o = aatb_find(d, m->ID);
         if (o == NULL || a == 0) return FALSE;
+        if (a == MUIA_Disabled) {
+            ULONG bar = FALSE;
+            d->e[aatb_index(d, m->ID)].dis = v != 0;
+            /* a disabled bar keeps every button grey; the saved state applies when the bar is enabled */
+            GetAttr(MUIA_Disabled, obj, &bar);
+            if (bar && !v) return TRUE;
+        }
         SetAttrs(o, MUIA_NoNotify, msg->MethodID == MUIM_TheBar_NoNotifySetAttr, a, v, TAG_DONE);
-        if (a == MUIA_Disabled) d->e[aatb_index(d, m->ID)].dis = v != 0;
         if (a == MUIA_Selected && v) aatb_pick(d, m->ID);
         return TRUE;
     }
