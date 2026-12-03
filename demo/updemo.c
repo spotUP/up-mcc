@@ -146,7 +146,7 @@ static ULONG demo_ncols(struct Hook* hook, char** array, const char* entry) {
     return 0;
 }
 /* CASE 49 and 51: printed or opened once the window is open */
-static Object *g_case_ft, *g_case_about;
+static Object *g_case_ft, *g_case_about, *g_case_tree;
 /* CASE 50 NListtree: name and kind columns, TreeNode NULL is the title row; notes print the active node, double click and selection */
 static struct Hook g_tree_disp, g_tree_note;
 static ULONG demo_tree_cell(struct Hook* hook, Object* obj, struct MUIP_NListtree_DisplayMessage* m) {
@@ -613,6 +613,7 @@ static int demo_body(int argc, char** argv) {
                                  DoMethod(a, MUIM_Listtree_FindName, (ULONG)MUIV_Listtree_FindName_ListNode_Root, (ULONG) "Trackmo", 0UL),
                                  (ULONG) "Trackmo (renamed)", 0UL);
                         DoMethod(a, MUIM_Listtree_Sort, (ULONG)MUIV_Listtree_GetEntry_ListNode_Root, 0UL);
+                        g_case_tree = a;
                     } else {
                         a = label("UP-Listtree: Listtree.mcc missing", UPV_Text_Tone_Muted);
                     }
@@ -685,6 +686,11 @@ static int demo_body(int argc, char** argv) {
                         if (m[5] != NULL) DoMethod(m[5], MUIM_Notify, MUIA_Pressed, FALSE, (ULONG)d, 4, MUIM_TheBar_SetAttr, 13UL, MUIA_Disabled, FALSE);
                         f = box(FALSE, box(TRUE, m[0], m[1], m[2], NULL, NULL, NULL), box(TRUE, m[3], m[4], m[5], NULL, NULL, NULL), NULL, NULL, NULL, NULL); /* two rows: six in one passed 800 wide */
                     }
+                    /* Two rows: the tree and the lists above, the bars and their buttons below. In one row with the bars the minimum widths
+                     * summed past the window's 70% screen width, so the window opened at its minimum and the tree got its 60 pixel minimum
+                     * (labels cut). On its own row the tree shares the bar row's width with the lists only. */
+                    a = box(FALSE, box(TRUE, a, b, NULL, NULL, NULL, NULL), box(TRUE, c, d, e, f, NULL, NULL), NULL, NULL, NULL, NULL);
+                    b = c = d = e = f = NULL;
                 } else if (mode == 20) { /* the same URL at each error correction level (denser from L to H), then a version 40 symbol */
                     for (i = 0; i < (int)sizeof g_qr_long - 1; i++) {
                         g_qr_long[i] = (char)('A' + i % 26);
@@ -870,6 +876,13 @@ static int demo_body(int argc, char** argv) {
             DoMethod(win, MUIM_Notify, MUIA_Window_InputEvent, (ULONG) "esc", (ULONG)app, 2UL, MUIM_Application_ReturnID, (ULONG)MUIV_Application_ReturnID_Quit);
             SetAttrs(win, MUIA_Window_Open, TRUE, TAG_DONE);
             GetAttr(MUIA_Window_Open, win, &is_open);
+            if (g_case_tree != NULL && is_open) { /* CASE 19: the laid-out tree width (60 = its minimum, labels cut) */
+                ULONG tw = 0, ww = 0;
+                GetAttr(MUIA_Width, g_case_tree, &tw);
+                GetAttr(MUIA_Window_Width, win, &ww);
+                printf("[LTREE] width %lu window %lu\n", (unsigned long)tw, (unsigned long)ww);
+                fflush(stdout); /* the rig check reads it from a redirected file while the demo runs */
+            }
             if (g_case_ft != NULL && is_open) { /* CASE 49: wrapped lines exist once laid out */
                 APTR line = NULL;
                 DoMethod(g_case_ft, MUIM_NFloattext_GetEntry, 0UL, (ULONG)&line);
