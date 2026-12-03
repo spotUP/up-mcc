@@ -54,6 +54,14 @@ int mui_theme_pen_precisions(int* out, int cap);
  * Returns the pen number nearest to the theme TEXT colour that is readable on BACKGROUND, SURFACE, SURFACE_RAISED and PANEL, or
  * -1: the look then stays off for every role and the user's MUI look is left alone. */
 int mui_theme_pick_pen(const uint32_t* pen_rgb, uint32_t n, const uint32_t* tokens);
+/* A palette screen with no free pen gives two state faces (SURFACE_HOVER at rest, SURFACE_PRESSED hovered or selected) the same
+ * or nearly the same nearest colour, so hover and selection vanish. pen is what the screen gave for want_rgb. Returns pen when its
+ * colour is a visible step (MUI_THEME_FACE_STEP) away from every one of the n_avoid colours in avoid_rgb; else the pen nearest to
+ * want_rgb that is such a step away from all of them (colours, not pen numbers: a palette may hold one colour in several pens) and
+ * keeps text_rgb readable on it (mui_theme_readable); -1 when the palette has no such pen or pen is out of range.
+ * pen_rgb: the n screen pen colours, index = pen number. */
+#define MUI_THEME_FACE_STEP 16 /* sum of the R, G, B differences; half the designed SURFACE_HOVER to SURFACE_PRESSED step (32) */
+int mui_theme_distinct_pen(const uint32_t* pen_rgb, uint32_t n, int pen, uint32_t want_rgb, const uint32_t* avoid_rgb, uint32_t n_avoid, uint32_t text_rgb);
 /* I676: the desktop theme file format (txt_theme_parse, the one parser) read over *t once at window open. env_path (Amiga
  * ENV:Selecta/theme, written by Amarchy) is applied first, then arg_path (--theme <file>) over it, so --theme wins token by
  * token. A NULL, missing, unreadable or malformed file leaves *t exactly as it was (no error dialog; a note on stderr for a

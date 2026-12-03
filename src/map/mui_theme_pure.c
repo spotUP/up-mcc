@@ -146,6 +146,41 @@ int mui_theme_pick_pen(const uint32_t* pen_rgb, uint32_t n, const uint32_t* toke
     return best;
 }
 
+static uint32_t rgb_dist(uint32_t a, uint32_t b) {
+    uint32_t d = 0;
+    for (int sh = 0; sh <= 16; sh += 8) {
+        uint32_t x = (a >> sh) & 0xFFu, y = (b >> sh) & 0xFFu;
+        d += x > y ? x - y : y - x;
+    }
+    return d;
+}
+
+static int face_apart(uint32_t rgb, const uint32_t* avoid_rgb, uint32_t n_avoid) {
+    uint32_t a;
+    for (a = 0; a < n_avoid && rgb_dist(avoid_rgb[a], rgb) >= MUI_THEME_FACE_STEP; a++) {
+    }
+    return a == n_avoid;
+}
+
+int mui_theme_distinct_pen(const uint32_t* pen_rgb, uint32_t n, int pen, uint32_t want_rgb, const uint32_t* avoid_rgb, uint32_t n_avoid, uint32_t text_rgb) {
+    int best = -1;
+    uint32_t best_d = 0;
+    if (pen_rgb == NULL || pen < 0 || (uint32_t)pen >= n || (avoid_rgb == NULL && n_avoid != 0)) {
+        return -1;
+    }
+    if (face_apart(pen_rgb[pen], avoid_rgb, n_avoid)) {
+        return pen;
+    }
+    for (uint32_t i = 0; i < n; i++) {
+        uint32_t d = rgb_dist(pen_rgb[i], want_rgb);
+        if (face_apart(pen_rgb[i], avoid_rgb, n_avoid) && mui_theme_readable(text_rgb, pen_rgb[i]) && (best < 0 || d < best_d)) {
+            best = (int)i;
+            best_d = d;
+        }
+    }
+    return best;
+}
+
 uint32_t mui_theme_applied(void) {
     uint32_t n = 0;
     for (int i = 0; i < MUI_TH_COUNT; i++) {

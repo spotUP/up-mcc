@@ -33,6 +33,8 @@ mcc_test(mui-fontprobe COMMAND mui_fontprobe_test)
 
 mcc_test_exe(mui_truecolour_test)
 mcc_test(mcc-truecolour-path COMMAND mui_truecolour_test)
+mcc_test_exe(mui_statepen_test)
+mcc_test(mcc-state-pen-distinct COMMAND mui_statepen_test)
 
 # a ;-list must stay one argument of the test command
 string(REPLACE ";" "\\;" _lib_src "${MCC_CLASS_LIB_SOURCES}")

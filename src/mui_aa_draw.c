@@ -223,8 +223,45 @@ static LONG obtain(struct ColorMap* cm, uint32_t rgb) {
     return pen;
 }
 
+static LONG aa_pen(aa_ctx* c, uint32_t rgb);
+
+/* Hover and selection must show on a full palette: the pen of SURFACE_PRESSED (hovered row of a popup list, selected row, hovered
+ * or pressed button, numeric and dial face) must be a visible step away from the faces it is drawn on (SURFACE, SURFACE_RAISED,
+ * SURFACE_HOVER). With no free pen ObtainBestPen gave them one nearest colour (rig 32, AGA 16 colours: 3e4254 for SURFACE_HOVER and
+ * SURFACE_PRESSED, on another boot 3d4052 and 3e4254). Then take the nearest readable colour of the screen that is such a step away
+ * (mui_theme_distinct_pen). */
+static LONG aa_state_pen(aa_ctx* c, uint32_t rgb, LONG pen) {
+    static const int rest[3] = {SEL_GUI_TOKEN_SURFACE, SEL_GUI_TOKEN_SURFACE_RAISED, SEL_GUI_TOKEN_SURFACE_HOVER};
+    uint32_t pal[256], avoid[3], text = c->tok[SEL_GUI_TOKEN_TEXT];
+    ULONG v[3];
+    LONG p;
+    int n = c->cm->Count < 256 ? (int)c->cm->Count : 256, i, na = 0, pick;
+    if (pen < 0 || pen >= n) {
+        return pen;
+    }
+    for (i = 0; i < n; i++) {
+        GetRGB32(c->cm, (ULONG)i, 1, v);
+        pal[i] = ((v[0] >> 8) & 0xFF0000u) | ((v[1] >> 16) & 0xFF00u) | (v[2] >> 24);
+    }
+    for (i = 0; i < 3; i++) {
+        if (c->tok[rest[i]] != rgb && (p = aa_pen(c, c->tok[rest[i]])) >= 0 && p < n) { /* a token equal to rgb would recurse for ever */
+            avoid[na++] = pal[p];
+        }
+    }
+    if (text != rgb && (p = aa_pen(c, text)) >= 0 && p < n) {
+        text = pal[p]; /* the colour the text really gets */
+    }
+    pick = mui_theme_distinct_pen(pal, (uint32_t)n, (int)pen, rgb, avoid, (uint32_t)na, text);
+    if (pick < 0 || pal[pick] == pal[pen] || (p = obtain(c->cm, pal[pick])) < 0) {
+        return pen; /* already apart, or no other readable colour: the pen the screen gave */
+    }
+    ReleasePen(c->cm, (ULONG)pen);
+    return p;
+}
+
 static LONG aa_pen(aa_ctx* c, uint32_t rgb) {
     int i;
+    LONG pen;
     for (i = 0; i < c->npens; i++) {
         if (c->pen_rgb[i] == rgb) {
             return c->pen[i];
@@ -233,8 +270,18 @@ static LONG aa_pen(aa_ctx* c, uint32_t rgb) {
     if (c->npens >= AA_MAX_PENS) {
         return -1;
     }
+    pen = obtain(c->cm, rgb);
+    if (!c->tc && rgb == c->tok[SEL_GUI_TOKEN_SURFACE_PRESSED]) {
+        pen = aa_state_pen(c, rgb, pen); /* may add the resting faces to the table, so the slot is taken after it */
+    }
+    if (c->npens >= AA_MAX_PENS) {
+        if (pen >= 0) {
+            ReleasePen(c->cm, (ULONG)pen);
+        }
+        return -1;
+    }
     c->pen_rgb[c->npens] = rgb;
-    c->pen[c->npens] = obtain(c->cm, rgb);
+    c->pen[c->npens] = pen;
     return c->pen[c->npens++];
 }
 
