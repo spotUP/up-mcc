@@ -986,6 +986,12 @@ static ULONG aalist_dragquery(struct IClass* cl, Object* obj, struct MUIP_DragQu
     return DoSuperMethodA(cl, obj, (Msg)m);
 }
 
+/* The pointer's window y during a drag. MUIM_DragReport/DragDrop x,y are not in the _mtop frame on MUI 3.8 (owner rig 7: rows landed
+ * off the pointer), so read the pointer itself: Screen->MouseY is always current, Window->MouseY only for the active window. */
+static LONG aalist_drag_y(Object* obj) {
+    return (LONG)_screen(obj)->MouseY - _window(obj)->TopEdge;
+}
+
 /* The row a sortable drag at window y lands on: past the rows, the last one below them, the first above. */
 static long aalist_drop_row(Object* obj, aalist_data* d, LONG y) {
     long r = mui_aa_list_row_at(&d->m, (int)(y - _mtop(obj)) - aalist_title_h(d), d->first, d->count);
@@ -1017,7 +1023,7 @@ static ULONG aalist_dragreport(struct IClass* cl, Object* obj, struct MUIP_DragR
     if (!m->update) {
         return MUIV_DragReport_Refresh;
     }
-    aalist_set_mark(obj, d, aalist_drop_row(obj, d, m->y));
+    aalist_set_mark(obj, d, aalist_drop_row(obj, d, aalist_drag_y(obj)));
     return MUIV_DragReport_Continue;
 }
 
@@ -1075,11 +1081,11 @@ static ULONG aalist_dragdrop(struct IClass* cl, Object* obj, struct MUIP_DragDro
     }
     aalist_set_mark(obj, d, -1);
     if (!d->mui) { /* the rows belong to the owner (UP-Listtree): it moves them */
-        d->drop_y = m->y;
-        set(obj, UPA_List_DropY, (ULONG)m->y);
+        d->drop_y = aalist_drag_y(obj);
+        set(obj, UPA_List_DropY, (ULONG)d->drop_y);
         return 0;
     }
-    r = aalist_drop_row(obj, d, m->y);
+    r = aalist_drop_row(obj, d, aalist_drag_y(obj));
     if (d->active >= 0 && r >= 0 && r != d->active) {
         DoMethod(obj, MUIM_List_Move, (ULONG)d->active, (ULONG)r);
     }
