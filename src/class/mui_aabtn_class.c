@@ -252,7 +252,13 @@ static ULONG aabtn_draw(struct IClass* cl, Object* obj, struct MUIP_Draw* msg) {
     cw = (icon != AABTN_NO_ICON ? d->m.icon_px : 0) + (icon != AABTN_NO_ICON && tw > 0 ? d->m.icon_gap : 0) + tw;
     x = l + mui_aa_btn_content_x(d->align, w, cw, d->m.pad_x);
     if (icon != AABTN_NO_ICON) {
-        aabtn_icon(d, rp, icon, x, t + (h - d->m.icon_h) / 2, d->m.icon_px, d->m.icon_h, face, text);
+        int iy = t + (h - d->m.icon_h) / 2, ib[4];
+        /* icon-only: the glyph's ink box is centred in the face on both axes (the left-aligned cell put the "x" off centre in its circle) */
+        if (d->icon_only && aa_icon_ink(icon, icon == AABTN_DATA_ICON ? d->data : NULL, d->m.icon_px, d->m.icon_h, ib)) {
+            x = l + (w - (ib[2] - ib[0] + 1)) / 2 - ib[0];
+            iy = t + (h - (ib[3] - ib[1] + 1)) / 2 - ib[1];
+        }
+        aabtn_icon(d, rp, icon, x, iy, d->m.icon_px, d->m.icon_h, face, text);
         x += d->m.icon_px + d->m.icon_gap;
     }
     if (tw > 0) {

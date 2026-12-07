@@ -38,9 +38,6 @@ struct Library* MUIMasterBase;
 #ifndef MUIA_Window_Borderless
 #define MUIA_Window_Borderless 0x80429d2bUL
 #endif
-#ifndef MUIA_Window_InputEvent
-#define MUIA_Window_InputEvent 0x804247d8UL
-#endif
 #define DEMO_STACK_BYTES 49152UL /* I1343: MUI 5 warns below 32000; libnix does not honour a __stack cookie in this build */
 /* I1352: every failure shows a requester that names the cause and the fix, then the demo exits with rc 20 (the [ERROR] line
  * stays for the rig). muimaster is open when a MUI_Request would work, but the demo fails exactly when MUI is the problem,
@@ -870,11 +867,11 @@ static int demo_body(int argc, char** argv) {
         } else {
             DoMethod(win, MUIM_Notify, MUIA_Window_CloseRequest, TRUE, (ULONG)app, 2UL, MUIM_Application_ReturnID,
                      (ULONG)MUIV_Application_ReturnID_Quit);
-            /* no close gadget on a borderless window: Esc quits (Ctrl-C still does from a shell) */
+            /* no close gadget on a borderless window: the close button quits, Esc too (the UP-Panel grip root sends the close request;
+             * Ctrl-C still does from a shell) */
             if (quit_btn != NULL) {
                 DoMethod(quit_btn, MUIM_Notify, MUIA_Pressed, FALSE, (ULONG)app, 2UL, MUIM_Application_ReturnID, (ULONG)MUIV_Application_ReturnID_Quit);
             }
-            DoMethod(win, MUIM_Notify, MUIA_Window_InputEvent, (ULONG) "esc", (ULONG)app, 2UL, MUIM_Application_ReturnID, (ULONG)MUIV_Application_ReturnID_Quit);
             SetAttrs(win, MUIA_Window_Open, TRUE, TAG_DONE);
             GetAttr(MUIA_Window_Open, win, &is_open);
             if (g_case_tree != NULL && is_open) { /* CASE 19: the laid-out tree width (60 = its minimum, labels cut) */

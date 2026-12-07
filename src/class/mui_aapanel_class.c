@@ -239,6 +239,12 @@ static ULONG aapanel_handle(struct IClass* cl, Object* obj, struct MUIP_HandleEv
         aapanel_drag_end(d, NULL);
         return MUI_EventHandlerRC_Eat;
     }
+    /* The grip panel is the chrome of a borderless window: with no close gadget Esc did nothing on MUI 3.8 (rig 7: neither its
+     * Window Close key nor a MUIA_Window_InputEvent "esc" notify quit UP-Demo), so Esc is the close request here, as on a window with one. */
+    if (im->Class == IDCMP_RAWKEY && im->Code == 0x45u && !(w->Flags & WFLG_CLOSEGADGET)) {
+        set(_win(obj), MUIA_Window_CloseRequest, (ULONG)TRUE);
+        return MUI_EventHandlerRC_Eat;
+    }
     if (im->Class == IDCMP_MOUSEMOVE && d->drag) {
         int ew = w->Width - _width(obj), eh = w->Height - _height(obj); /* the window margin around the root object */
         /* the limits are read on every move, never kept: a page change relayouts and MUI's WindowLimits moves them */
@@ -316,7 +322,7 @@ static ULONG aapanel_setup(struct IClass* cl, Object* obj, Msg msg) {
             LayersBase = OpenLibrary((CONST_STRPTR) "layers.library", 39);
         }
         d->drag = 0;
-        d->ehn.ehn_Priority = 0;
+        d->ehn.ehn_Priority = -1; /* below the children: an active field or a popup list takes its Esc before the panel closes the window */
         d->ehn.ehn_Flags = 0;
         d->ehn.ehn_Object = obj;
         d->ehn.ehn_Class = cl;
