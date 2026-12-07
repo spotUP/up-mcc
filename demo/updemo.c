@@ -840,7 +840,8 @@ static int demo_body(int argc, char** argv) {
             }
         }
         if (root != NULL) {
-            content = root;
+            /* every CASE gets the title row too: the borderless window has no close gadget, and Esc alone was not found */
+            content = quit_btn != NULL ? root : box(FALSE, title_row(&quit_btn), root, NULL, NULL, NULL, NULL);
             /* borderless like the other UP apps (UpRough ui_amiga.c shell window): an UP-Panel Popup root, no Intuition gadgets; it resizes from its grip */
             root = MUI_NewObject((char*)"UP-Panel.mcc", UPA_Panel_Role, (ULONG)UPV_Panel_Role_Surface, UPA_Panel_Popup, (ULONG)TRUE, UPA_Panel_SizeGrip, (ULONG)TRUE,
                                  MUIA_Group_Child, (ULONG)content, TAG_DONE);
