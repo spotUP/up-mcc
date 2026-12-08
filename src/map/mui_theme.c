@@ -105,10 +105,17 @@ const char* const* mui_font_files(void) {
 static char g_request_path[256];
 static uint32_t g_requests;
 
-void mui_theme_resolve(txt_theme* t, const char* env_path, const char* launch_arg) {
+int mui_theme_resolve(txt_theme* t, const char* env_path, const char* launch_arg) {
+    int r;
     txt_theme_default(t);
-    mui_theme_load(t, env_path, g_request_path[0] != '\0' ? g_request_path : launch_arg);
+    r = theme_apply_file(t, env_path);
+    r |= theme_apply_file(t, g_request_path[0] != '\0' ? g_request_path : launch_arg) << 1;
     snprintf(g_font_theme, sizeof g_font_theme, "%s", t->font_file);
+    return r;
+}
+
+void mui_theme_request_clear(void) {
+    g_request_path[0] = '\0';
 }
 
 int mui_theme_request(const char* env_path, const char* path) {

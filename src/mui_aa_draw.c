@@ -356,6 +356,48 @@ static uint32_t ctx_bg(const aa_ctx* c) {
     return mui_aa_parent_rgb(c->tok, -1);
 }
 
+/* The context's palette. Library build: OpenMUI 0x516 (MUICFG_Theme, per application; MUI 3.8 has no such item) names an Up Rough
+ * theme: its tokens. No Up Rough theme and no user theme in the store (up_theme_user): the colour tokens come from the MUI pens of
+ * this object, so the UP classes follow the MUI look. The static build keeps its own store tokens. */
+static void ctx_tokens(aa_ctx* c) {
+#ifdef UP_DRAW_LIBRARY
+    static const struct {
+        uint8_t tok, pen;
+    } map[] = {
+        {SEL_GUI_TOKEN_TEXT, MPEN_TEXT},
+        {SEL_GUI_TOKEN_ACCENT_TEXT, MPEN_TEXT},
+        {SEL_GUI_TOKEN_TEXT_MUTED, MPEN_HALFSHADOW},
+        {SEL_GUI_TOKEN_TEXT_DISABLED, MPEN_HALFSHADOW},
+        {SEL_GUI_TOKEN_DIVIDER, MPEN_HALFSHADOW},
+        {SEL_GUI_TOKEN_BACKGROUND, MPEN_BACKGROUND},
+        {SEL_GUI_TOKEN_SURFACE, MPEN_BACKGROUND},
+        {SEL_GUI_TOKEN_PANEL, MPEN_BACKGROUND},
+        {SEL_GUI_TOKEN_SURFACE_RAISED, MPEN_BACKGROUND},
+        {SEL_GUI_TOKEN_TRACK, MPEN_BACKGROUND},
+        {SEL_GUI_TOKEN_SURFACE_HOVER, MPEN_HALFSHINE},
+        {SEL_GUI_TOKEN_SURFACE_PRESSED, MPEN_FILL},
+        {SEL_GUI_TOKEN_ACCENT, MPEN_FILL},
+        {SEL_GUI_TOKEN_FOCUS_RING, MPEN_FILL},
+        {SEL_GUI_TOKEN_HEADER_TINT, MPEN_FILL},
+        {SEL_GUI_TOKEN_FRAME, MPEN_SHADOW},
+        {SEL_GUI_TOKEN_HOVER_LIGHT, MPEN_SHINE},
+    };
+    ULONG theme = 0, v[3];
+    unsigned i;
+    int up_rough = up_theme_follow_mui(DoMethod(c->obj, MUIM_GetConfigItem, 0x516UL, (ULONG)(uintptr_t)&theme) ? (const char*)(uintptr_t)theme : NULL);
+    memcpy(c->tok, mui_theme_tokens(), sizeof c->tok);
+    if (up_rough || up_theme_user() || _pens(c->obj) == NULL) {
+        return;
+    }
+    for (i = 0; i < sizeof map / sizeof map[0]; i++) {
+        GetRGB32(c->cm, (ULONG)_pens(c->obj)[map[i].pen], 1, v);
+        c->tok[map[i].tok] = ((v[0] >> 8) & 0xFF0000u) | ((v[1] >> 16) & 0xFF00u) | (v[2] >> 24);
+    }
+#else
+    memcpy(c->tok, mui_theme_tokens(), sizeof c->tok);
+#endif
+}
+
 void aa_setup(Object* obj, aa_ctx* c, const uint32_t* rgb, int n) {
     int i, depth;
     if (c->linked) {
@@ -368,14 +410,6 @@ void aa_setup(Object* obj, aa_ctx* c, const uint32_t* rgb, int n) {
     g_ctx_list = c;
     c->linked = 1;
     LIST_UNLOCK();
-#ifdef UP_DRAW_LIBRARY
-    {
-        /* OpenMUI 0x516 (MUICFG_Theme): UP classes follow an Up Rough theme picked in the MUI prefs. MUI 3.8 has no such item. */
-        ULONG theme = 0;
-        up_theme_follow_mui(DoMethod(obj, MUIM_GetConfigItem, 0x516UL, (ULONG)(uintptr_t)&theme) ? (const char*)(uintptr_t)theme : NULL);
-    }
-#endif
-    memcpy(c->tok, mui_theme_tokens(), sizeof c->tok);
 #if defined(UP_CLASS_LIBRARY) || defined(UP_DRAW_LIBRARY)
     /* I685n: a recolour started in another process (the prefs Save) reaches this object through the registry of up-mcc.library. */
     retheme_hook_init();
@@ -383,6 +417,7 @@ void aa_setup(Object* obj, aa_ctx* c, const uint32_t* rgb, int n) {
 #endif
     c->scr = _screen(obj);
     c->cm = c->scr->ViewPort.ColorMap;
+    ctx_tokens(c);
     depth = (int)GetBitMapAttr(c->scr->RastPort.BitMap, BMA_DEPTH);
     /* I685e1: the screen's pixel shape from its DrawInfo (valid MUIM_Setup..MUIM_Cleanup, as this context); no display database call per object. */
     c->aspect_q8 = _dri(obj) != NULL ? up_pixel_aspect_q8((int)_dri(obj)->dri_Resolution.X, (int)_dri(obj)->dri_Resolution.Y) : 256;
@@ -856,7 +891,7 @@ static void ctx_release_pens(aa_ctx* c) {
 
 static void ctx_retheme(aa_ctx* c) {
     ctx_release_pens(c);
-    memcpy(c->tok, mui_theme_tokens(), sizeof c->tok);
+    ctx_tokens(c);
     c->bg_rgb = ctx_bg(c);
     if (aa_live(c->obj)) {
         aa_redraw(c->obj, MADF_DRAWOBJECT);

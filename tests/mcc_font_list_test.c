@@ -38,6 +38,9 @@ static int test_order(const char* tmp) {
 
     CHECK(mui_font_file_add("A:one.ttf") == 0 && mui_font_file_add("A:two.ttf") == 0 && mui_font_file_add("A:one.ttf") == 0, "add");
     CHECK(mui_font_file_add("") == -1 && mui_font_file_add(NULL) == -1, "empty add accepted");
+    CHECK(mui_theme_resolve(&th, NULL, tmp) == 2, "launch theme not reported as bit 1");
+    CHECK(mui_theme_resolve(&th, tmp, NULL) == 1, "env theme not reported as bit 0");
+    CHECK(mui_theme_resolve(&th, "no/such.theme", NULL) == 0, "missing env theme reported as read");
     mui_theme_resolve(&th, NULL, tmp);
     CHECK(strcmp(th.font_file, "DH0:Fonts/Theme.ttf") == 0, "theme key parsed as '%s'", th.font_file);
     l = mui_font_files();

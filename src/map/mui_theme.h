@@ -76,7 +76,10 @@ int mui_theme_load(txt_theme* t, const char* env_path, const char* arg_path);
  * one place the tokens of a window open are decided: built-in, then env_path, then the remembered request path, else launch_arg
  * (--theme), over it. mui_theme_requests counts accepted requests (sentinel). */
 int mui_theme_request(const char* env_path, const char* path);
-void mui_theme_resolve(txt_theme* t, const char* env_path, const char* launch_arg);
+/* Returns bit 0 when env_path was read, bit 1 when the request path or launch_arg was read (0: built-in tokens only).
+ * mui_theme_request_clear forgets the remembered request path (the next resolve reads env_path only). */
+int mui_theme_resolve(txt_theme* t, const char* env_path, const char* launch_arg);
+void mui_theme_request_clear(void);
 
 /* I685e2: the TrueType font search list (design 4 and 8.4, AA_SetFontFile). The host adds its own paths with mui_font_file_add
  * (append semantics, up to 4, duplicates ignored; returns 0, or -1 for an empty, too long path or a full list). The list returned by

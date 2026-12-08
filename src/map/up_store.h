@@ -25,7 +25,10 @@ void up_registry_init(void); /* library open: sets up the lock */
  * OpenLibrary): the ENV theme file is read once, on the first UP_ThemeTokens call from a DOS process. env_path NULL: ENV:UP-MCC/theme. */
 void up_lib_init(const char* env_path);
 /* OpenMUI theme name (MUICFG_Theme 0x516, NULL: none) -> UP-MCC token theme; lib/support_lib.c. */
-void up_theme_follow_mui(const char* name);
+int up_theme_follow_mui(const char* name);
+/* 1 when the store holds a user theme (ENV:UP-MCC/theme, an app's UP_ThemeLoad or UP_ThemeSetTokens), 0 for built-in tokens or a
+ * followed OpenMUI Up Rough theme. With 0 and no Up Rough MUI theme, the draw context takes its colours from the MUI pens. */
+int up_theme_user(void);
 /* The once flag, under the store lock (up_store.c). arm: pending; take: 1 for exactly one caller while pending, then 0; cancel: an
  * explicit load/reload/set-tokens makes the lazy load moot. pending: 1 while armed and not yet taken. */
 void up_store_lazy_arm(void);
