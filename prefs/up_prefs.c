@@ -3,7 +3,8 @@
  * radius and a reset button. Configuration to gadgets reads the theme in force (built-in, then ENV:UP-MCC/theme); gadgets to
  * configuration writes ENV:UP-MCC/theme and ENVARC:UP-MCC/theme through txt_theme_write (the one writer, beside the one parser) and
  * calls UP_ThemeReload. The gadget/token mapping is src/map/up_prefs_map.c, host-tested (ctest mcc-prefs-*).
- * MUI calls GadgetsToConfig for both Use and Save and the page cannot tell them apart, so both files are written every time.
+ * MUI calls GadgetsToConfig for both Use and Save and the page cannot tell them apart, so both files are written together: only when
+ * the page was edited, and the built-in tokens delete them instead (no user theme, the classes follow MUI).
  * OpenMUI's global.prefs is never written here: the OpenMUI look is chosen in the OpenMUI preferences (System page, Theme). */
 #if defined(__amigaos__) || defined(AMIGA)
 
@@ -44,6 +45,7 @@ extern struct Library* UPMCCBase;
 typedef struct prefs_data {
     Object *file, *accent, *surface, *text, *background, *radius;
     txt_theme th; /* the full token set the page edits; the five gadgets overlay it */
+    uint32_t saved[SEL_GUI_TOKEN_COUNT]; /* the tokens in the theme file (or built-in) at ConfigToGadgets and after a write */
 } prefs_data;
 
 static struct MUI_CustomClass* g_class;
@@ -151,6 +153,7 @@ static int page_to_tokens(prefs_data* d, uint32_t* tok) {
 static ULONG prefs_config_to_gadgets(struct IClass* cl, Object* obj) {
     prefs_data* d = INST_DATA(cl, obj);
     mui_theme_resolve(&d->th, PREFS_ENV_FILE, NULL);
+    memcpy(d->saved, d->th.token, sizeof d->saved);
     tokens_to_page(d);
     return 0;
 }
@@ -198,13 +201,22 @@ static ULONG prefs_gadgets_to_config(struct IClass* cl, Object* obj) {
     if (page_to_tokens(d, out.token) != 0) {
         return 0; /* a malformed colour keeps the files as they were */
     }
-    n = txt_theme_write(&out, text, sizeof text);
-    if (n < 0) {
-        return 0;
+    if (mui_theme_tokens_default(out.token)) {
+        /* built-in tokens: no user theme, the classes follow MUI (OpenMUI Prefs saves every opened page, Stock included) */
+        (void)DeleteFile((CONST_STRPTR)PREFS_ENV_FILE);
+        (void)DeleteFile((CONST_STRPTR)PREFS_ENVARC_FILE);
+    } else if (memcmp(out.token, d->saved, sizeof d->saved) == 0) {
+        return 0; /* page not edited since it was loaded: the files stay as they are */
+    } else {
+        n = txt_theme_write(&out, text, sizeof text);
+        if (n < 0) {
+            return 0;
+        }
+        write_theme_file(PREFS_ENV_DIR, PREFS_ENV_FILE, text, (size_t)n);
+        write_theme_file(PREFS_ENVARC_DIR, PREFS_ENVARC_FILE, text, (size_t)n);
     }
-    write_theme_file(PREFS_ENV_DIR, PREFS_ENV_FILE, text, (size_t)n);
-    write_theme_file(PREFS_ENVARC_DIR, PREFS_ENVARC_FILE, text, (size_t)n);
     d->th = out;
+    memcpy(d->saved, out.token, sizeof d->saved);
     /* The library's store, shared by every process: UP_ThemeReload reads the file just written and recolours all registered objects. */
     (void)UP_ThemeReload();
     return 0;
