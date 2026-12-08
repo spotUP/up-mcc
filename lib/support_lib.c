@@ -151,20 +151,21 @@ LONG UP_ThemeSetTokens(const ULONG* rgb, ULONG count) {
 }
 
 /* OpenMUI MUICFG_Theme (0x516) follow, run from aa_setup: a config reload reopens every window, so this runs at config load (each
- * object's MUIM_Setup), never per draw. "Up Rough Dark"/"Up Rough Light" load the matching UP-MCC token theme (installed in
+ * object's MUIM_Setup), never per draw. "Up Rough Dark"/"Up Rough Light" (and their Lowres variants) load the matching UP-MCC token theme (installed in
  * ENV:UP-MCC/ by Install-UP-MCC). Leaving an Up Rough name drops the followed file: the store goes back to ENV:UP-MCC/theme, or to
  * the built-in tokens, which the draw context then replaces with the MUI pens. Returns 1 for an Up Rough name. Equal name: one
  * strcmp. shortcut: g_mui_theme is not locked; two apps setting up at the same moment may load the same theme twice, harmless. */
-static char g_mui_theme[16];
+static char g_mui_theme[32];
 
 int up_theme_follow_mui(const char* name) {
     const char* file = NULL;
     if (name == NULL) {
         name = "";
     }
-    if (strcmp(name, "Up Rough Dark") == 0) {
+    /* the Lowres variants differ only in MUI frames and fonts; the up-mcc look is the same theme */
+    if (strcmp(name, "Up Rough Dark") == 0 || strcmp(name, "Up Rough Dark Lowres") == 0) {
         file = "ENV:UP-MCC/Dark.theme";
-    } else if (strcmp(name, "Up Rough Light") == 0) {
+    } else if (strcmp(name, "Up Rough Light") == 0 || strcmp(name, "Up Rough Light Lowres") == 0) {
         file = "ENV:UP-MCC/Light.theme";
     }
     if (strcmp(file != NULL ? name : "", g_mui_theme) == 0) {
