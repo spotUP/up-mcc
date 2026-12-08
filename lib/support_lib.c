@@ -105,7 +105,7 @@ static void lazy_load(void) {
     if (!up_store_lazy_pending() || !is_process() || !up_store_lazy_take()) {
         return;
     }
-    g_theme_user = mui_theme_resolve(&th, g_lazy_env, NULL) & 1;
+    g_theme_user = (mui_theme_resolve(&th, g_lazy_env, NULL) & 1) && !mui_theme_tokens_default(th.token);
     mui_theme_tokens_set(th.token);
 }
 
@@ -119,7 +119,8 @@ LONG UP_ThemeReload(void) {
     int r;
     up_store_lazy_cancel();
     r = mui_theme_resolve(&th, UP_THEME_ENV, NULL);
-    g_theme_user = (r & 1) || ((r & 2) && !g_following);
+    /* an ENV file holding the built-in tokens (an untouched prefs page saved by older up-mcc) is no user theme */
+    g_theme_user = ((r & 1) && !mui_theme_tokens_default(th.token)) || ((r & 2) && !g_following);
     mui_theme_tokens_set(th.token);
     retheme();
     return 0;

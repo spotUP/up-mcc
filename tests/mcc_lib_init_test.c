@@ -52,6 +52,21 @@ int main(int argc, char** argv) {
     CHECK(UP_ThemeReload() == 0, "reload failed");
     CHECK(up_store_lazy_pending() == 0, "UP_ThemeReload did not set the once flag");
     CHECK(memcmp(UP_ThemeTokens(), def.token, sizeof def.token) == 0, "missing ENV file did not give the defaults");
+    /* a user theme file counts as a user theme; one holding the built-in tokens does not (Stock look in OpenMUI, 2026-12-08) */
+    up_lib_init(argv[1]);
+    CHECK(up_theme_user() == 1, "Light theme file not a user theme");
+    {
+        char text[4096];
+        const char* path = "mcc_lib_init_default.theme";
+        int n = txt_theme_write(&def, text, sizeof text);
+        FILE* f = fopen(path, "w");
+        CHECK(n > 0 && f != NULL, "cannot write %s", path);
+        fwrite(text, 1, (size_t)n, f);
+        fclose(f);
+        up_lib_init(path);
+        CHECK(up_theme_user() == 0, "a theme file with the built-in tokens counts as a user theme");
+        remove(path);
+    }
     printf("mcc-lib-init OK\n");
     return 0;
 }

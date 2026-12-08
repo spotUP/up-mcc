@@ -80,6 +80,8 @@ int mui_theme_request(const char* env_path, const char* path);
  * mui_theme_request_clear forgets the remembered request path (the next resolve reads env_path only). */
 int mui_theme_resolve(txt_theme* t, const char* env_path, const char* launch_arg);
 void mui_theme_request_clear(void);
+/* 1 when tokens equal the built-in tokens (txt_theme_default): such a theme file is no user choice, the classes follow MUI. */
+int mui_theme_tokens_default(const uint32_t* tokens);
 
 /* I685e2: the TrueType font search list (design 4 and 8.4, AA_SetFontFile). The host adds its own paths with mui_font_file_add
  * (append semantics, up to 4, duplicates ignored; returns 0, or -1 for an empty, too long path or a full list). The list returned by
