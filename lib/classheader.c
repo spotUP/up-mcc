@@ -50,7 +50,7 @@ struct Library* sel_mui_GfxBase; /* the package rename of the graphics base (src
 struct Library* IntuitionBase;
 struct Library* DOSBase;
 struct Library* MUIMasterBase;
-struct Library* UPMCCBase; /* up-mcc.library, version UP_LIB_VERSION (3 since U6: UP_SetLogHook, UP_DrawBar) */
+struct Library* UPMCCBase; /* up-mcc.library, version UP_LIB_VERSION (3 since U6: UP_SetLogHook, UP_DrawBar; 4: UP_ThemeActive) */
 
 /* libnix's stdio start-up (pulled in by the theme store's fopen / snprintf) names exit(); a library never exits a process. */
 void exit(int code) {
@@ -98,7 +98,10 @@ static int store_attach(void* key, void* obj, void* app, void* hook) {
 static int store_detach(void* key) {
     return (int)UP_ThemeDetach(key);
 }
-static const up_store_ops g_store_ops = {store_tokens, store_set, store_attach, store_detach};
+static int store_active(void) {
+    return UP_ThemeActive() != 0;
+}
+static const up_store_ops g_store_ops = {store_tokens, store_set, store_attach, store_detach, store_active};
 
 /* I685k: the class is created with this wrapper instead of its own dispatcher. A GET of UPA_Shared_Origin is answered here with the
  * library base (src/map/up_origin.c) for every class at once; everything else runs the class's own dispatcher unchanged. The asm

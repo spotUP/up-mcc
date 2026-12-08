@@ -38,6 +38,9 @@ static ULONG aatitle_new(struct IClass* cl, Object* obj, struct opSet* msg) {
      * background is the SURFACE paper: the nearest pen on a pen screen, the exact colour through MUIM_DrawBackground on truecolour */
     struct TagItem def[] = {{MUIA_Background, (ULONG)g_bg_spec}, {TAG_MORE, (ULONG)(uintptr_t)msg->ops_AttrList}};
     mui_theme_bg_spec(mui_theme_tokens()[SEL_GUI_TOKEN_SURFACE], g_bg_spec, sizeof g_bg_spec);
+    if (!mui_theme_active()) {
+        def[0].ti_Tag = TAG_IGNORE; /* no theme: the MUI background */
+    }
     struct opSet ns = *msg;
     ns.ops_AttrList = def;
     return DoSuperMethodA(cl, obj, (Msg)&ns);

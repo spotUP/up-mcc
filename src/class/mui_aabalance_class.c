@@ -117,7 +117,8 @@ static Object* aabal_stock(void) {
     uint32_t box, line;
     mui_aa_balance_rgb(mui_theme_tokens(), &box, &line);
     mui_theme_bg_spec(box, g_bg_spec, sizeof g_bg_spec);
-    return MUI_NewObject((char*)MUIC_Balance, MUIA_Frame, (ULONG)MUIV_Frame_None, MUIA_Background, (ULONG)g_bg_spec, TAG_DONE);
+    return MUI_NewObject((char*)MUIC_Balance, MUIA_Frame, (ULONG)MUIV_Frame_None,
+                         mui_theme_active() ? (ULONG)MUIA_Background : (ULONG)TAG_IGNORE, (ULONG)g_bg_spec, TAG_DONE);
 }
 
 Object* UP_NewBalance(const struct TagItem* tags) {

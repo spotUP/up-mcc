@@ -44,6 +44,10 @@ void mui_theme_tokens_set(const uint32_t* tokens) {
     }
 }
 
+int mui_theme_active(void) {
+    return 1;
+}
+
 const uint32_t* mui_theme_tokens(void) {
     if (!g_tokens_set) {
         txt_theme_default(&g_tokens_theme);

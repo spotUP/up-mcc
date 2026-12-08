@@ -19,6 +19,9 @@ const ULONG* UP_ThemeTokens(void);
 LONG UP_ThemeAttach(void* key, void* obj, void* app, void* hook);
 LONG UP_ThemeDetach(void* key);
 ULONG UP_ThemeObjects(void);
+/* UP_ThemeActive() (version 4): 1 when theme tokens are in force (ENV:UP-MCC/theme, an app's UP_ThemeLoad or UP_ThemeSetTokens, or
+ * an Up Rough theme picked in the OpenMUI preferences); 0 when the classes draw with the MUI pens and set no theme backgrounds. */
+ULONG UP_ThemeActive(void);
 /* UP_IconFind(name): index of the baked Lucide icon ("play"), usable with UPA_Button_Icon; -1 when unknown. */
 LONG UP_IconFind(STRPTR name);
 /* UP_SetFontFile(path): append a TrueType file to the font search list (up to 4, duplicates ignored), then reset the font probe

@@ -1588,6 +1588,28 @@
 *
 ******/
 
+/****** up-mcc.library/UP_ThemeActive ******
+*
+*   NAME
+*       UP_ThemeActive -- up-mcc.library function (version 4)
+*
+*   SYNOPSIS
+*       active = UP_ThemeActive()
+*       D0
+*
+*   FUNCTION
+*       Whether theme tokens are in force: ENV:UP-MCC/theme was read, an application called UP_ThemeLoad or UP_ThemeSetTokens,
+*       or an Up Rough theme is picked in the OpenMUI preferences. Without one the UP- classes draw with the MUI pens and set no
+*       theme backgrounds (UP-Window, UP-Panel, UP-Title, UP-Balance), so they look like the rest of the MUI program.
+*
+*   RESULT
+*       1 when a theme is in force, else 0.
+*
+*   SEE ALSO
+*       UP_ThemeLoad, UP_ThemeSetTokens, <mcc/up_lib.h>
+*
+******/
+
 /****** up-mcc.library/UP_Log ******
 *
 *   NAME

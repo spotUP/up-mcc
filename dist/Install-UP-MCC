@@ -85,6 +85,7 @@
 (complete 60)
 
 ; Themes: the permanent copy in ENVARC:UP-MCC/ and the live copy in ENV:UP-MCC/ (the classes read ENV:UP-MCC/theme).
+; No ENV:UP-MCC/theme is written: without one the UP classes draw with the MUI pens until the user picks a theme.
 (makedir "ENVARC:UP-MCC")
 (makedir "ENV:UP-MCC")
 
@@ -104,13 +105,6 @@
 )
 
 (complete 70)
-
-(if (= 0 (exists "ENVARC:UP-MCC/theme" (noreq)))
-  (
-    (copyfiles (source (tackon #src "Themes/Dark.theme")) (dest "ENVARC:UP-MCC") (newname "theme"))
-    (copyfiles (source (tackon #src "Themes/Dark.theme")) (dest "ENV:UP-MCC") (newname "theme"))
-  )
-)
 
 ; GadgetSkin (Up Rough Release Dropper archive only): window gadget art. It starts from SYS:WBStartup, which runs after all of
 ; S:User-Startup, so screen pens set there (UP-Term Patina-Pens) cannot overwrite its frame pens. No User-Startup line is written.

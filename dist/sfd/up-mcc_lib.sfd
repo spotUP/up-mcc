@@ -1,4 +1,4 @@
-==id $Id: up-mcc_lib.sfd 3.0 (26.11.2026) $
+==id $Id: up-mcc_lib.sfd 4.0 (08.12.2026) $
 * UP- MUI class package support library (design 2026-11-06-mui-mcc-package.md section 8.4). Table order = the ADDTABL order in lib/support_libheader.c.
 ==base _UPMCCBase
 ==basetype struct Library *
@@ -36,4 +36,6 @@ VOID UP_TipDrop(APTR obj) (a0)
 VOID UP_SetLogHook(APTR hook) (a0)
 * Version 3: the UP-Scroller bar (UP-Scroller, UP-TextArea).
 LONG UP_DrawBar(APTR ctx, APTR rp, APTR bar) (a0,a1,a2)
+* Version 4: 1 when the theme tokens are in force, 0 when the classes follow the MUI look.
+ULONG UP_ThemeActive() ()
 ==end

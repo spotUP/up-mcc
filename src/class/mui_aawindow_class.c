@@ -31,7 +31,7 @@ static char g_win_bg_spec[40]; /* MUIA_Background string; MUI keeps the pointer,
 /* the theme window background on a window's root object */
 static void aawindow_theme_root(Object* root) {
     const uint32_t* tok = mui_theme_tokens();
-    if (root == NULL || tok == NULL) {
+    if (root == NULL || tok == NULL || !mui_theme_active()) { /* no theme: MUI's window background */
         return;
     }
     mui_theme_bg_spec(tok[SEL_GUI_TOKEN_BACKGROUND], g_win_bg_spec, sizeof g_win_bg_spec); /* MUI_TH_WINDOW's face */

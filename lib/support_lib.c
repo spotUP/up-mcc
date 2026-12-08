@@ -182,6 +182,12 @@ int up_theme_follow_mui(const char* name) {
     return file != NULL;
 }
 
+/* 1 when the store tokens are in force: a user theme (up_theme_user) or a followed Up Rough OpenMUI theme. 0: the classes follow MUI.
+ * shortcut: the followed name is the last one any app set up with, not the caller's app; per-app needs an object, see ctx_tokens. */
+ULONG UP_ThemeActive(void) {
+    return up_theme_user() || g_mui_theme[0] != 0;
+}
+
 const ULONG* UP_ThemeTokens(void) {
     lazy_load();
     return (const ULONG*)(const void*)mui_theme_tokens();

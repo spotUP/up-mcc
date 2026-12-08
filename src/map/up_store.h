@@ -43,6 +43,7 @@ typedef struct up_store_ops {
     int (*set_tokens)(const uint32_t* rgb, uint32_t count);
     int (*attach)(void* key, void* obj, void* app, void* hook);
     int (*detach)(void* key);
+    int (*active)(void); /* NULL: always active */
 } up_store_ops;
 
 typedef struct up_store_client {

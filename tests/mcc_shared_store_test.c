@@ -34,7 +34,7 @@ static int h_attach(void* key, void* obj, void* app, void* hook) {
 static int h_detach(void* key) {
     return (int)UP_ThemeDetach(key);
 }
-static const up_store_ops g_lib_ops = {h_tokens, h_set, h_attach, h_detach};
+static const up_store_ops g_lib_ops = {h_tokens, h_set, h_attach, h_detach, NULL};
 
 int main(void) {
     up_store_client a, b;

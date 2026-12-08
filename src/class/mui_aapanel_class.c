@@ -544,7 +544,7 @@ static ULONG aapanel_new_by_name(struct IClass* cl, Object* obj, struct opSet* o
     mui_theme_bg_spec(mui_aa_panel_rgb(mui_theme_tokens(), role), g_bg_spec[role], sizeof g_bg_spec[role]);
     aapanel_hook_init();
     t = copy;
-    t->ti_Tag = MUIA_Background, (t++)->ti_Data = (ULONG)g_bg_spec[role];
+    t->ti_Tag = mui_theme_active() ? MUIA_Background : TAG_IGNORE, (t++)->ti_Data = (ULONG)g_bg_spec[role]; /* no theme: MUI's */
     t->ti_Tag = MUIA_FillArea, (t++)->ti_Data = (ULONG)FALSE; /* I685w: the draw paints the face; a MUI fill would be the snapped pen */
     t->ti_Tag = MUIA_Frame, (t++)->ti_Data = (ULONG)MUIV_Frame_None;
     t->ti_Tag = MUIA_Group_Spacing, (t++)->ti_Data = 0;
@@ -589,7 +589,9 @@ static ULONG __attribute__((used)) aapanel_dispatch_c(struct IClass* cl, Object*
     switch (msg->MethodID) {
     case OM_NEW: {
         struct opSet* ops = (struct opSet*)msg;
-        if (FindTagItem(MUIA_Background, ops->ops_AttrList) == NULL) {
+        /* by name (no background, not UP_NewPanel's own call, which carries g_layout_hook): build the inner group */
+        if (FindTagItem(MUIA_Background, ops->ops_AttrList) == NULL &&
+            GetTagData(MUIA_Group_LayoutHook, 0, ops->ops_AttrList) != (ULONG)(uintptr_t)&g_layout_hook) {
             int role = (int)GetTagData(UPA_Panel_Role, UPV_Panel_Role_Panel, ops->ops_AttrList);
             if ((unsigned)role < MUI_AA_PANEL_ROLES) {
                 return aapanel_new_by_name(cl, obj, ops, role);
@@ -679,7 +681,8 @@ Object* UP_NewPanel(const struct TagItem* tags) {
         return NULL;
     }
     mui_theme_bg_spec(mui_aa_panel_rgb(tokens, role), g_bg_spec[role], sizeof g_bg_spec[role]);
-    o = NewObject(g_class->mcc_Class, NULL, MUIA_Frame, (ULONG)MUIV_Frame_None, MUIA_Background, (ULONG)g_bg_spec[role], MUIA_FillArea, (ULONG)FALSE,
+    o = NewObject(g_class->mcc_Class, NULL, MUIA_Frame, (ULONG)MUIV_Frame_None,
+                  mui_theme_active() ? (ULONG)MUIA_Background : (ULONG)TAG_IGNORE, (ULONG)g_bg_spec[role], MUIA_FillArea, (ULONG)FALSE,
                   MUIA_Group_Spacing, (ULONG)0, MUIA_Group_LayoutHook, (ULONG)(uintptr_t)&g_layout_hook, MUIA_Group_Child, (ULONG)(uintptr_t)inner,
                   fixed_w > 0 ? (ULONG)MUIA_FixWidth : (ULONG)TAG_IGNORE, (ULONG)fixed_w,
                   fixed_w > 0 ? (ULONG)MUIA_FixHeight : (ULONG)TAG_IGNORE, (ULONG)(fixed_h > 0 ? fixed_h : fixed_w), TAG_DONE);

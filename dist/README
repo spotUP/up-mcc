@@ -39,9 +39,10 @@ Classes
   UP-MCC.mcp        preferences class: edit and save the theme, reload it live in every running program
 
 Theme files and ENV:UP-MCC/
-  A theme file is plain text, one "name = value" line per colour or size. Dark.theme is the built-in default; Light.theme is
-  the light variant. The classes read ENV:UP-MCC/theme at start and again on UP_ThemeReload. The permanent copy lives in
-  ENVARC:UP-MCC/.
+  A theme file is plain text, one "name = value" line per colour or size. Dark.theme and Light.theme ship
+  in ENVARC:UP-MCC/; none is active after install. Without ENV:UP-MCC/theme (and with no Up Rough theme picked in the
+  OpenMUI preferences) the classes draw with the MUI pens. To use one, copy it to ENVARC:UP-MCC/theme and ENV:UP-MCC/theme,
+  or choose it in the UP-MCC preferences. The classes read ENV:UP-MCC/theme at start and again on UP_ThemeReload.
 
 Preferences
   UP-MCC.mcp is a MUI preferences class. Its edits recolour every running program that uses the classes, at once, through
