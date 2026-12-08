@@ -788,6 +788,25 @@
 *
 ******/
 
+/****** UP-List.mcc/UPA_List_DropY ******
+*
+*   NAME
+*       UPA_List_DropY -- attribute of UP-List.mcc
+*
+*   FUNCTION
+*       LONG: window y of the pointer at the last drop of one of the list's own rows, on a row-hook list with MUIA_List_DragSortable. The list does not move the rows itself: its owner reads the y and moves them. Notifies on every drop. UP-Listtree.mcc uses it for DragDropSort.
+*
+*   INPUTS
+*       UPA_List_DropY - access G. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-List.mcc, UP-Listtree.mcc
+*
+******/
+
 /****** UP-List.mcc/UPM_List_Select ******
 *
 *   NAME

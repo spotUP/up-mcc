@@ -131,9 +131,12 @@ int main(void) {
     CHECK(mui_aa_truecolour(24, 0, 0) == 0, "24 bit with no RTG library keeps pens");
     CHECK(mui_aa_truecolour(8, 1, 1) == 0, "8 bit keeps pens even with both libraries");
 
-    /* Tall pixels (aspect 512): a radius 4 corner spans 4 columns but only up_rows(4) = 2 rows; square: 4 rows, as before. */
+    /* Tall pixels (aspect 512): a radius 4 corner spans 4 columns but only up_rows(4) = 2 rows; square: 4 rows, as before. Insets per
+     * row are 1,0 tall and 1,1,0,0 square: the last corner rows round to 0 (row 3 half chord is 3.97 of 4 columns), so the taller
+     * square corner shows as a non-zero inset on row 1, where the tall-pixel corner is already 0. */
     CHECK(mui_aa_round_inset(40, 20, 4, 0, 512) > 0 && mui_aa_round_inset(40, 20, 4, 2, 512) == 0, "tall-pixel corner is 2 rows");
-    CHECK(mui_aa_round_inset(40, 20, 4, 3, 256) > 0, "square corner is 4 rows");
+    CHECK(mui_aa_round_inset(40, 20, 4, 1, 256) > 0 && mui_aa_round_inset(40, 20, 4, 1, 512) == 0, "square corner is taller than tall-pixel");
+    CHECK(mui_aa_round_inset(40, 20, 4, 4, 256) == 0, "square corner ends after 4 rows");
     /* tc = 1: spans go out as exact RGB. */
     memset(&r, 0, sizeof r);
     ops.ctx = &r;
