@@ -41,7 +41,7 @@ jobs:
           VER=${GITHUB_REF_NAME#v}
           cd build/amiga/dist
           gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --generate-notes
-          gh release upload "$GITHUB_REF_NAME" "UP-MCC-$VER.lha" "UP-MCC-$VER.lha.sha256" --clobber
+          gh release upload "$GITHUB_REF_NAME" "UP-MCC-$VER.lha" "UP-MCC-$VER.lha.sha256" UP-MCC.readme --clobber
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
