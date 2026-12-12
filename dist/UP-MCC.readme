@@ -2,13 +2,13 @@ Short:        MUI 3.8 custom classes with a modern flat look
 Author:       spotUP
 Uploader:     spotUP
 Type:         dev/mui
-Version:      1.0
+Version:      4.0
 Architecture: m68k-amigaos >= 3.0.0
 Requires:     MUI 3.8
-URL:          https://github.com/spotUP/selecta
+URL:          https://github.com/spotUP/up-mcc
 Replaces:     -
 
-UP-MCC is a package of sixty-four MUI 3.8 custom classes (UP-Button, UP-Text, UP-Panel, UP-Tabs, UP-Balance, UP-Slider, UP-Progress, UP-Cycle, UP-Field, UP-Scroller, UP-List, UP-Checkmark, UP-Radio, UP-Popstring, UP-Poplist, UP-Numericbutton, UP-Scale, UP-Colorfield, UP-Palette, UP-Image, UP-Menu, UP-Virtgroup, UP-Scrollgroup, UP-Textarea, UP-Rectangle, UP-Floattext, UP-Knob, UP-Levelmeter, UP-Popobject, UP-Popasl, UP-Popscreen, UP-Pendisplay, UP-Poppen, UP-Penadjust, UP-Imagedisplay, UP-Framedisplay, UP-Popimage, UP-Popframe, UP-Imageadjust, UP-Frameadjust, UP-Dirlist, UP-Volumelist, UP-Scrmodelist, UP-Menustrip, UP-Bitmap, UP-Bodychunk, UP-Dtpic, UP-Pixmap, UP-Rawimage, Scrollbutton, Coloradjust, Lamp, Crawling, Register, Title, Listtree, NList, Thebar),
+UP-MCC is a package of seventy-three MUI 3.8 custom classes (Button, Text, Panel, Tabs, Balance, Slider, Progress, Cycle, Field, Scroller, List, Checkmark, Radio, Popstring, Poplist, Numericbutton, Scale, Colorfield, Palette, Image, Menu, Virtgroup, Scrollgroup, Textarea, Rectangle, Floattext, Knob, Levelmeter, Popobject, Popasl, Popscreen, Pendisplay, Poppen, Penadjust, Imagedisplay, Framedisplay, Popimage, Popframe, Imageadjust, Frameadjust, Dirlist, Volumelist, Scrmodelist, Menustrip, Bitmap, Bodychunk, Dtpic, Pixmap, Rawimage, NBitmap, Scrollbutton, Coloradjust, Lamp, Crawling, Register, Title, Window, Application, Flexgroup, Iconimage, Qrcode, Graph, Listtree, NList, NListtree, Thebar, Busy, Hyperlink, HotkeyString, NFloattext, NBalance, NListview, Aboutbox),
 a preferences class (UP-MCC.mcp), the support library up-mcc.library, the Inter font,
 dark and light theme files, programmer headers, AutoDoc files and a demonstration
 program with its source.
@@ -20,4 +20,4 @@ fits a 640x256 screen under MUI 3.8, and sets 48 KB of stack (MUI 5 wants 32000 
 more; give your own MUI programs the same).
 
 Licence: MIT for the package code. Lucide icons: ISC. Inter font: SIL Open Font License 1.1.
-Source: https://github.com/spotUP/selecta
+Source: https://github.com/spotUP/up-mcc
