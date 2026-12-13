@@ -1,0 +1,14 @@
+aa_ink.c, aa_ink.h, aa_ink_rule.h and pen_match.h are byte-identical copies of
+UP-Term render/<file> at commit 492a1969 (github.com/spotUP/UP-Term, MIT).
+Do not edit them here: change UP-Term, then copy the files again and update
+the commit above. `git -C <UP-Term> show <commit>:render/<file> | cmp - <file>`
+checks a copy.
+
+emoji.h and ttf.h are up-mcc shims that declare only what aa_ink needs.
+aa_ink_glue.c holds ce_mix (UP-Term render/emoji.c) and ttf_threshold_at
+(UP-Term render/ttf.c), both copied at 492a1969, and a gcc wrapper for the
+cybergraphics call that aa_ink.h declares in vbcc-only syntax.
+
+Build: aa_ink.c compiles with -DVR_HOST_TEST, which in aa_ink.h only turns the
+vbcc inline library calls into plain prototypes (defined in aa_ink_glue.c), and
+with -DGfxBase=sel_mui_GfxBase (the up-mcc graphics base).

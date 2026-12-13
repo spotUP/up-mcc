@@ -26,6 +26,12 @@
 #include "map/mui_aa_paint.h"
 #include "mui_aa_rtg.h"
 #include "mcc/up.h"
+/* font.antialias = 1 compositing: UP-Term's aa_ink, vendored byte-identical (src/vendor/aa_ink/UPSTREAM). VR_HOST_TEST only makes
+ * aa_ink.h declare its cybergraphics calls as plain prototypes (aa_ink_glue.c defines them for gcc). */
+#define VR_HOST_TEST
+#include "vendor/aa_ink/aa_ink.h"
+#include "vendor/aa_ink/pen_match.h"
+#undef VR_HOST_TEST
 
 /* I1491a: "mcc: Inter font probe N begin|done (PX px[, how])" without libnix snprintf (it costs the class libraries 10 KB of stdio). */
 static char* probe_put(char* o, char* end, const char* s) {
@@ -67,10 +73,6 @@ static void probe_line(char* buf, size_t cap, unsigned long n, int px, const cha
 #define TTE_FontFile 0x6EDA0000UL
 #define TTE_FontSize 0x6EDA0003UL
 #define TTE_Screen 0x6EDA0006UL
-#define TTE_FontAscender 0x6EDA0008UL
-#define TTE_Antialias 0x6EDA000FUL
-#define TTE_Foreground 0x6EDA0018UL
-#define TTE_Background 0x6EDA0019UL
 struct TTE_Pixmap {
     ULONG size, width, height;
     UBYTE* data;
@@ -81,23 +83,14 @@ struct Library* DiskfontBase; /* up_aa_DiskfontBase: proto/diskfont.h declares i
 static struct Library* g_p96;
 static struct Library* g_cgx;
 static int g_rtg_tried;
+/* cybergraphics WriteLUTPixelArray for aa_ink on truecolour, opened only when a context gets AA_TC (font.antialias on). */
+static struct Library* g_ink_cgx;
+static int g_ink_tried;
 static APTR tte_open_font(struct TagItem* tl) {
     return LP1(0x1E, APTR, TT_OpenFontA, struct TagItem*, tl, a0, , TTEngineBase);
 }
-static void tte_set_font(struct RastPort* rp, APTR font) {
-    LP2NR(0x24, TT_SetFont, struct RastPort*, rp, a1, APTR, font, a0, , TTEngineBase);
-}
 static void tte_close_font(APTR font) {
     LP1NR(0x2A, TT_CloseFont, APTR, font, a0, , TTEngineBase);
-}
-static void tte_text(struct RastPort* rp, const char* str, ULONG n) {
-    LP3NR(0x30, TT_Text, struct RastPort*, rp, a1, APTR, (APTR)str, a0, ULONG, n, d0, , TTEngineBase);
-}
-static void tte_set_attrs(struct RastPort* rp, struct TagItem* tl) {
-    LP2NR(0x36, TT_SetAttrsA, struct RastPort*, rp, a1, struct TagItem*, tl, a0, , TTEngineBase);
-}
-static void tte_get_attrs(struct RastPort* rp, struct TagItem* tl) {
-    LP2NR(0x3C, TT_GetAttrsA, struct RastPort*, rp, a1, struct TagItem*, tl, a0, , TTEngineBase);
 }
 static struct TTE_Pixmap* tte_pixmap(APTR font, const char* str, ULONG n) {
     struct TagItem none = {TAG_DONE, 0};
@@ -449,6 +442,10 @@ void aa_setup(Object* obj, aa_ctx* c, const uint32_t* rgb, int n) {
     } else if (depth >= 15) {
         c->backend = AA_TC;
         c->kind = MUI_AA_RAMP_TC;
+        if (c->tc && !g_ink_tried) {
+            g_ink_tried = 1;
+            g_ink_cgx = OpenLibrary((CONST_STRPTR) "cybergraphics.library", 41);
+        }
     } else {
         c->backend = AA_PAL;
         c->kind = depth <= 4 ? MUI_AA_RAMP_AGA : MUI_AA_RAMP_RTG;
@@ -777,11 +774,43 @@ static int cap_dy(aa_ctx* c, Object* obj, int asc) {
     return (aa_text_height(c, obj) - h) / 2 - (asc >= 0 ? asc - h : top);
 }
 
+/* aa_ink's screen hooks for one aa_text call: pens from the context's cache, colours from the screen's colour map. */
+struct ink_bind {
+    aa_ctx* c;
+    struct RastPort* rp;
+};
+static ULONG ink_truecolor(void* u, ULONG rgb) {
+    (void)u;
+    return rgb; /* never asked: truecolour is only passed with cybergraphics, which takes the LUT path */
+}
+static UBYTE ink_nearest_pen(void* u, ULONG rgb) {
+    struct ink_bind* b = (struct ink_bind*)u;
+    LONG pen = aa_pen(b->c, rgb);
+    if (pen < 0) { /* the pen cache is full: the nearest colour the screen has, nothing allocated */
+        pen = FindColor(b->c->cm, ((rgb >> 16) & 0xFF) * 0x01010101UL, ((rgb >> 8) & 0xFF) * 0x01010101UL, (rgb & 0xFF) * 0x01010101UL, -1);
+    }
+    return (UBYTE)pen;
+}
+static ULONG ink_pen_rgb(void* u, UBYTE pen) {
+    ULONG v[3];
+    GetRGB32(((struct ink_bind*)u)->c->cm, pen, 1, v);
+    return ((v[0] >> 8) & 0xFF0000UL) | ((v[1] >> 16) & 0xFF00UL) | (v[2] >> 24);
+}
+static long ink_dist(ULONG want, ULONG c) {
+    pm_target t; /* as UP-Term amiga_render.c aa_dist */
+    pm_aim(want, &t);
+    return pm_dist(&t, c);
+}
+static void ink_set_pen(void* u, ULONG ink) {
+    SetAPen(((struct ink_bind*)u)->rp, (LONG)ink);
+}
+static void ink_fill(void* u, WORD x0, WORD y0, WORD x1, WORD y1, ULONG ink) {
+    (void)u, (void)x0, (void)y0, (void)x1, (void)y1, (void)ink; /* the text lies on the background the class already drew */
+}
+
 void aa_text(aa_ctx* c, Object* obj, struct RastPort* rp, int x, int y, const char* str, uint32_t fg, uint32_t bg) {
     int len = (int)strlen(str);
-    if (c->backend != AA_TC) {
-        y += cap_dy(c, obj, -1); /* the TC path measures its own after it knows the ascender */
-    }
+    y += cap_dy(c, obj, -1); /* every path draws cap_box's rows (the bitmap font or the ttengine pixmap) */
     if (c->backend == AA_PLAIN && c->tc) {
         plain_text_tc(c, obj, rp, x, y, str, fg);
         return;
@@ -824,42 +853,38 @@ void aa_text(aa_ctx* c, Object* obj, struct RastPort* rp, int x, int y, const ch
         Text(rp, (CONST_STRPTR)str, (ULONG)len);
         return;
     }
-    if (c->backend == AA_TC) {
-        long asc = 0;
-        struct TagItem set[5] = {{TTE_Screen, (ULONG)c->scr}, {TTE_Antialias, 2}, {TTE_Foreground, fg}, {TTE_Background, bg}, {TAG_DONE, 0}};
-        struct TagItem get[2] = {{TTE_FontAscender, (ULONG)&asc}, {TAG_DONE, 0}};
-        SetDrMd(rp, JAM1);
-        tte_set_font(rp, c->font);
-        tte_set_attrs(rp, set);
-        tte_get_attrs(rp, get);
-        Move(rp, x, y + cap_dy(c, obj, (int)asc) + (int)asc);
-        tte_text(rp, str, (ULONG)len);
-    } else {
+    {
+        /* font.antialias on: the ttengine coverage composited by aa_ink. Truecolour with cybergraphics: one WriteLUTPixelArray of
+         * fg over bg (the whole box, coverage 0 in bg). Otherwise pens: one BltTemplate per shade the screen shows closer than fg and bg,
+         * the background left as it is. The aa_ink is per call, so aa_ctx keeps its ABI 2 size and tasks share nothing. */
         struct TTE_Pixmap* pm = tte_pixmap(c->font, str, (ULONG)len);
-        uint32_t ramp[MUI_AA_RAMP_MAX];
-        LONG pens[MUI_AA_RAMP_MAX];
-        int py, px, i, slots;
+        struct ink_bind b;
+        aa_ink_ops ops;
+        aa_ink a;
+        struct Library* cgx = c->backend == AA_TC && c->tc ? g_ink_cgx : NULL;
+        ULONG drmd = GetDrMd(rp), fg_pen = 0;
         if (pm == NULL) {
             return;
         }
-        slots = mui_aa_ramp_pens(c->kind, c->tok, fg, bg, ramp);
-        for (i = 0; i < slots; i++) {
-            pens[i] = aa_pen(c, ramp[i]);
+        b.c = c;
+        b.rp = rp;
+        ops.u = &b;
+        ops.truecolor_ink = ink_truecolor;
+        ops.nearest_pen = ink_nearest_pen;
+        ops.pen_rgb = ink_pen_rgb;
+        ops.dist = ink_dist;
+        ops.set_pen = ink_set_pen;
+        ops.fill = ink_fill;
+        aa_ink_init(&a, &ops);
+        aa_ink_set_depth(&a, (int)GetBitMapAttr(rp->BitMap, BMA_DEPTH));
+        if (cgx == NULL) {
+            fg_pen = ink_nearest_pen(&b, fg);
         }
-        for (py = 0; py < (int)pm->height; py++) {
-            const UBYTE* row = pm->data + (size_t)py * pm->width;
-            for (px = 0; px < (int)pm->width;) {
-                int idx = mui_aa_ramp_slot(c->kind, row[px]), run = px + 1;
-                while (run < (int)pm->width && mui_aa_ramp_slot(c->kind, row[run]) == idx) {
-                    run++;
-                }
-                if (idx > 0 && idx < slots && pens[idx] >= 0) {
-                    SetAPen(rp, pens[idx]);
-                    RectFill(rp, x + px, y + py, x + run - 1, y + py);
-                }
-                px = run;
-            }
+        if (!aa_ink_draw(&a, rp, cgx, cgx != NULL, (WORD)x, (WORD)y, pm->data, (WORD)pm->width, (WORD)pm->height, fg_pen, fg, 0, bg)) {
+            (void)aa_ink_draw_plain(&a, rp, (WORD)x, (WORD)y, pm->data, (WORD)pm->width, (WORD)pm->height, fg_pen, 0);
         }
+        aa_ink_free(&a);
+        SetDrMd(rp, drmd);
         tte_free_pixmap(pm);
     }
 }
@@ -873,6 +898,11 @@ void aa_free(void) {
         CloseLibrary(g_p96);
         g_p96 = NULL;
     }
+    if (g_ink_cgx != NULL) {
+        CloseLibrary(g_ink_cgx);
+        g_ink_cgx = NULL;
+    }
+    g_ink_tried = 0;
     if (g_cgx != NULL) {
         CloseLibrary(g_cgx);
         g_cgx = NULL;
