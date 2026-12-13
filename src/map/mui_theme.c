@@ -103,6 +103,7 @@ const char* const* mui_font_files(void) {
 /* I676b: the theme the next window open reads. A THEME request that validated stores its file here; mui_theme_resolve is the one
  * place that turns (built-in, ENV file, launch --theme, request) into tokens, for the window open and for the tests. */
 static char g_request_path[256];
+static int g_font_antialias; /* font.antialias of the last mui_theme_resolve */
 static uint32_t g_requests;
 
 int mui_theme_resolve(txt_theme* t, const char* env_path, const char* launch_arg) {
@@ -111,7 +112,12 @@ int mui_theme_resolve(txt_theme* t, const char* env_path, const char* launch_arg
     r = theme_apply_file(t, env_path);
     r |= theme_apply_file(t, g_request_path[0] != '\0' ? g_request_path : launch_arg) << 1;
     snprintf(g_font_theme, sizeof g_font_theme, "%s", t->font_file);
+    g_font_antialias = t->font_antialias;
     return r;
+}
+
+int mui_font_antialias(void) {
+    return g_font_antialias;
 }
 
 int mui_theme_tokens_default(const uint32_t* tokens) {

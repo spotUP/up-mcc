@@ -1,6 +1,7 @@
 /* vendored from Selecta tests/ui/mcc_font_list_test.c at 679ff5fc; Selecta will consume this repo, not the reverse */
 /* I685e2 part 2: the package font search list. Modes:
  * order:  setter paths first (call order), theme key font.file second, FONTS:Inter-Regular.ttf last, duplicates skipped.
+ *         Also the theme key font.antialias: missing or built-in means 0, "1" reads and writes back, other values fail.
  * source: no "Selecta:" and no "RAM:" string literal anywhere under the package src/. */
 #include "map/mui_theme.h"
 
@@ -59,6 +60,29 @@ static int test_order(const char* tmp) {
     fclose(f);
     mui_theme_resolve(&th, NULL, tmp);
     CHECK(count(mui_font_files()) == 3, "duplicate default listed twice");
+
+    /* font.antialias: a file without the key (old theme files) and the built-in theme mean off; 1 turns it on, other values fail */
+    CHECK(th.font_antialias == 0 && mui_font_antialias() == 0, "missing font.antialias is not off");
+    f = fopen(tmp, "wb");
+    CHECK(f != NULL, "rewrite");
+    fputs("font.antialias = 1  # comment\n", f);
+    fclose(f);
+    CHECK(mui_theme_resolve(&th, NULL, tmp) == 2 && th.font_antialias == 1 && mui_font_antialias() == 1, "font.antialias = 1 not read");
+    {
+        char out[4096];
+        int n = txt_theme_write(&th, out, sizeof out);
+        CHECK(n > 0 && strstr(out, "font.antialias = 1\n") != NULL, "font.antialias = 1 not written");
+        th.font_antialias = 0;
+        n = txt_theme_write(&th, out, sizeof out);
+        CHECK(n > 0 && strstr(out, "font.antialias") == NULL, "font.antialias written when off");
+    }
+    mui_theme_resolve(&th, NULL, NULL);
+    CHECK(mui_font_antialias() == 0, "built-in theme is not off");
+    f = fopen(tmp, "wb");
+    CHECK(f != NULL, "rewrite");
+    fputs("font.antialias = 2\n", f);
+    fclose(f);
+    CHECK(mui_theme_resolve(&th, NULL, tmp) == 0 && mui_font_antialias() == 0, "font.antialias = 2 accepted");
     return 0;
 }
 

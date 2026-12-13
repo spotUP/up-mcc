@@ -90,6 +90,9 @@ int mui_theme_tokens_default(const uint32_t* tokens);
 #define MUI_FONT_DEFAULT "FONTS:Inter-Regular.ttf"
 int mui_font_file_add(const char* path);
 const char* const* mui_font_files(void);
+/* The theme key font.antialias of the last mui_theme_resolve: 1 draws text with the TrueType font, 0 (the default, also for a theme
+ * file without the key) with the bitmap screen font (aa_setup leaves the font NULL, so AA_PLAIN). */
+int mui_font_antialias(void);
 uint32_t mui_theme_requests(void);
 /* I676c: the live repaint. Resolves the tokens (mui_theme_resolve), stores them (mui_theme_tokens_set), then calls ops->palette
  * (the screen's held pens take the new palette) and ops->classes (every AA class releases its pens, re-obtains them from the

@@ -440,7 +440,10 @@ void aa_setup(Object* obj, aa_ctx* c, const uint32_t* rgb, int n) {
         }
     }
     c->font_px = up_font_px(c->scr->Height, c->scr->Width);
-    c->font = c->font_px > 0 ? font_get(c->scr, c->font_px) : NULL;
+    /* The one antialias gate: theme key font.antialias off (the default) means no TTF font, so AA_PLAIN, and every backend and class
+     * measures and draws with the bitmap screen font. ctx_tokens above has resolved the theme (lazy load or MUI theme follow). A change
+     * takes effect at the object's next MUIM_Setup (ctx_retheme keeps the backend). */
+    c->font = c->font_px > 0 && mui_font_antialias() ? font_get(c->scr, c->font_px) : NULL;
     if (c->font == NULL) {
         c->backend = AA_PLAIN;
     } else if (depth >= 15) {

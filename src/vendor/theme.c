@@ -17,6 +17,7 @@ void txt_theme_default(txt_theme* t) {
     const uint16_t D = TXT_COLOR_DEFAULT;
     uint32_t i;
     t->font_file[0] = '\0';
+    t->font_antialias = 0;
     t->role[TXT_ROLE_NORMAL] = txt_style_make(252, D, 0);
     t->role[TXT_ROLE_HEADER] = txt_style_make(231, 24, TXT_ATTR_BOLD);
     t->role[TXT_ROLE_CURSOR] = txt_style_make(16, 110, 0);
@@ -178,6 +179,14 @@ static int apply_line(txt_theme* t, const char* s, const char* end) {
         t->font_file[end - v] = '\0';
         return 1;
     }
+    if (nrole == 14 && memcmp(w, "font.antialias", 14) == 0) { /* 0 or 1 only; a missing key keeps 0 (old theme files) */
+        const char* v = eq + 1;
+        while (v < end && (*v == ' ' || *v == '\t')) v++;
+        while (end > v && (end[-1] == ' ' || end[-1] == '\t')) end--;
+        if (end - v != 1 || (*v != '0' && *v != '1')) return 0;
+        t->font_antialias = (uint8_t)(*v - '0');
+        return 1;
+    }
     for (r = 0; r < TXT_ROLE_COUNT; r++)
         if (strlen(role_names[r]) == nrole && memcmp(role_names[r], w, nrole) == 0) break;
     if (r == TXT_ROLE_COUNT) {
@@ -271,6 +280,11 @@ int txt_theme_write(const txt_theme* t, char* out, size_t cap) {
     }
     if (t->font_file[0] != '\0') {
         int w = snprintf(out + n, cap - n, "font.file = %s\n", t->font_file);
+        if (w < 0 || (size_t)w >= cap - n) return -1;
+        n += (size_t)w;
+    }
+    if (t->font_antialias) { /* written only when on: off is the default, so theme files without the key stay byte-equal */
+        int w = snprintf(out + n, cap - n, "font.antialias = 1\n");
         if (w < 0 || (size_t)w >= cap - n) return -1;
         n += (size_t)w;
     }

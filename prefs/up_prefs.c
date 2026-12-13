@@ -1,6 +1,6 @@
 /* UP-MCC.mcp prefs class (I685j, design 2026-11-06-mui-mcc-package.md section 5). Subclass of Mccprefs.mui: the shared page for
  * the package, not one per class, because the settings are the theme tokens. The page shows the theme file, four colours, the corner
- * radius and a reset button. Configuration to gadgets reads the theme in force (built-in, then ENV:UP-MCC/theme); gadgets to
+ * radius, the antialiased text checkbox and a reset button. Configuration to gadgets reads the theme in force (built-in, then ENV:UP-MCC/theme); gadgets to
  * configuration writes ENV:UP-MCC/theme and ENVARC:UP-MCC/theme through txt_theme_write (the one writer, beside the one parser) and
  * calls UP_ThemeReload. The gadget/token mapping is src/map/up_prefs_map.c, host-tested (ctest mcc-prefs-*).
  * MUI calls GadgetsToConfig for both Use and Save and the page cannot tell them apart, so both files are written together: only when
@@ -43,9 +43,10 @@ extern struct Library* UPMCCBase;
 #define PREFS_ENVARC_DIR "ENVARC:UP-MCC"
 #define PREFS_ENVARC_FILE "ENVARC:UP-MCC/theme"
 typedef struct prefs_data {
-    Object *file, *accent, *surface, *text, *background, *radius;
+    Object *file, *accent, *surface, *text, *background, *radius, *antialias;
     txt_theme th; /* the full token set the page edits; the five gadgets overlay it */
     uint32_t saved[SEL_GUI_TOKEN_COUNT]; /* the tokens in the theme file (or built-in) at ConfigToGadgets and after a write */
+    uint8_t saved_antialias;             /* font.antialias at the same moments */
 } prefs_data;
 
 static struct MUI_CustomClass* g_class;
@@ -71,7 +72,7 @@ static Object* label(const char* text) {
 static long prefs_theme_read(const char* path, char* buf, size_t cap);
 
 static ULONG prefs_new(struct IClass* cl, Object* obj, struct opSet* msg) {
-    Object *file, *pop, *accent, *surface, *text, *background, *radius, *reset, *page;
+    Object *file, *pop, *accent, *surface, *text, *background, *radius, *antialias, *reset, *page;
     struct TagItem tags[3];
     prefs_data* d;
     mui_theme_set_reader(prefs_theme_read);
@@ -83,12 +84,14 @@ static ULONG prefs_new(struct IClass* cl, Object* obj, struct opSet* msg) {
     text = hex_string();
     background = hex_string();
     radius = MUI_NewObject((char*)MUIC_Slider, MUIA_Numeric_Min, 0UL, MUIA_Numeric_Max, 32UL, MUIA_Numeric_Value, 6UL, TAG_DONE);
+    antialias = (Object*)MUI_MakeObject(MUIO_Checkmark, (ULONG) "Antialiased text");
     reset = (Object*)MUI_MakeObject(MUIO_Button, (ULONG) "Reset to defaults");
     page = MUI_NewObject((char*)MUIC_Group, MUIA_Group_Columns, 2UL, MUIA_Group_Child, (ULONG)label("Theme file"), MUIA_Group_Child,
                          (ULONG)pop, MUIA_Group_Child, (ULONG)label("Accent colour"), MUIA_Group_Child, (ULONG)accent, MUIA_Group_Child,
                          (ULONG)label("Surface colour"), MUIA_Group_Child, (ULONG)surface, MUIA_Group_Child, (ULONG)label("Text colour"),
                          MUIA_Group_Child, (ULONG)text, MUIA_Group_Child, (ULONG)label("Background colour"), MUIA_Group_Child,
                          (ULONG)background, MUIA_Group_Child, (ULONG)label("Corner radius"), MUIA_Group_Child, (ULONG)radius,
+                         MUIA_Group_Child, (ULONG)label("Antialiased text"), MUIA_Group_Child, (ULONG)antialias,
                          MUIA_Group_Child, (ULONG)MUI_NewObject((char*)MUIC_Rectangle, TAG_DONE), MUIA_Group_Child, (ULONG)reset, TAG_DONE);
     if (page == NULL) {
         return 0;
@@ -111,6 +114,7 @@ static ULONG prefs_new(struct IClass* cl, Object* obj, struct opSet* msg) {
     d->text = text;
     d->background = background;
     d->radius = radius;
+    d->antialias = antialias;
     txt_theme_default(&d->th);
     DoMethod(file, MUIM_Notify, MUIA_String_Contents, MUIV_EveryTime, obj, 1, UPM_Prefs_Load);
     DoMethod(reset, MUIM_Notify, MUIA_Pressed, FALSE, obj, 1, UPM_Prefs_Reset);
@@ -125,6 +129,7 @@ static void tokens_to_page(prefs_data* d) {
     set(d->text, MUIA_String_Contents, (ULONG)g.text);
     set(d->background, MUIA_String_Contents, (ULONG)g.background);
     set(d->radius, MUIA_Numeric_Value, (ULONG)g.radius);
+    set(d->antialias, MUIA_Selected, (ULONG)d->th.font_antialias);
 }
 
 static void copy_string(Object* o, char* dst, size_t cap) {
@@ -154,6 +159,7 @@ static ULONG prefs_config_to_gadgets(struct IClass* cl, Object* obj) {
     prefs_data* d = INST_DATA(cl, obj);
     mui_theme_resolve(&d->th, PREFS_ENV_FILE, NULL);
     memcpy(d->saved, d->th.token, sizeof d->saved);
+    d->saved_antialias = d->th.font_antialias;
     tokens_to_page(d);
     return 0;
 }
@@ -198,14 +204,17 @@ static ULONG prefs_gadgets_to_config(struct IClass* cl, Object* obj) {
     txt_theme out = d->th;
     char text[4096];
     int n;
+    ULONG aa = 0;
     if (page_to_tokens(d, out.token) != 0) {
         return 0; /* a malformed colour keeps the files as they were */
     }
-    if (mui_theme_tokens_default(out.token)) {
+    get(d->antialias, MUIA_Selected, &aa);
+    out.font_antialias = aa != 0;
+    if (mui_theme_tokens_default(out.token) && !out.font_antialias) {
         /* built-in tokens: no user theme, the classes follow MUI (OpenMUI Prefs saves every opened page, Stock included) */
         (void)DeleteFile((CONST_STRPTR)PREFS_ENV_FILE);
         (void)DeleteFile((CONST_STRPTR)PREFS_ENVARC_FILE);
-    } else if (memcmp(out.token, d->saved, sizeof d->saved) == 0) {
+    } else if (memcmp(out.token, d->saved, sizeof d->saved) == 0 && out.font_antialias == d->saved_antialias) {
         return 0; /* page not edited since it was loaded: the files stay as they are */
     } else {
         n = txt_theme_write(&out, text, sizeof text);
@@ -217,6 +226,7 @@ static ULONG prefs_gadgets_to_config(struct IClass* cl, Object* obj) {
     }
     d->th = out;
     memcpy(d->saved, out.token, sizeof d->saved);
+    d->saved_antialias = out.font_antialias;
     /* The library's store, shared by every process: UP_ThemeReload reads the file just written and recolours all registered objects. */
     (void)UP_ThemeReload();
     return 0;
