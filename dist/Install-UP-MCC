@@ -24,11 +24,18 @@
 
 (complete 10)
 
+; OpenMUI 1.0 and 1.1b3 put UP- classes into LIBS:MUI, which is searched before MUI:Libs/mui. Offer the drawer where a program finds
+; UP-Button.mcc now, so that the old classes are overwritten and cannot hide the new ones.
+(set #classdefault "MUI:Libs/mui")
+(if (= 1 (exists "LIBS:MUI/UP-Button.mcc" (noreq)))
+  (set #classdefault (pathonly (expandpath "LIBS:MUI/UP-Button.mcc")))
+)
+
 (set #classdest
   (askdir
     (prompt "Where are the MUI classes installed?")
-    (help "The seventy-three UP-*.mcc classes and UP-MCC.mcp are copied into this drawer. The default MUI:Libs/mui is where MUI looks for external classes by name.")
-    (default "MUI:Libs/mui")
+    (help "The seventy-three UP-*.mcc classes and UP-MCC.mcp are copied into this drawer. The default is the drawer that already holds UP- classes, else MUI:Libs/mui.")
+    (default #classdefault)
     (newpath)
   )
 )

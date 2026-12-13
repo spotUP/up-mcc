@@ -11,6 +11,7 @@ First GitHub release. The package holds 73 classes (UP-Button to UP-Aboutbox), t
 - Fix: UP-Crawling widens to its contents; UP-Title draws its tabs flat; TheBar buttons stay disabled while the bar is disabled.
 - UP-Demo: every CASE has a title row with a close button, runs on a 640x256 screen, ends on Esc in borderless windows and waits on Ctrl-C.
 - Installer: strings stay under the 250 character limit of the real Installer; the Inter bitmap font is copied only when the package holds it.
+- Installer: when UP- classes from OpenMUI 1.0 or 1.1b3 are in `LIBS:MUI`, that drawer is the default, so the old classes are replaced and cannot hide the new ones.
 - Package text: version 4.0, the repository URL https://github.com/spotUP/up-mcc and the class count 73 (the old text said sixty-four, fifty-five and version 1.0).
 - Fix: `Version` shows 4.0 for every class file; it showed 1.0.
 - Release build: pushing a tag `v*` builds `UP-MCC-<version>.lha` with its checksum and the readme and attaches them to the release.
