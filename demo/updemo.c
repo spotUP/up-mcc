@@ -1140,7 +1140,9 @@ static int demo_body(int argc, char** argv) {
                                            MUIA_Window_TopEdge, (ULONG)MUIV_Window_TopEdge_Centered,
                                            MUIA_Window_RootObject, (ULONG)root, TAG_DONE);
         if (win != NULL) {
-            app = MUI_NewObject((char*)(mode == 18 ? "UP-Application.mcc" : MUIC_Application), MUIA_Application_Title, (ULONG) "UP-Demo", MUIA_Application_Base,
+            app = MUI_NewObject((char*)(mode == 18 ? "UP-Application.mcc" : MUIC_Application), MUIA_Application_Title, (ULONG) "UP-Demo", MUIA_Application_Version, (ULONG) "$VER: UP-Demo 1.0 (14.12.2026)", /* CASE 51 About reads these */
+                                MUIA_Application_Copyright, (ULONG) "(c) 2026 Johan Samuelsson", MUIA_Application_Author, (ULONG) "Up Rough",
+                                MUIA_Application_Description, (ULONG) "UP-MCC class demo", MUIA_Application_Base,
                                 (ULONG) "UPDEMO", MUIA_Application_Window, (ULONG)win, TAG_DONE);
         }
         if (app == NULL) {

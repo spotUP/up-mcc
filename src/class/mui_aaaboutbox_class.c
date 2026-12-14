@@ -126,7 +126,7 @@ static void aaaboutbox_fill(aaaboutbox_data* d, Object* obj) {
         const char* s = NULL;
         get(app, ids[i], &s);
         line[0] = '\0';
-        if (s != NULL) {
+        if (s != NULL && strcmp(s, "?") != 0) { /* "?" is MUI's stand-in for an unset Copyright, Author or Description */
             strncpy(line, s, sizeof line - 1);
             line[sizeof line - 1] = '\0';
         }
@@ -142,7 +142,7 @@ static void aaaboutbox_fill(aaaboutbox_data* d, Object* obj) {
             }
         }
         if (d->info[i] != NULL) {
-            set(d->info[i], UPA_Text_Contents, (ULONG)(uintptr_t)line);
+            SetAttrs(d->info[i], UPA_Text_Contents, (ULONG)(uintptr_t)line, MUIA_ShowMe, (ULONG)(line[0] != '\0'), TAG_DONE); /* no empty rows */
         }
     }
 }

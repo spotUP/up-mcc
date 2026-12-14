@@ -27,6 +27,7 @@ extern struct Library* MUIMasterBase;
 typedef struct aatext_data {
     char text[AAT_CAP], widest[AAT_CAP];
     int tone, align, ellipsis, fixed, tall, shown, minw, minh, defw;
+    int autow; /* no UPA_Text_Widest: the width follows the contents at MUIM_Setup, so a text set before the window opens sizes it */
     aa_ctx aa;
     Object* self;
     ULONG timeout;                   /* UPA_Text_Timeout ms, 0 = the text stays */
@@ -66,7 +67,7 @@ static ULONG aatext_setup(struct IClass* cl, Object* obj, Msg msg) {
     aa_hold(&d->aa, d->aa.tok[mui_aa_tone_token(d->tone)]);
     aa_hold(&d->aa, d->aa.bg_rgb);
     dots = aa_text_width(&d->aa, obj, "...");
-    d->defw = aa_text_width(&d->aa, obj, d->widest) + (d->fixed ? 2 : 0); /* a fixed box is its text width exactly; a glyph overhang (t, n) was clipped */
+    d->defw = aa_text_width(&d->aa, obj, d->autow ? d->text : d->widest) + (d->fixed ? 2 : 0); /* a fixed box is its text width exactly; a glyph overhang (t, n) was clipped */
     d->minw = d->ellipsis ? (dots < d->defw ? dots : d->defw) : d->defw;
     d->minh = aa_text_height(&d->aa, obj);
     d->shown = 1;
@@ -196,7 +197,8 @@ static ULONG aatext_new(struct IClass* cl, Object* obj, struct opSet* msg) {
     }
     d = INST_DATA(cl, obj);
     contents = (const char*)GetTagData(UPA_Text_Contents, (ULONG)(uintptr_t)"", tags);
-    widest = (const char*)GetTagData(UPA_Text_Widest, (ULONG)(uintptr_t)contents, tags);
+    widest = (const char*)GetTagData(UPA_Text_Widest, 0, tags);
+    d->autow = widest == NULL;
     if (widest == NULL) { /* I1453: a NULL widest (mui_aatext_tags always sends the tag) means "the text itself"; reading address 0 gave an empty widest, a zero minimum width and a clipped title */
         widest = contents;
     }
