@@ -14,7 +14,7 @@
 (set #work "Work:")
 (if (= 0 (exists "Work:" (noreq))) (set #work "SYS:"))
 
-(welcome "This installs UP-MCC " #version ": seventy-three UP- user interface classes for MUI 3.8, the UP-MCC preferences class, the support library up-mcc.library, the Inter font, theme files, programmer headers, documentation and a demonstration program.")
+(welcome "This installs UP-MCC " #version ": seventy-seven UP- user interface classes for MUI 3.8, the UP-MCC preferences class, the support library up-mcc.library, the Inter font, theme files, programmer headers, documentation and a demonstration program.")
 
 (complete 0)
 
@@ -39,7 +39,7 @@
 (set #classdest
   (askdir
     (prompt "Where are the MUI classes installed?")
-    (help "The seventy-three UP-*.mcc classes and UP-MCC.mcp are copied into this drawer. The default is the drawer that already holds UP- classes, else MUI:Libs/mui.")
+    (help "The seventy-seven UP-*.mcc classes and UP-MCC.mcp are copied into this drawer. The default is the drawer that already holds UP- classes, else MUI:Libs/mui.")
     (default #classdefault)
     (newpath)
   )
@@ -48,13 +48,13 @@
 (copyfiles
   (prompt "Copying the UP- classes and the preferences class")
   (help
-    "Libs/mui/UP-*.mcc are the seventy-three classes (Button, Text, Panel, Tabs, Balance, Slider, Progress, Cycle, Field, "
+    "Libs/mui/UP-*.mcc are the seventy-seven classes (Button, Text, Panel, Tabs, Balance, Slider, Progress, Cycle, Field, "
     "Scroller, List, Checkmark, Radio, Popstring, Poplist, Numericbutton, Scale, Colorfield, Palette, Image, Menu, Virtgroup, "
     "Scrollgroup, Textarea, Rectangle, Floattext, Knob, Levelmeter, Popobject, Popasl, Popscreen, Pendisplay, Poppen, "
     "Penadjust, Imagedisplay, Framedisplay, Popimage, Popframe, Imageadjust, Frameadjust, Dirlist, Volumelist, Scrmodelist, "
     "Menustrip, Bitmap, Bodychunk, Dtpic, Pixmap, Rawimage, NBitmap, Scrollbutton, Coloradjust, Lamp, Crawling, Register, "
     "Title, Window, Application, Flexgroup, Iconimage, Qrcode, Graph, Listtree, NList, NListtree, Thebar, Busy, Hyperlink, "
-    "HotkeyString, NFloattext, NBalance, NListview, Aboutbox). UP-MCC.mcp is the preferences class."
+    "HotkeyString, NFloattext, NBalance, NListview, Aboutbox, Calendar, Clock, Colorring, Imagebrowser). UP-MCC.mcp is the preferences class."
   )
   (source (tackon #src "Libs/mui"))
   (dest #classdest)

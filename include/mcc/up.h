@@ -2052,6 +2052,54 @@ Object* UP_NewAboutbox(const struct TagItem* tags);
 Object* UP_NewHotkeyString(const struct TagItem* tags);
 #endif
 
+/* Calendar.mcc drop-in: public ids of the Zune/AROS calendar.h (MUIB_AROS | 0x100); the MUI 5 SDK has no Calendar header.
+ * MUIA_Calendar_Date takes and answers a struct ClockData * (utility/date.h). */
+#ifndef MUIA_Calendar_Date
+#define MUIA_Calendar_Date 0x90470100UL      /* ISG struct ClockData * */
+#define MUIA_Calendar_MonthDay 0x90470101UL  /* .SG UWORD 1..31, notifies on a click */
+#define MUIA_Calendar_MonthDay0 0x90470102UL /* .SG UWORD 0..30 */
+#define MUIA_Calendar_Month 0x90470103UL     /* .SG UWORD 1..12 */
+#define MUIA_Calendar_Month0 0x90470104UL    /* .SG UWORD 0..11 */
+#define MUIA_Calendar_Year 0x90470105UL      /* .SG UWORD */
+#define MUIA_Calendar_DayLabels 0x90470106UL /* I.. STRPTR[7], Sunday first */
+#endif
+#define MUIC_UP_Calendar "UP-Calendar.mcc"
+#if (defined(__amigaos__) || defined(AMIGA)) && (defined(UP_MCC_LIBRARY) || defined(UP_MCC_STATIC_CTORS))
+Object* UP_NewCalendar(const struct TagItem* tags);
+#endif
+
+/* Clock.mcc drop-in: public ids of the MUI 5 SDK Clock_mcc.h. */
+#ifndef MUIA_Clock_Hour
+#define MUIA_Clock_Hour 0xfecd0030UL    /* .SG LONG, notifies each tick */
+#define MUIA_Clock_Minute 0xfecd0031UL  /* .SG LONG */
+#define MUIA_Clock_Second 0xfecd0032UL  /* .SG LONG */
+#define MUIA_Clock_Wrapped 0xfecd0033UL /* ..G BOOL: the last tick passed midnight */
+#define MUIM_Clock_OffsetFromTime 0xfecd0070UL
+struct MUIP_Clock_OffsetFromTime {
+    ULONG MethodID;
+    LONG hour;
+    LONG min;
+    LONG sec;
+};
+#endif
+#define MUIC_UP_Clock "UP-Clock.mcc"
+#if (defined(__amigaos__) || defined(AMIGA)) && (defined(UP_MCC_LIBRARY) || defined(UP_MCC_STATIC_CTORS))
+Object* UP_NewClock(const struct TagItem* tags);
+#endif
+
+/* Colorring.mui drop-in: the SDK names only the class; it answers MUIA_Coloradjust_Red, _Green, _Blue and _RGB. */
+#define MUIC_UP_Colorring "UP-Colorring.mcc"
+#if (defined(__amigaos__) || defined(AMIGA)) && (defined(UP_MCC_LIBRARY) || defined(UP_MCC_STATIC_CTORS))
+Object* UP_NewColorring(const struct TagItem* tags);
+#endif
+
+/* Imagebrowser.mui drop-in: the SDK names only the class; MUIA_Dirlist_Directory and _AcceptPattern at init, the chosen image
+ * as MUIA_Imagedisplay_Spec (..G, notifies). */
+#define MUIC_UP_Imagebrowser "UP-Imagebrowser.mcc"
+#if (defined(__amigaos__) || defined(AMIGA)) && (defined(UP_MCC_LIBRARY) || defined(UP_MCC_STATIC_CTORS))
+Object* UP_NewImagebrowser(const struct TagItem* tags);
+#endif
+
 /* Theme token names (I685d2): UPTOK_<id> equals SEL_GUI_TOKEN_<id> for every token of the SEL_GUI_TOKENS list in
  * selecta/uimodel/tokens.h. The names are generated from that list, so a token added or removed there appears or goes here. */
 #include <selecta/uimodel/tokens.h>

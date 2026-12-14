@@ -55,6 +55,7 @@ extern const struct aa_class_desc aanfloattext_class_desc, aanbal_class_desc, aa
 extern const struct aa_class_desc aanltree_class_desc; /* UP-Listtree run with NListtree ids */
 extern const struct aa_class_desc aaaboutbox_class_desc; /* super: MUIC_Window; children UP classes by name */
 extern const struct aa_class_desc aahotkeystring_class_desc; /* UP-Field, Snoop on */
+extern const struct aa_class_desc aacalendar_class_desc, aaclock_class_desc, aacolorring_class_desc, aaimagebrowser_class_desc;
 
 /* A class that queues MUIM_Application_PushMethod unpushes it at MUIM_DisconnectParent, the last point where the
  * application is known live (UP-Menustrip, UP-Scrollgroup); these IDs are missing from the MUI 3.8 SDK. */

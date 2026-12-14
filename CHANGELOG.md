@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- New classes UP-Calendar.mcc (month grid, MUIA_Calendar_* ids), UP-Clock.mcc (digital clock, MUIA_Clock_* ids and MUIM_Clock_OffsetFromTime), UP-Colorring.mcc (hue ring that takes the MUIA_Coloradjust_* ids) and UP-Imagebrowser.mcc (drawer list beside an image preview). The package now holds seventy-seven classes. UP-Demo mode 52 creates all four and prints a line on each key notify.
+
 ## v5.0.0 - 2026-12-14
 
 up-mcc.library is now version 5. Classes of this release need the version 5 library, so install the whole package together.

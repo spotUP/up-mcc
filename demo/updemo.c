@@ -171,6 +171,22 @@ static ULONG demo_tree_note(struct Hook* hook, Object* obj, ULONG* arg) { /* arg
     }
     return 0;
 }
+/* CASE 52: each drop-in prints a line on its key notify, so a rig run checks them without reading the screen */
+static struct Hook g_gapb3_note;
+static int g_clock_ticks;
+static ULONG demo_gapb3_note(struct Hook* hook, Object* obj, ULONG* arg) { /* arg[0]: 0 Calendar, 1 Clock, 2 Colorring, 3 Imagebrowser */
+    (void)hook, (void)obj;
+    if (arg[0] == 0) {
+        printf("[CALENDAR] monthday %ld\n", (long)arg[1]);
+    } else if (arg[0] == 1) {
+        if (g_clock_ticks++ < 3) printf("[CLOCK] second %ld\n", (long)arg[1]); /* three ticks prove the timer; then quiet */
+    } else if (arg[0] == 2) {
+        printf("[COLORRING] red %08lx\n", (unsigned long)arg[1]);
+    } else {
+        printf("[IMAGEBROWSER] spec %s\n", arg[1] != 0 ? (const char*)arg[1] : "(none)");
+    }
+    return 0;
+}
 /* CASE 19 and 50: TitleClick, SelectChange, selected nodes and TestPos print as text, so a rig run checks them without a mouse */
 static Object *g_case_nl2, *g_case_nltree;
 static APTR g_nlt_trackmo;
@@ -495,7 +511,7 @@ static int demo_body(int argc, char** argv) {
     int auto_close = argc > 1 && argv[1] != NULL && strcmp(argv[1], "AUTO") == 0;
     int i, ok = 0, ticks = 0;
     int tier = demo_tier();
-    int mode = argc > 2 && argv[1] != NULL && strcmp(argv[1], "CASE") == 0 ? atoi(argv[2]) : 0; /* RIGCHECK: 1 menustrip, 2 imagedisplay, 3 textarea, 4 Popasl/Popscreen/Popobject, 5 Framedisplay/Popimage/Popframe/Imageadjust/Frameadjust, 6 Pendisplay/Poppen/Penadjust, 7 Dirlist, 8 Volumelist, 9 Scrmodelist, 10 Floattext, 11 Image ByteRun1 body + Amiga+K menu (557), 12 bare Cycle (716), 13 Popobject ObjStrHook (516), 14 Bitmap/Bodychunk/Dtpic/Pixmap/Rawimage (MUI gap B1), 15 Scrollbutton/Coloradjust/Lamp/Crawling (MUI gaps B2 + B4), 16 Register + Title (gap B3), 17 Flexgroup/Qrcode/Graph/Iconimage + Field BetterString options (gap B5), 18 UP-Window + UP-Application (gap B6), 19 Listtree/NList/Thebar (gap B5 rest), 20 Qrcode ECC L/M/Q/H + version 40, 21 Field NoNotify/StayActive/SelectOnActive/InactiveContents + DoAction keys, 22 Flexgroup height-for-width, 23 TextEditor (stub), 24 Field String attrs, 25 List drag reorder, 49 NListview/NBalance/NFloattext, 50 NListtree columns + notifies, 51 Aboutbox */
+    int mode = argc > 2 && argv[1] != NULL && strcmp(argv[1], "CASE") == 0 ? atoi(argv[2]) : 0; /* RIGCHECK: 1 menustrip, 2 imagedisplay, 3 textarea, 4 Popasl/Popscreen/Popobject, 5 Framedisplay/Popimage/Popframe/Imageadjust/Frameadjust, 6 Pendisplay/Poppen/Penadjust, 7 Dirlist, 8 Volumelist, 9 Scrmodelist, 10 Floattext, 11 Image ByteRun1 body + Amiga+K menu (557), 12 bare Cycle (716), 13 Popobject ObjStrHook (516), 14 Bitmap/Bodychunk/Dtpic/Pixmap/Rawimage (MUI gap B1), 15 Scrollbutton/Coloradjust/Lamp/Crawling (MUI gaps B2 + B4), 16 Register + Title (gap B3), 17 Flexgroup/Qrcode/Graph/Iconimage + Field BetterString options (gap B5), 18 UP-Window + UP-Application (gap B6), 19 Listtree/NList/Thebar (gap B5 rest), 20 Qrcode ECC L/M/Q/H + version 40, 21 Field NoNotify/StayActive/SelectOnActive/InactiveContents + DoAction keys, 22 Flexgroup height-for-width, 23 TextEditor (stub), 24 Field String attrs, 25 List drag reorder, 49 NListview/NBalance/NFloattext, 50 NListtree columns + notifies, 51 Aboutbox, 52 Calendar/Clock/Colorring/Imagebrowser */
 
     memset(obj, 0, sizeof obj);
     MUIMasterBase = OpenLibrary((CONST_STRPTR) "muimaster.library", 19);
@@ -840,6 +856,35 @@ static int demo_body(int argc, char** argv) {
                     } else {
                         a = label("UP-NListtree: NListtree.mcc missing", UPV_Text_Tone_Muted);
                     }
+                } else if (mode == 52) { /* Calendar, Clock, Colorring, Imagebrowser drop-ins; set and notify lines print */
+                    ULONG v = 0;
+                    g_gapb3_note.h_Entry = (__typeof__(g_gapb3_note.h_Entry))(void (*)(void))HookEntry;
+                    g_gapb3_note.h_SubEntry = (__typeof__(g_gapb3_note.h_SubEntry))(void (*)(void))demo_gapb3_note;
+                    a = MUI_NewObject((char*)"UP-Calendar.mcc", MUIA_Calendar_Year, 2026UL, MUIA_Calendar_Month, 12UL, MUIA_Calendar_MonthDay, 14UL, TAG_DONE);
+                    b = MUI_NewObject((char*)"UP-Clock.mcc", TAG_DONE);
+                    c = MUI_NewObject((char*)"UP-Colorring.mcc", TAG_DONE);
+                    d = MUI_NewObject((char*)"UP-Imagebrowser.mcc", TAG_DONE);
+                    if (a != NULL) {
+                        DoMethod(a, MUIM_Notify, MUIA_Calendar_MonthDay, MUIV_EveryTime, MUIV_Notify_Self, 4, MUIM_CallHook, (ULONG)&g_gapb3_note, 0UL, MUIV_TriggerValue);
+                        SetAttrs(a, MUIA_Calendar_MonthDay, 15UL, TAG_DONE);
+                        GetAttr(MUIA_Calendar_MonthDay0, a, &v);
+                        printf("[CALENDAR] monthday0 %ld (expect 14)\n", (long)v);
+                    }
+                    if (b != NULL) {
+                        DoMethod(b, MUIM_Notify, MUIA_Clock_Second, MUIV_EveryTime, MUIV_Notify_Self, 4, MUIM_CallHook, (ULONG)&g_gapb3_note, 1UL, MUIV_TriggerValue);
+                        SetAttrs(b, MUIA_Clock_Hour, 23UL, MUIA_Clock_Minute, 59UL, TAG_DONE);
+                        GetAttr(MUIA_Clock_Hour, b, &v);
+                        printf("[CLOCK] hour %ld (expect 23)\n", (long)v);
+                    }
+                    if (c != NULL) {
+                        DoMethod(c, MUIM_Notify, MUIA_Coloradjust_Red, MUIV_EveryTime, MUIV_Notify_Self, 4, MUIM_CallHook, (ULONG)&g_gapb3_note, 2UL, MUIV_TriggerValue);
+                        SetAttrs(c, MUIA_Coloradjust_Red, 0x80808080UL, TAG_DONE);
+                    }
+                    if (d != NULL) {
+                        DoMethod(d, MUIM_Notify, MUIA_Imagedisplay_Spec, MUIV_EveryTime, MUIV_Notify_Self, 4, MUIM_CallHook, (ULONG)&g_gapb3_note, 3UL, MUIV_TriggerValue);
+                    }
+                    printf("[GAPB3] calendar %s clock %s colorring %s imagebrowser %s\n", a != NULL ? "ok" : "missing", b != NULL ? "ok" : "missing",
+                           c != NULL ? "ok" : "missing", d != NULL ? "ok" : "missing");
                 } else if (mode == 51) { /* Aboutbox: a second window, opened once the application runs */
                     g_case_about = MUI_NewObject((char*)"UP-Aboutbox.mcc", MUIA_Aboutbox_Credits, (ULONG) "line1\nline2", MUIA_Aboutbox_Build, (ULONG) "7accc7f", TAG_DONE);
                     a = label(g_case_about != NULL ? "UP-Aboutbox: the about window opens beside this one" : "UP-Aboutbox: Aboutbox.mcc missing", UPV_Text_Tone_Normal);

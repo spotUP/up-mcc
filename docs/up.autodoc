@@ -5507,3 +5507,103 @@
 *       <mcc/up.h>, UP-List.mcc
 *
 ******/
+
+/****** UP-Calendar.mcc/UP-Calendar.mcc ******
+*
+*   NAME
+*       UP-Calendar.mcc -- month calendar (MUI5 Calendar ids)
+*
+*   FUNCTION
+*       Draws one month as a seven-column grid with a weekday label row.
+*       A click on a day sets MUIA_Calendar_MonthDay and notifies. The
+*       default date is today.
+*
+*   TAGS AND METHODS
+*       Ids from <mcc/up.h>:
+*       MUIA_Calendar_Date = 0x90470100 (struct ClockData *)
+*       MUIA_Calendar_MonthDay = 0x90470101
+*       MUIA_Calendar_MonthDay0 = 0x90470102
+*       MUIA_Calendar_Month = 0x90470103
+*       MUIA_Calendar_Month0 = 0x90470104
+*       MUIA_Calendar_Year = 0x90470105
+*       MUIA_Calendar_DayLabels = 0x90470106
+*
+*   NOTES
+*       Create it with MUI_NewObject("UP-Calendar.mcc", ...) or UP_NewCalendar.
+*
+*   SEE ALSO
+*       <mcc/up.h>
+*
+******/
+
+/****** UP-Clock.mcc/UP-Clock.mcc ******
+*
+*   NAME
+*       UP-Clock.mcc -- digital clock (MUI5 Clock ids)
+*
+*   FUNCTION
+*       Shows the time of day as HH:MM:SS and ticks once a second while
+*       shown. Setting Hour, Minute or Second moves the clock away from the
+*       system time; MUIA_Clock_Wrapped notifies when midnight passes.
+*
+*   TAGS AND METHODS
+*       Ids from <mcc/up.h>:
+*       MUIA_Clock_Hour = 0xfecd0030
+*       MUIA_Clock_Minute = 0xfecd0031
+*       MUIA_Clock_Second = 0xfecd0032
+*       MUIA_Clock_Wrapped = 0xfecd0033
+*       MUIM_Clock_OffsetFromTime = 0xfecd0070
+*
+*   NOTES
+*       Create it with MUI_NewObject("UP-Clock.mcc", ...) or UP_NewClock.
+*
+*   SEE ALSO
+*       <mcc/up.h>
+*
+******/
+
+/****** UP-Colorring.mcc/UP-Colorring.mcc ******
+*
+*   NAME
+*       UP-Colorring.mcc -- hue ring colour chooser
+*
+*   FUNCTION
+*       Draws a hue ring around a swatch of the current colour. A click on
+*       the ring changes the hue and keeps saturation and value. Takes and
+*       notifies the Coloradjust ids (32-bit guns).
+*
+*   TAGS AND METHODS
+*       Ids from <mcc/up.h>:
+*       MUIA_Coloradjust_Red, MUIA_Coloradjust_Green, MUIA_Coloradjust_Blue
+*       MUIA_Coloradjust_RGB (ULONG[3])
+*
+*   NOTES
+*       Create it with MUI_NewObject("UP-Colorring.mcc", ...) or UP_NewColorring.
+*
+*   SEE ALSO
+*       <mcc/up.h>
+*
+******/
+
+/****** UP-Imagebrowser.mcc/UP-Imagebrowser.mcc ******
+*
+*   NAME
+*       UP-Imagebrowser.mcc -- drawer list with image preview
+*
+*   FUNCTION
+*       A horizontal group: a UP-Dirlist on the left, a UP-Imagedisplay on
+*       the right. Picking a file shows it and notifies
+*       MUIA_Imagedisplay_Spec. Default drawer is MUI:Images.
+*
+*   TAGS AND METHODS
+*       Ids from <mcc/up.h>:
+*       MUIA_Dirlist_Directory, MUIA_Dirlist_AcceptPattern, MUIA_Dirlist_Path
+*       MUIA_Imagedisplay_Spec (get, notify)
+*
+*   NOTES
+*       Create it with MUI_NewObject("UP-Imagebrowser.mcc", ...) or UP_NewImagebrowser.
+*
+*   SEE ALSO
+*       <mcc/up.h>
+*
+******/
