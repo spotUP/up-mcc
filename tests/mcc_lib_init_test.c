@@ -53,20 +53,19 @@ int main(int argc, char** argv) {
     CHECK(UP_ThemeReload() == 0, "reload failed");
     CHECK(up_store_lazy_pending() == 0, "UP_ThemeReload did not set the once flag");
     CHECK(memcmp(UP_ThemeTokens(), def.token, sizeof def.token) == 0, "missing ENV file did not give the defaults");
-    /* a user theme file counts as a user theme; one holding the built-in tokens does not (Stock look in OpenMUI, 2026-12-08) */
+    /* any installed theme file is the user's theme, even Dark.theme, which equals the built-in tokens (owner 2026-12-14): the
+     * classes draw its colours, not the MUI pens (mui_aa_draw.c) */
     up_lib_init(argv[1]);
     CHECK(up_theme_user() == 1, "Light theme file not a user theme");
     {
-        char text[4096];
-        const char* path = "mcc_lib_init_default.theme";
-        int n = txt_theme_write(&def, text, sizeof text);
-        FILE* f = fopen(path, "w");
-        CHECK(n > 0 && f != NULL, "cannot write %s", path);
-        fwrite(text, 1, (size_t)n, f);
-        fclose(f);
-        up_lib_init(path);
-        CHECK(up_theme_user() == 0, "a theme file with the built-in tokens counts as a user theme");
-        remove(path);
+        char dark[1024];
+        const char* slash = strrchr(argv[1], '/');
+        snprintf(dark, sizeof dark, "%.*sDark.theme", slash != NULL ? (int)(slash - argv[1] + 1) : 0, argv[1]);
+        up_lib_init(dark);
+        CHECK(up_theme_user() == 1 && UP_ThemeActive() == 1, "Dark.theme (equal to the defaults) not a user theme");
+        CHECK(UP_ThemeTokens()[SEL_GUI_TOKEN_SURFACE] == 0x1E1E24, "Dark surface not in force");
+        CHECK(UP_ThemeTokens()[SEL_GUI_TOKEN_FIELD] == 0x0E0E11, "Dark field not in force");
+        CHECK(UP_ThemeReload() == 0 && up_theme_user() == 1, "UP_ThemeReload dropped Dark.theme as user theme");
     }
     /* live reload (4.0.1): the ENV file changed after the first read is picked up at the next setup (up_theme_env_check, run by
      * up_theme_follow_mui); removing it goes back to follow mode (no user theme, built-in tokens) */
@@ -93,6 +92,7 @@ int main(int argc, char** argv) {
         utime(path, &ut);
         CHECK(up_theme_env_check() == 1, "live: changed file not noticed");
         CHECK(memcmp(UP_ThemeTokens(), def.token, sizeof def.token) == 0, "live: changed file not in the store");
+        CHECK(up_theme_user() == 1, "live: a file equal to the defaults is no user theme");
         CHECK(up_theme_env_check() == 0, "live: reload did not record the new stamp");
         CHECK((f = fopen(path, "w")) != NULL, "cannot rewrite %s", path);
         fwrite(lt, 1, (size_t)nl, f);

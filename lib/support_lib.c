@@ -150,7 +150,8 @@ static void lazy_load(void) {
         return;
     }
     stamp_of(g_lazy_env, &g_stamp);
-    g_theme_user = (mui_theme_resolve(&th, g_lazy_env, NULL) & 1) && !mui_theme_tokens_default(th.token);
+    /* any theme file read counts as the user's theme, even one equal to the built-in tokens (Dark.theme; owner 2026-12-14) */
+    g_theme_user = mui_theme_resolve(&th, g_lazy_env, NULL) & 1;
     mui_theme_tokens_set(th.token);
 }
 
@@ -167,8 +168,8 @@ LONG UP_ThemeReload(void) {
         stamp_of(g_lazy_env, &g_stamp);
     }
     r = mui_theme_resolve(&th, g_lazy_env, NULL);
-    /* an ENV file holding the built-in tokens (an untouched prefs page saved by older up-mcc) is no user theme */
-    g_theme_user = ((r & 1) && !mui_theme_tokens_default(th.token)) || ((r & 2) && !g_following);
+    /* a file read is the user's theme (see lazy_load); follow-MUI mode only when there is none (prefs Stock deletes it) */
+    g_theme_user = (r & 1) || ((r & 2) && !g_following);
     mui_theme_tokens_set(th.token);
     retheme();
     return 0;
