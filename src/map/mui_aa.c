@@ -697,8 +697,16 @@ long mui_aa_list_clamp_first(long first, long visible, long count) {
     return first < 0 ? 0 : first > max ? max : first;
 }
 
-long mui_aa_list_min_rows(long count, long max_rows) {
-    return count > 1 && count <= max_rows ? count : 1;
+void mui_aa_list_rows(long count, long max_rows, int popup, long* min_rows, long* def_rows) {
+    long cap = max_rows > 0 ? max_rows : 8;
+    if (popup) { /* a popup body is as tall as its items up to the cap; every row shows at the minimum when they all fit */
+        *min_rows = count > 1 && count <= cap ? count : 1;
+        *def_rows = count < 1 ? 1 : count < cap ? count : cap;
+        return;
+    }
+    /* as MUI Listview: the height is the rows asked, never the entry count at open; the scroller reaches rows past it */
+    *min_rows = max_rows > 0 ? max_rows : 1;
+    *def_rows = cap;
 }
 
 long mui_aa_list_clamp_active(long active, long count) {

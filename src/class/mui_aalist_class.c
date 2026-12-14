@@ -61,8 +61,9 @@ typedef struct aalist_data {
     int title, double_pick, no_select, keys_unfocused, raised; /* raised: I1349 rows rest on the Raised token (popup body) */
     ULONG last_s, last_m;
     long last_row;
-    int max_rows;
+    int max_rows; /* UPA_List_MaxRows as given, 0 = absent (mui_aa_list_rows applies the default) */
     Object* scroller;
+    int bar_on;   /* MUIA_ShowMe last asked of the scroller */
     up_list_t m;
     mui_aa_list_act_t act;                 /* I1542: row action icon box, private (up_list_t is public and stays unchanged) */
     int act_icon[UP_LIST_ROW_ACTS], nacts; /* I1542: UPA_List_RowActs resolved to icon indices (-1 = no baked body) */
@@ -188,11 +189,28 @@ static const char* aalist_text(const aalist_data* d, long row, int col) {
     return s != NULL ? s : "";
 }
 
+/* Before the window opens: the scroller shows only when the rows pass the default height, else its 4-thumb minimum height stretches a short
+ * list and draws empty rows. aalist_sync_scroller corrects it from the real face height once laid out. */
+static void aalist_bar_init(aalist_data* d) {
+    long min_rows, def_rows;
+    mui_aa_list_rows(d->count, d->max_rows, d->raised, &min_rows, &def_rows);
+    d->bar_on = d->count > def_rows;
+    if (d->scroller != NULL) {
+        SetAttrs(d->scroller, MUIA_ShowMe, (ULONG)d->bar_on, TAG_DONE);
+    }
+}
+
 /* Tell the scroller the window of rows (no notification back: the scroller only reports user drags). */
 static void aalist_sync_scroller(Object* obj, aalist_data* d) {
     if (d->scroller != NULL && aa_live(obj)) {
         d->vis = aalist_visible(obj, d);
         SetAttrs(d->scroller, MUIA_NoNotify, TRUE, UPA_Scroller_Visible, (ULONG)d->vis, UPA_Scroller_Entries, (ULONG)d->count, UPA_Scroller_First, (ULONG)d->first, TAG_DONE);
+        if ((d->count > d->vis) != d->bar_on) {
+            /* the scroller shows while rows pass the face, as UP-Scrollgroup's bar (D6); ShowMe relayouts the group, so it runs after this
+             * layout or draw, not inside it */
+            d->bar_on = d->count > d->vis;
+            DoMethod(_app(obj), MUIM_Application_PushMethod, (ULONG)(uintptr_t)d->scroller, 3, MUIM_Set, MUIA_ShowMe, (ULONG)d->bar_on);
+        }
     }
 }
 
@@ -239,9 +257,10 @@ static ULONG aalist_cleanup(struct IClass* cl, Object* obj, Msg msg) {
 
 static ULONG aalist_askminmax(struct IClass* cl, Object* obj, struct MUIP_AskMinMax* msg) {
     aalist_data* d = INST_DATA(cl, obj);
-    long rows = d->count < d->max_rows ? d->count : d->max_rows;
-    int h = 2 * d->m.pad_y + aalist_title_h(d) + (int)(rows < 1 ? 1 : rows) * d->m.row_h;
-    int def = 2 * d->m.pad_x + 120;
+    long min_rows, def_rows;
+    int h, def = 2 * d->m.pad_x + 120;
+    mui_aa_list_rows(d->count, d->max_rows, d->raised, &min_rows, &def_rows);
+    h = 2 * d->m.pad_y + aalist_title_h(d) + (int)def_rows * d->m.row_h;
     DoSuperMethodA(cl, obj, (Msg)msg);
     if (d->raised) { /* a popup body (menu, cycle, popstring) opens as wide as its widest cell per column, so no item text is cut */
         int c, n = d->cols.n < 1 ? 1 : d->cols.n, w[UP_LIST_COLS], cw;
@@ -260,7 +279,7 @@ static ULONG aalist_askminmax(struct IClass* cl, Object* obj, struct MUIP_AskMin
     msg->MinMaxInfo->MinWidth += 2 * d->m.pad_x + 40;
     msg->MinMaxInfo->DefWidth += def;
     msg->MinMaxInfo->MaxWidth = MUI_MAXMAX;
-    msg->MinMaxInfo->MinHeight += 2 * d->m.pad_y + aalist_title_h(d) + (int)mui_aa_list_min_rows(d->count, d->max_rows) * d->m.row_h;
+    msg->MinMaxInfo->MinHeight += 2 * d->m.pad_y + aalist_title_h(d) + (int)min_rows * d->m.row_h;
     msg->MinMaxInfo->DefHeight += h;
     msg->MinMaxInfo->MaxHeight = MUI_MAXMAX;
     return 0;
@@ -1121,7 +1140,7 @@ static ULONG aalist_new(struct IClass* cl, Object* obj, struct opSet* msg) {
     d->dirty[0] = d->dirty[1] = -1;
     d->row = (struct Hook*)(uintptr_t)GetTagData(UPA_List_RowHook, 0, t);
     d->cell = (struct Hook*)(uintptr_t)GetTagData(UPA_List_CellHook, 0, t);
-    d->max_rows = max_rows > 0 ? max_rows : 8;
+    d->max_rows = max_rows > 0 ? max_rows : 0;
     if (cols != NULL) {
         d->cols = *cols;
     }
@@ -1134,6 +1153,7 @@ static ULONG aalist_new(struct IClass* cl, Object* obj, struct opSet* msg) {
     d->keys_unfocused = (int)GetTagData(UPA_List_KeysUnfocused, FALSE, t);
     d->raised = (int)GetTagData(UPA_List_Raised, FALSE, t);
     d->scroller = (Object*)(uintptr_t)GetTagData(UPA_List_Scroller, 0, t);
+    aalist_bar_init(d);
     d->def_col = (long)GetTagData(UPA_List_DefClickColumn, 0, t);
     d->drag_type = (long)GetTagData(UPA_List_DragType, 0, t);
     d->title_click = -1;
@@ -1273,10 +1293,7 @@ Object* UP_NewList(const struct TagItem* tags, Object** list_out) {
     }
     d = INST_DATA(g_list_class->mcc_Class, list);
     d->scroller = scroller;
-    if (d->count <= d->max_rows) {
-        /* Every row fits (popup lists): no scroller, else its 4-thumb minimum height stretches a short list and draws empty rows */
-        SetAttrs(scroller, MUIA_ShowMe, FALSE, TAG_DONE);
-    }
+    aalist_bar_init(d);
     DoMethod(scroller, MUIM_Notify, UPA_Scroller_First, MUIV_EveryTime, list, 3, MUIM_Set, UPA_List_First, MUIV_TriggerValue);
     g_list_made++;
     if (list_out != NULL) {

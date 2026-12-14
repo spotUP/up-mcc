@@ -17,8 +17,24 @@ int main(void) {
     up_list_t m = {16, 4, 2, 3, 12, 4};
     int cw[3] = {50, 0, 30};
     CHECK(UP_SEL_WORDS(0) == 0 && UP_SEL_WORDS(32) == 1 && UP_SEL_WORDS(33) == 2);
-    /* a MaxRows 4 list of 4 rows opens 4 rows tall (CASE 25 clipped Delta at 1 row); a list past MaxRows scrolls, so 1 row; empty: 1 */
-    CHECK(mui_aa_list_min_rows(4, 4) == 4 && mui_aa_list_min_rows(3, 8) == 3 && mui_aa_list_min_rows(9, 4) == 1 && mui_aa_list_min_rows(0, 4) == 1);
+    {
+        long mn, df;
+        /* a MaxRows 3 list opened empty and filled later is 3 rows tall, not 1 (Release Dropper Credits clipped to one row) */
+        mui_aa_list_rows(0, 3, 0, &mn, &df);
+        CHECK(mn == 3 && df == 3);
+        mui_aa_list_rows(6, 3, 0, &mn, &df); /* past MaxRows: still 3 rows, the scroller reaches the rest */
+        CHECK(mn == 3 && df == 3);
+        mui_aa_list_rows(4, 4, 0, &mn, &df); /* CASE 25: MaxRows 4 of 4 rows holds 4 rows */
+        CHECK(mn == 4 && df == 4);
+        mui_aa_list_rows(2, 0, 0, &mn, &df); /* no MaxRows: 8 rows by default, 1 at the minimum */
+        CHECK(mn == 1 && df == 8);
+        mui_aa_list_rows(3, 12, 1, &mn, &df); /* a popup body is its items tall */
+        CHECK(mn == 3 && df == 3);
+        mui_aa_list_rows(20, 12, 1, &mn, &df);
+        CHECK(mn == 1 && df == 12);
+        mui_aa_list_rows(0, 0, 1, &mn, &df);
+        CHECK(mn == 1 && df == 1);
+    }
     CHECK(up_sel_next(s, 70, -1) == -1);
     CHECK(up_sel_op(s, 3, 1) == 1 && up_sel_op(s, 3, 3) == 1);
     CHECK(up_sel_op(s, 33, 2) == 1 && up_sel_op(s, 69, 1) == 1);
