@@ -25,7 +25,7 @@
 
 extern struct Library* MUIMasterBase;
 
-enum { AADL_K_DIR, AADL_K_VOL, AADL_K_MODE, AADL_K_PUB };
+enum { AADL_K_DIR, AADL_K_VOL, AADL_K_MODE, AADL_K_PUB, AADL_K_APP, AADL_K_CC };
 
 typedef struct aadl_data {
     Object* list;
@@ -43,7 +43,7 @@ typedef struct aadl_data {
     char size[12], date[2 * LEN_DATSTRING + 1]; /* Dirlist size and date cells */
 } aadl_data;
 
-static struct MUI_CustomClass *g_dirlist_class, *g_volumelist_class, *g_scrmodelist_class, *g_pubscreenlist_class;
+static struct MUI_CustomClass *g_dirlist_class, *g_volumelist_class, *g_scrmodelist_class, *g_pubscreenlist_class, *g_applist_class, *g_cclist_class;
 
 static void aadl_clear(aadl_data* d) {
     LONG i;
@@ -201,6 +201,57 @@ static void aadl_read_mode(aadl_data* d) {
     }
 }
 
+/* UP-Applist: public ports named BASE.n, the ARexx port every MUI application opens.
+ * shortcut: lists port names, not application titles; ask each app (MUIA_Application_Title) when a user needs titles. */
+static void aadl_read_app(aadl_data* d) {
+    struct Node* n;
+    Forbid();
+    for (n = SysBase->PortList.lh_Head; n->ln_Succ != NULL; n = n->ln_Succ) {
+        const char* dot = n->ln_Name != NULL ? strrchr(n->ln_Name, '.') : NULL;
+        const char* c = dot != NULL && dot != n->ln_Name && dot[1] != 0 ? dot + 1 : "x";
+        while (*c >= '0' && *c <= '9') {
+            c++;
+        }
+        if (*c == 0) {
+            aadl_add(d, n->ln_Name, strlen(n->ln_Name));
+        }
+    }
+    Permit();
+}
+
+/* UP-Cclist: commodity broker names from commodities.library CopyBrokerList / FreeBrokerList (LVO -186 / -192, private in the
+ * NDK, so no inline exists). Each copied node is a struct Node followed by the broker name (CBD_NAMELEN bytes). */
+struct aadl_brokercopy {
+    struct Node node;
+    char name[24];
+};
+static void aadl_cx_call(struct Library* cx, struct List* l, LONG lvo) {
+    register struct Library* a6 __asm__("a6") = cx;
+    register struct List* a0 __asm__("a0") = l;
+    if (lvo == -186) {
+        __asm__ volatile("jsr -186(%%a6)" : "+r"(a0) : "r"(a6) : "d0", "d1", "a1", "cc", "memory");
+    } else {
+        __asm__ volatile("jsr -192(%%a6)" : "+r"(a0) : "r"(a6) : "d0", "d1", "a1", "cc", "memory");
+    }
+}
+static void aadl_read_cc(aadl_data* d) {
+    struct Library* cx = OpenLibrary((CONST_STRPTR) "commodities.library", 37);
+    struct List l;
+    struct Node* n;
+    if (cx == NULL) {
+        return;
+    }
+    NewList(&l);
+    aadl_cx_call(cx, &l, -186);
+    for (n = l.lh_Head; n->ln_Succ != NULL; n = n->ln_Succ) {
+        const struct aadl_brokercopy* b = (const struct aadl_brokercopy*)n;
+        const char* z = memchr(b->name, 0, sizeof b->name);
+        aadl_add(d, b->name, z != NULL ? (ULONG)(z - b->name) : sizeof b->name);
+    }
+    aadl_cx_call(cx, &l, -192);
+    CloseLibrary(cx);
+}
+
 /* Reads the entries again and hands the new count to the list (no row selected afterwards, as in MUI). */
 static void aadl_reread(Object* obj, aadl_data* d) {
     aadl_clear(d);
@@ -210,6 +261,10 @@ static void aadl_reread(Object* obj, aadl_data* d) {
         aadl_read_vol(d);
     } else if (d->kind == AADL_K_PUB) {
         aadl_read_pub(d);
+    } else if (d->kind == AADL_K_APP) {
+        aadl_read_app(d);
+    } else if (d->kind == AADL_K_CC) {
+        aadl_read_cc(d);
     } else {
         aadl_read_mode(d);
     }
@@ -261,7 +316,7 @@ static const char* aadl_row(struct Hook* hook, Object* obj, UP_ListCell* cell) {
         return "";
     }
     e = d->ent[cell->row];
-    if (d->kind == AADL_K_VOL || d->kind == AADL_K_PUB) {
+    if (d->kind == AADL_K_VOL || d->kind == AADL_K_PUB || d->kind == AADL_K_APP || d->kind == AADL_K_CC) {
         return (const char*)e;
     }
     if (d->kind == AADL_K_MODE) {
@@ -440,8 +495,8 @@ static ULONG aadl_dispatch_c(struct IClass* cl, Object* obj, Msg msg, int kind) 
         *m->entry = pos >= 0 && pos < d->n ? d->ent[pos] : NULL;
         return (ULONG)(uintptr_t)*m->entry;
     }
-    case MUIM_Dirlist_ReRead: /* Pubscreenlist too: screens come and go */
-        if (kind == AADL_K_DIR || kind == AADL_K_PUB) {
+    case MUIM_Dirlist_ReRead: /* Pubscreenlist, Applist and Cclist too: entries come and go */
+        if (kind == AADL_K_DIR || kind == AADL_K_PUB || kind == AADL_K_APP || kind == AADL_K_CC) {
             aadl_reread(obj, INST_DATA(cl, obj));
         }
         return 0;
@@ -461,15 +516,25 @@ static ULONG __attribute__((used)) aascrmodelist_dispatch_c(struct IClass* cl, O
 static ULONG __attribute__((used)) aapubscreenlist_dispatch_c(struct IClass* cl, Object* obj, Msg msg) {
     return aadl_dispatch_c(cl, obj, msg, AADL_K_PUB);
 }
+static ULONG __attribute__((used)) aaapplist_dispatch_c(struct IClass* cl, Object* obj, Msg msg) {
+    return aadl_dispatch_c(cl, obj, msg, AADL_K_APP);
+}
+static ULONG __attribute__((used)) aacclist_dispatch_c(struct IClass* cl, Object* obj, Msg msg) {
+    return aadl_dispatch_c(cl, obj, msg, AADL_K_CC);
+}
 
 extern ULONG aadirlist_dispatch(void);
 extern ULONG aavolumelist_dispatch(void);
 extern ULONG aascrmodelist_dispatch(void);
 extern ULONG aapubscreenlist_dispatch(void);
+extern ULONG aaapplist_dispatch(void);
+extern ULONG aacclist_dispatch(void);
 const struct aa_class_desc aadirlist_class_desc = {MUIC_Group, sizeof(aadl_data), aadirlist_dispatch, &g_dirlist_class};
 const struct aa_class_desc aavolumelist_class_desc = {MUIC_Group, sizeof(aadl_data), aavolumelist_dispatch, &g_volumelist_class};
 const struct aa_class_desc aascrmodelist_class_desc = {MUIC_Group, sizeof(aadl_data), aascrmodelist_dispatch, &g_scrmodelist_class};
 const struct aa_class_desc aapubscreenlist_class_desc = {MUIC_Group, sizeof(aadl_data), aapubscreenlist_dispatch, &g_pubscreenlist_class};
+const struct aa_class_desc aaapplist_class_desc = {MUIC_Group, sizeof(aadl_data), aaapplist_dispatch, &g_applist_class};
+const struct aa_class_desc aacclist_class_desc = {MUIC_Group, sizeof(aadl_data), aacclist_dispatch, &g_cclist_class};
 __asm__(".section .text._aadirlist_dispatch,\"ax\"\n.even\n.globl _aadirlist_dispatch\n_aadirlist_dispatch:\n"
         "\tmove.l a1,-(sp)\n\tmove.l a2,-(sp)\n\tmove.l a0,-(sp)\n"
         "\tjbsr _aadirlist_dispatch_c\n\tlea 12(sp),sp\n\trts\n.text\n"
@@ -481,7 +546,13 @@ __asm__(".section .text._aadirlist_dispatch,\"ax\"\n.even\n.globl _aadirlist_dis
         "\tjbsr _aascrmodelist_dispatch_c\n\tlea 12(sp),sp\n\trts\n.text\n"
         ".section .text._aapubscreenlist_dispatch,\"ax\"\n.even\n.globl _aapubscreenlist_dispatch\n_aapubscreenlist_dispatch:\n"
         "\tmove.l a1,-(sp)\n\tmove.l a2,-(sp)\n\tmove.l a0,-(sp)\n"
-        "\tjbsr _aapubscreenlist_dispatch_c\n\tlea 12(sp),sp\n\trts\n.text\n");
+        "\tjbsr _aapubscreenlist_dispatch_c\n\tlea 12(sp),sp\n\trts\n.text\n"
+        ".section .text._aaapplist_dispatch,\"ax\"\n.even\n.globl _aaapplist_dispatch\n_aaapplist_dispatch:\n"
+        "\tmove.l a1,-(sp)\n\tmove.l a2,-(sp)\n\tmove.l a0,-(sp)\n"
+        "\tjbsr _aaapplist_dispatch_c\n\tlea 12(sp),sp\n\trts\n.text\n"
+        ".section .text._aacclist_dispatch,\"ax\"\n.even\n.globl _aacclist_dispatch\n_aacclist_dispatch:\n"
+        "\tmove.l a1,-(sp)\n\tmove.l a2,-(sp)\n\tmove.l a0,-(sp)\n"
+        "\tjbsr _aacclist_dispatch_c\n\tlea 12(sp),sp\n\trts\n.text\n");
 
 static Object* aadl_make(struct MUI_CustomClass** slot, const struct aa_class_desc* desc, const struct TagItem* tags) {
     if (*slot == NULL) {
@@ -509,10 +580,18 @@ Object* UP_NewPubscreenlist(const struct TagItem* tags) {
     return aadl_make(&g_pubscreenlist_class, &aapubscreenlist_class_desc, tags);
 }
 
+Object* UP_NewApplist(const struct TagItem* tags) {
+    return aadl_make(&g_applist_class, &aaapplist_class_desc, tags);
+}
+
+Object* UP_NewCclist(const struct TagItem* tags) {
+    return aadl_make(&g_cclist_class, &aacclist_class_desc, tags);
+}
+
 void mui_aadirlist_class_free(void) {
-    struct MUI_CustomClass** slot[4] = {&g_dirlist_class, &g_volumelist_class, &g_scrmodelist_class, &g_pubscreenlist_class};
+    struct MUI_CustomClass** slot[6] = {&g_dirlist_class, &g_volumelist_class, &g_scrmodelist_class, &g_pubscreenlist_class, &g_applist_class, &g_cclist_class};
     int i;
-    for (i = 0; i < 4; i++) {
+    for (i = 0; i < 6; i++) {
         if (*slot[i] != NULL) {
             MUI_DeleteCustomClass(*slot[i]);
             *slot[i] = NULL;
