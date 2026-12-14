@@ -98,6 +98,7 @@ typedef struct aafield_fit {
 
 static struct MUI_CustomClass* g_class;
 static struct MUI_CustomClass* g_hotkey_class; /* UP-HotkeyString: this class under another name, Snoop on */
+static struct MUI_CustomClass* g_argstring_class; /* UP-Argstring: this class under another name, nothing else changes */
 static uint32_t g_made;
 
 /* The bytes measured and drawn: the contents, or as many '*' for a secret field. Writable, so a measure can cut it in place. */
@@ -1311,6 +1312,7 @@ extern ULONG aafield_dispatch(void);
 const struct aa_class_desc aafield_class_desc = {MUIC_Area, sizeof(aafield_data), aafield_dispatch, &g_class};
 /* UP-HotkeyString (HotkeyString.mcc): the same class under another name; OM_NEW tells them apart by the class pointer */
 const struct aa_class_desc aahotkeystring_class_desc = {MUIC_Area, sizeof(aafield_data), aafield_dispatch, &g_hotkey_class};
+const struct aa_class_desc aaargstring_class_desc = {MUIC_Area, sizeof(aafield_data), aafield_dispatch, &g_argstring_class};
 __asm__(".text\n.even\n.globl _aafield_dispatch\n_aafield_dispatch:\n"
         "\tmove.l a1,-(sp)\n\tmove.l a2,-(sp)\n\tmove.l a0,-(sp)\n"
         "\tjbsr _aafield_dispatch_c\n\tlea 12(sp),sp\n\trts\n");
@@ -1430,6 +1432,13 @@ Object* UP_NewHotkeyString(const struct TagItem* tags) {
         g_hotkey_class = AA_CLASS_CREATE(&aahotkeystring_class_desc);
     }
     return g_hotkey_class != NULL ? NewObjectA(g_hotkey_class->mcc_Class, NULL, (struct TagItem*)tags) : NULL;
+}
+
+Object* UP_NewArgstring(const struct TagItem* tags) {
+    if (g_argstring_class == NULL) {
+        g_argstring_class = AA_CLASS_CREATE(&aaargstring_class_desc);
+    }
+    return g_argstring_class != NULL ? NewObjectA(g_argstring_class->mcc_Class, NULL, (struct TagItem*)tags) : NULL;
 }
 
 uint32_t mui_aafield_made(void) {
