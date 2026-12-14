@@ -1,5 +1,9 @@
 # Changelog
 
+## v5.1.1 - 2026-12-14
+
+- UP-Text.mcc without MUIA_Text_SetMax measures the text it holds when the window opens, so a text set after creation but before the window opens is no longer 0 pixels wide. UP-Aboutbox.mcc and UP-Aboutpage.mcc no longer show MUI's "?" placeholder for unset fields and hide empty lines. UP-Demo CASE 51 sets its own version, copyright, author and description.
+
 ## v5.1.0 - 2026-12-14
 
 - UP-Textinput.mcc and UP-Textinputscroll.mcc notify MUIA_Textinput_Contents once per set instead of twice (the child's echo of a programmatic set no longer notifies on top of the set itself). A set longer than MUIA_Textinput_MaxLen notifies the truncated string the field holds, not the string passed.
