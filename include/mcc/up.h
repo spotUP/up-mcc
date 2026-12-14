@@ -2230,6 +2230,25 @@ Object* UP_NewArgstring(const struct TagItem* tags);
 Object* UP_NewCalltips(const struct TagItem* tags);
 #endif
 
+/* MUI 5 Backgroundadjust.mui, Frimagedisplay.mui, Popfrimage.mui, Imagespace.mui, Screenspace.mui drop-ins: the SDK names only the
+ * classes, so they answer the public MUI 3.8 ids of their parts. UP-Backgroundadjust is UP-Imageadjust with MUIA_Imageadjust_Type
+ * defaulting to _Background (2). UP-Frimagedisplay (a UP-Framedisplay beside a UP-Imagedisplay) and UP-Popfrimage (a UP-Popframe beside
+ * a UP-Popimage) take MUIA_Framedisplay_Spec and MUIA_Imagedisplay_Spec (ISG; the pop notifies both). UP-Imagespace (a font-high
+ * square) and UP-Screenspace (screen title bar height) are fixed-size UP-Rectangle spacers. */
+#define UPM_Popfrimage_Changed UP_TAG(UP_CLS_IMAGEDISPLAY, 0x13) /* method: 0 frame side, 1 image side changed. Internal */
+#define MUIC_UP_Backgroundadjust "UP-Backgroundadjust.mcc"
+#define MUIC_UP_Frimagedisplay "UP-Frimagedisplay.mcc"
+#define MUIC_UP_Popfrimage "UP-Popfrimage.mcc"
+#define MUIC_UP_Imagespace "UP-Imagespace.mcc"
+#define MUIC_UP_Screenspace "UP-Screenspace.mcc"
+#if (defined(__amigaos__) || defined(AMIGA)) && (defined(UP_MCC_LIBRARY) || defined(UP_MCC_STATIC_CTORS))
+Object* UP_NewBackgroundadjust(const struct TagItem* tags);
+Object* UP_NewFrimagedisplay(const struct TagItem* tags);
+Object* UP_NewPopfrimage(const struct TagItem* tags);
+Object* UP_NewImagespace(const struct TagItem* tags);
+Object* UP_NewScreenspace(const struct TagItem* tags);
+#endif
+
 /* Theme token names (I685d2): UPTOK_<id> equals SEL_GUI_TOKEN_<id> for every token of the SEL_GUI_TOKENS list in
  * selecta/uimodel/tokens.h. The names are generated from that list, so a token added or removed there appears or goes here. */
 #include <selecta/uimodel/tokens.h>

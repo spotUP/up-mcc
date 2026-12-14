@@ -152,6 +152,10 @@ list(APPEND MCC_CLASS_LIBS "Popmenu|src/class/mui_aamenu_class.c|aapopmenu_class
 list(APPEND MCC_CLASS_LIBS "Menudisplay|src/class/mui_aamenu_class.c|aamenudisplay_class_desc")
 list(APPEND MCC_CLASS_LIBS "Menubar|src/class/mui_aamenubar_class.c|aamenubar_class_desc")
 list(APPEND MCC_CLASS_LIBS "Aboutpage|src/class/mui_aaaboutbox_class.c|aaaboutpage_class_desc")
+# MUI 5 gap B5: thin classes over the gap E sources and UP-Rectangle (no new source files).
+list(APPEND MCC_CLASS_LIBS "Backgroundadjust|src/class/mui_aaimageadjust_class.c|aabackgroundadjust_class_desc"
+  "Frimagedisplay|src/class/mui_aaimagedisplay_class.c|aafrimagedisplay_class_desc" "Popfrimage|src/class/mui_aaimagedisplay_class.c|aapopfrimage_class_desc"
+  "Imagespace|src/class/mui_aarect_class.c|aaimagespace_class_desc" "Screenspace|src/class/mui_aarect_class.c|aascreenspace_class_desc")
 set(_mcc_lib_sources "")
 foreach(row ${MCC_CLASS_LIBS})
   string(REPLACE "|" ";" cols "${row}")

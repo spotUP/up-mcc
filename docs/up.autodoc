@@ -5777,3 +5777,123 @@
 *       <mcc/up.h>
 *
 ******/
+
+/****** UP-Backgroundadjust.mcc/UP-Backgroundadjust.mcc ******
+*
+*   NAME
+*       UP-Backgroundadjust.mcc -- background spec editor
+*
+*   FUNCTION
+*       A UP-Imageadjust whose MUIA_Imageadjust_Type defaults to
+*       _Background (2): pattern, pen and picture pages. An explicit
+*       MUIA_Imageadjust_Type still wins.
+*
+*   TAGS AND METHODS
+*       Ids from <mcc/up.h>:
+*       MUIA_Imageadjust_Type (init)
+*       MUIA_Imagedisplay_Spec (init, set, get, notify)
+*
+*   NOTES
+*       Create it with MUI_NewObject("UP-Backgroundadjust.mcc", ...) or UP_NewBackgroundadjust.
+*       The MUI 5 SDK names only the class; the ids are the public
+*       MUI 3.8 ids of its parts.
+*
+*   SEE ALSO
+*       <mcc/up.h>
+*
+******/
+
+/****** UP-Frimagedisplay.mcc/UP-Frimagedisplay.mcc ******
+*
+*   NAME
+*       UP-Frimagedisplay.mcc -- frame and image spec display
+*
+*   FUNCTION
+*       A horizontal group: a UP-Framedisplay beside a UP-Imagedisplay.
+*       Shows a frame spec and an image spec together.
+*
+*   TAGS AND METHODS
+*       Ids from <mcc/up.h>:
+*       MUIA_Framedisplay_Spec (init, set, get)
+*       MUIA_Imagedisplay_Spec (init, set, get)
+*
+*   NOTES
+*       Create it with MUI_NewObject("UP-Frimagedisplay.mcc", ...) or UP_NewFrimagedisplay.
+*       The MUI 5 SDK names only the class; the ids are the public
+*       MUI 3.8 ids of its parts.
+*
+*   SEE ALSO
+*       <mcc/up.h>
+*
+******/
+
+/****** UP-Popfrimage.mcc/UP-Popfrimage.mcc ******
+*
+*   NAME
+*       UP-Popfrimage.mcc -- frame and image spec pop-up
+*
+*   FUNCTION
+*       A horizontal group: a UP-Popframe beside a UP-Popimage. Each
+*       side opens its own editor; a change on either side notifies
+*       the matching id on the group.
+*
+*   TAGS AND METHODS
+*       Ids from <mcc/up.h>:
+*       MUIA_Framedisplay_Spec (init, set, get, notify)
+*       MUIA_Imagedisplay_Spec (init, set, get, notify)
+*
+*   NOTES
+*       Create it with MUI_NewObject("UP-Popfrimage.mcc", ...) or UP_NewPopfrimage.
+*       The MUI 5 SDK names only the class; the ids are the public
+*       MUI 3.8 ids of its parts.
+*
+*   SEE ALSO
+*       <mcc/up.h>
+*
+******/
+
+/****** UP-Imagespace.mcc/UP-Imagespace.mcc ******
+*
+*   NAME
+*       UP-Imagespace.mcc -- image-sized spacer
+*
+*   FUNCTION
+*       A UP-Rectangle with a fixed square size of one font height,
+*       to hold the place of a missing image.
+*
+*   TAGS AND METHODS
+*       Ids from <mcc/up.h>:
+*       None of its own; UP-Rectangle and Area ids apply.
+*
+*   NOTES
+*       Create it with MUI_NewObject("UP-Imagespace.mcc", ...) or UP_NewImagespace.
+*       The MUI 5 SDK names only the class; the ids are the public
+*       MUI 3.8 ids of its parts.
+*
+*   SEE ALSO
+*       <mcc/up.h>
+*
+******/
+
+/****** UP-Screenspace.mcc/UP-Screenspace.mcc ******
+*
+*   NAME
+*       UP-Screenspace.mcc -- title-bar-high spacer
+*
+*   FUNCTION
+*       A UP-Rectangle with a fixed height of the screen title bar
+*       (BarHeight + 1) and any width.
+*
+*   TAGS AND METHODS
+*       Ids from <mcc/up.h>:
+*       None of its own; UP-Rectangle and Area ids apply.
+*
+*   NOTES
+*       Create it with MUI_NewObject("UP-Screenspace.mcc", ...) or UP_NewScreenspace.
+*       The MUI 5 SDK names only the class; the ids are the public
+*       MUI 3.8 ids of its parts.
+*
+*   SEE ALSO
+*       <mcc/up.h>
+*
+******/

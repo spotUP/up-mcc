@@ -200,6 +200,14 @@ static ULONG demo_gapb3_note(struct Hook* hook, Object* obj, ULONG* arg) { /* ar
     }
     return 0;
 }
+/* CASE 54: the gap B5 drop-ins print a line on their key notify */
+static struct Hook g_gapb5_note;
+static ULONG demo_gapb5_note(struct Hook* hook, Object* obj, ULONG* arg) { /* arg[0]: 0 Backgroundadjust, 1 Frimagedisplay, 2 Popfrimage frame, 3 Popfrimage image */
+    static const char* const names[] = {"[BACKGROUNDADJUST] spec", "[FRIMAGEDISPLAY] frame", "[POPFRIMAGE] frame", "[POPFRIMAGE] image"};
+    (void)hook, (void)obj;
+    printf("%s %s\n", names[arg[0] & 3], arg[1] != 0 ? (const char*)arg[1] : "(none)");
+    return 0;
+}
 /* CASE 19 and 50: TitleClick, SelectChange, selected nodes and TestPos print as text, so a rig run checks them without a mouse */
 static Object *g_case_nl2, *g_case_nltree;
 static APTR g_nlt_trackmo;
@@ -531,7 +539,7 @@ static int demo_body(int argc, char** argv) {
     int auto_close = argc > 1 && argv[1] != NULL && strcmp(argv[1], "AUTO") == 0;
     int i, ok = 0, ticks = 0;
     int tier = demo_tier();
-    int mode = argc > 2 && argv[1] != NULL && strcmp(argv[1], "CASE") == 0 ? atoi(argv[2]) : 0; /* RIGCHECK: 1 menustrip, 2 imagedisplay, 3 textarea, 4 Popasl/Popscreen/Popobject, 5 Framedisplay/Popimage/Popframe/Imageadjust/Frameadjust, 6 Pendisplay/Poppen/Penadjust, 7 Dirlist, 8 Volumelist, 9 Scrmodelist, 10 Floattext, 11 Image ByteRun1 body + Amiga+K menu (557), 12 bare Cycle (716), 13 Popobject ObjStrHook (516), 14 Bitmap/Bodychunk/Dtpic/Pixmap/Rawimage (MUI gap B1), 15 Scrollbutton/Coloradjust/Lamp/Crawling (MUI gaps B2 + B4), 16 Register + Title (gap B3), 17 Flexgroup/Qrcode/Graph/Iconimage + Field BetterString options (gap B5), 18 UP-Window + UP-Application (gap B6), 19 Listtree/NList/Thebar (gap B5 rest), 20 Qrcode ECC L/M/Q/H + version 40, 21 Field NoNotify/StayActive/SelectOnActive/InactiveContents + DoAction keys, 22 Flexgroup height-for-width, 23 TextEditor (stub), 24 Field String attrs, 25 List drag reorder, 49 NListview/NBalance/NFloattext, 50 NListtree columns + notifies, 51 Aboutbox, 52 Calendar/Clock/Colorring/Imagebrowser, 53 Popmenu/Menudisplay/Menubar/Aboutpage, 61 Textinput/Textinputscroll/Argstring/Calltips */
+    int mode = argc > 2 && argv[1] != NULL && strcmp(argv[1], "CASE") == 0 ? atoi(argv[2]) : 0; /* RIGCHECK: 1 menustrip, 2 imagedisplay, 3 textarea, 4 Popasl/Popscreen/Popobject, 5 Framedisplay/Popimage/Popframe/Imageadjust/Frameadjust, 6 Pendisplay/Poppen/Penadjust, 7 Dirlist, 8 Volumelist, 9 Scrmodelist, 10 Floattext, 11 Image ByteRun1 body + Amiga+K menu (557), 12 bare Cycle (716), 13 Popobject ObjStrHook (516), 14 Bitmap/Bodychunk/Dtpic/Pixmap/Rawimage (MUI gap B1), 15 Scrollbutton/Coloradjust/Lamp/Crawling (MUI gaps B2 + B4), 16 Register + Title (gap B3), 17 Flexgroup/Qrcode/Graph/Iconimage + Field BetterString options (gap B5), 18 UP-Window + UP-Application (gap B6), 19 Listtree/NList/Thebar (gap B5 rest), 20 Qrcode ECC L/M/Q/H + version 40, 21 Field NoNotify/StayActive/SelectOnActive/InactiveContents + DoAction keys, 22 Flexgroup height-for-width, 23 TextEditor (stub), 24 Field String attrs, 25 List drag reorder, 49 NListview/NBalance/NFloattext, 50 NListtree columns + notifies, 51 Aboutbox, 52 Calendar/Clock/Colorring/Imagebrowser, 53 Popmenu/Menudisplay/Menubar/Aboutpage, 61 Textinput/Textinputscroll/Argstring/Calltips, 54 Backgroundadjust/Frimagedisplay/Popfrimage/Imagespace/Screenspace */
 
     memset(obj, 0, sizeof obj);
     MUIMasterBase = OpenLibrary((CONST_STRPTR) "muimaster.library", 19);
@@ -905,6 +913,37 @@ static int demo_body(int argc, char** argv) {
                     }
                     printf("[GAPB3] calendar %s clock %s colorring %s imagebrowser %s\n", a != NULL ? "ok" : "missing", b != NULL ? "ok" : "missing",
                            c != NULL ? "ok" : "missing", d != NULL ? "ok" : "missing");
+                } else if (mode == 54) { /* Backgroundadjust, Frimagedisplay, Popfrimage, Imagespace, Screenspace drop-ins; set and notify lines print */
+                    ULONG v = 0;
+                    g_gapb5_note.h_Entry = (__typeof__(g_gapb5_note.h_Entry))(void (*)(void))HookEntry;
+                    g_gapb5_note.h_SubEntry = (__typeof__(g_gapb5_note.h_SubEntry))(void (*)(void))demo_gapb5_note;
+                    a = MUI_NewObject((char*)"UP-Backgroundadjust.mcc", TAG_DONE);
+                    b = MUI_NewObject((char*)"UP-Frimagedisplay.mcc", MUIA_Framedisplay_Spec, (ULONG) "000000", MUIA_Imagedisplay_Spec, (ULONG) "0:128", TAG_DONE);
+                    c = MUI_NewObject((char*)"UP-Popfrimage.mcc", TAG_DONE);
+                    d = MUI_NewObject((char*)"UP-Imagespace.mcc", TAG_DONE);
+                    e = MUI_NewObject((char*)"UP-Screenspace.mcc", TAG_DONE);
+                    if (a != NULL) {
+                        DoMethod(a, MUIM_Notify, MUIA_Imagedisplay_Spec, MUIV_EveryTime, MUIV_Notify_Self, 4, MUIM_CallHook, (ULONG)&g_gapb5_note, 0UL, MUIV_TriggerValue);
+                        SetAttrs(a, MUIA_Imagedisplay_Spec, (ULONG) "0:128", TAG_DONE);
+                        GetAttr(MUIA_Imagedisplay_Spec, a, &v);
+                        printf("[BACKGROUNDADJUST] get %s (expect 0:128)\n", v != 0 ? (const char*)v : "(none)");
+                    }
+                    if (b != NULL) {
+                        DoMethod(b, MUIM_Notify, MUIA_Framedisplay_Spec, MUIV_EveryTime, MUIV_Notify_Self, 4, MUIM_CallHook, (ULONG)&g_gapb5_note, 1UL, MUIV_TriggerValue);
+                        SetAttrs(b, MUIA_Framedisplay_Spec, (ULONG) "300000", TAG_DONE);
+                        v = 0;
+                        GetAttr(MUIA_Imagedisplay_Spec, b, &v);
+                        printf("[FRIMAGEDISPLAY] image %s (expect 0:128)\n", v != 0 ? (const char*)v : "(none)");
+                    }
+                    if (c != NULL) {
+                        DoMethod(c, MUIM_Notify, MUIA_Framedisplay_Spec, MUIV_EveryTime, MUIV_Notify_Self, 4, MUIM_CallHook, (ULONG)&g_gapb5_note, 2UL, MUIV_TriggerValue);
+                        DoMethod(c, MUIM_Notify, MUIA_Imagedisplay_Spec, MUIV_EveryTime, MUIV_Notify_Self, 4, MUIM_CallHook, (ULONG)&g_gapb5_note, 3UL, MUIV_TriggerValue);
+                        SetAttrs(c, MUIA_Imagedisplay_Spec, (ULONG) "2:00000000,00000000,00000000", TAG_DONE);
+                    }
+                    if (d != NULL) printf("[IMAGESPACE] ok\n");
+                    if (e != NULL) printf("[SCREENSPACE] ok\n");
+                    printf("[GAPB5] backgroundadjust %s frimagedisplay %s popfrimage %s imagespace %s screenspace %s\n", a != NULL ? "ok" : "missing",
+                           b != NULL ? "ok" : "missing", c != NULL ? "ok" : "missing", d != NULL ? "ok" : "missing", e != NULL ? "ok" : "missing");
                 } else if (mode == 51) { /* Aboutbox: a second window, opened once the application runs */
                     g_case_about = MUI_NewObject((char*)"UP-Aboutbox.mcc", MUIA_Aboutbox_Credits, (ULONG) "line1\nline2", MUIA_Aboutbox_Build, (ULONG) "7accc7f", TAG_DONE);
                     a = label(g_case_about != NULL ? "UP-Aboutbox: the about window opens beside this one" : "UP-Aboutbox: Aboutbox.mcc missing", UPV_Text_Tone_Normal);
