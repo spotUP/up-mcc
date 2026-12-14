@@ -58,7 +58,7 @@ static void ct_place(struct IClass* cl, Object* obj, aacalltips_data* d) {
     y = src->TopEdge + d->rect[1] + d->margin_top;
     GetAttr(MUIA_Window_Window, obj, (ULONG*)&own);
     if (own != NULL) {
-        MoveWindow(own, x - own->LeftEdge, y - own->TopEdge);
+        ChangeWindowBox(own, x, y, own->Width, own->Height); /* absolute: MoveWindow deltas add up when called again before Intuition moved it */
     } else {
         SetSuperAttrs(cl, obj, MUIA_Window_LeftEdge, x, MUIA_Window_TopEdge, y, TAG_DONE);
     }
