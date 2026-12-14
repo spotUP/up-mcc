@@ -1,9 +1,9 @@
-; Install-UP-MCC: Installer script of the UP-MCC package 5.0.0 (MIT licence, see Docs/LICENSE).
+; Install-UP-MCC: Installer script of the UP-MCC package 5.1.0 (MIT licence, see Docs/LICENSE).
 ; Run it from the Installer program (novice, intermediate or expert mode). It copies files and writes no MUI preferences
 ; (OpenMUI's global.prefs is left alone; the Up Rough OpenMUI themes have their own installer in the Release Dropper archive). Workbench colours (palette.prefs, PublicScreens.iff, screen pens) are never touched.
 
 (set @default-dest "MUI:")
-(set #version "5.0.0")
+(set #version "5.1.0")
 
 ; Source drawer: the drawer holding this script (the package root), whatever the current directory is. @icon is the script's own path
 ; whether Installer is started from its icon or from a shell, so no source path below depends on the current directory.

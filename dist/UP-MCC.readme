@@ -2,7 +2,7 @@ Short:        MUI 3.8 custom classes with a modern flat look
 Author:       spotUP
 Uploader:     spotUP
 Type:         dev/mui
-Version:      5.0.0
+Version:      5.1.0
 Architecture: m68k-amigaos >= 3.0.0
 Requires:     MUI 3.8
 URL:          https://github.com/spotUP/up-mcc

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v5.1.0 - 2026-12-14
 
 - UP-Textinput.mcc and UP-Textinputscroll.mcc notify MUIA_Textinput_Contents once per set instead of twice (the child's echo of a programmatic set no longer notifies on top of the set itself). A set longer than MUIA_Textinput_MaxLen notifies the truncated string the field holds, not the string passed.
 - New classes UP-Backgroundadjust.mcc (UP-Imageadjust with the type defaulting to background), UP-Frimagedisplay.mcc (UP-Framedisplay beside UP-Imagedisplay), UP-Popfrimage.mcc (UP-Popframe beside UP-Popimage, notifies both specs), UP-Imagespace.mcc (font-high square spacer) and UP-Screenspace.mcc (title-bar-high spacer). They take the public MUI 3.8 ids of their parts. UP-Demo CASE 54 prints a line per class. The package now holds ninety classes.
