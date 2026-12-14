@@ -124,6 +124,11 @@ list(APPEND MCC_AMIGA_SOURCES src/class/mui_aahyperlink_class.c src/mui_url.c)
 list(APPEND MCC_CLASS_LIBS "Hyperlink|src/class/mui_aahyperlink_class.c|aahyperlink_class_desc")
 # HotkeyString is UP-Field under another name (alias desc in mui_aafield_class.c)
 list(APPEND MCC_CLASS_LIBS "HotkeyString|src/class/mui_aafield_class.c|aahotkeystring_class_desc")
+list(APPEND MCC_CLASS_LIBS "Argstring|src/class/mui_aafield_class.c|aaargstring_class_desc")
+list(APPEND MCC_AMIGA_SOURCES src/class/mui_aatextinput_class.c src/class/mui_aacalltips_class.c)
+list(APPEND MCC_CLASS_LIBS "Textinput|src/class/mui_aatextinput_class.c|aatextinput_class_desc"
+     "Textinputscroll|src/class/mui_aatextinput_class.c|aatextinputscroll_class_desc"
+     "Calltips|src/class/mui_aacalltips_class.c|aacalltips_class_desc")
 # NList family drop-ins: NFloattext and NBalance are UP-Floattext and UP-Balance under other names (alias descs); NListview is a
 # Group around a UP-NList opened by name, so it links no NList dispatcher
 list(APPEND MCC_AMIGA_SOURCES src/class/mui_aanlistview_class.c)

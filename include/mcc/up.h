@@ -2147,6 +2147,89 @@ Object* UP_NewColorring(const struct TagItem* tags);
 Object* UP_NewImagebrowser(const struct TagItem* tags);
 #endif
 
+/* UP-Textinput / UP-Textinputscroll (Textinput.mcc / Textinputscroll.mcc, public ids of the MUI 4/5 Textinput API): a Group around
+ * a UP-Field (single line) or, with MUIA_Textinput_Multiline (default TRUE for Textinputscroll), a UP-Textarea, both opened by
+ * name. The ids below are answered; the other Textinput ids are accepted and change nothing. Contents notifies on every edit,
+ * Acknowledge on Return (single line). The guard is the one of the original header, so including both does no harm. */
+#ifndef TEXTINPUT_MCC_H
+#define TEXTINPUT_MCC_H
+#define MCC_TI_TAGBASE (0x80000000UL | ((1307UL << 16) + 0x712UL))
+#define MCC_TI_ID(x) (MCC_TI_TAGBASE + (x))
+#define MUIC_Textinput "Textinput.mcc"
+#define MUIC_Textinputscroll "Textinputscroll.mcc"
+#define MUIM_Textinput_DoRevert MCC_TI_ID(8)
+#define MUIM_Textinput_DoMarkAll MCC_TI_ID(11)
+#define MUIM_Textinput_DoCut MCC_TI_ID(12)
+#define MUIM_Textinput_DoCopy MCC_TI_ID(13)
+#define MUIM_Textinput_DoPaste MCC_TI_ID(14)
+#define MUIM_Textinput_AppendText MCC_TI_ID(15)   /* (STRPTR text, LONG len; len < 0: to the NUL) */
+#define MUIM_Textinput_InsertText MCC_TI_ID(22)   /* (STRPTR text, LONG len) at the cursor */
+#define MUIM_Textinput_DoToggleCase MCC_TI_ID(51)
+#define MUIM_Textinput_DoIncrementDec MCC_TI_ID(53)
+#define MUIM_Textinput_DoDecrementDec MCC_TI_ID(54)
+#define MUIM_Textinput_DoUndo MCC_TI_ID(56)
+#define MUIM_Textinput_DoRedo MCC_TI_ID(57)
+#define MUIA_Textinput_Multiline MCC_TI_ID(100)   /* I.G BOOL */
+#define MUIA_Textinput_MaxLen MCC_TI_ID(101)      /* I.G ULONG: single line only */
+#define MUIA_Textinput_Contents MCC_TI_ID(104)    /* ISG STRPTR */
+#define MUIA_Textinput_AdvanceOnCR MCC_TI_ID(110) /* ISG BOOL: single line only */
+#define MUIA_Textinput_Acknowledge MCC_TI_ID(113) /* ..G STRPTR */
+#define MUIA_Textinput_Integer MCC_TI_ID(114)     /* ISG ULONG: single line only */
+#define MUIA_Textinput_AcceptChars MCC_TI_ID(122) /* ISG STRPTR: single line only */
+#define MUIA_Textinput_RejectChars MCC_TI_ID(123) /* ISG STRPTR: single line only */
+#define MUIA_Textinput_Changed MCC_TI_ID(124)     /* .SG BOOL: set by every edit */
+#define MUIA_Textinput_AttachedList MCC_TI_ID(125) /* ISG Object*: single line only */
+#define MUIA_Textinput_CursorPos MCC_TI_ID(127)   /* .SG ULONG */
+#define MUIA_Textinput_Secret MCC_TI_ID(128)      /* ISG BOOL: single line only */
+#define MUIA_Textinput_Lines MCC_TI_ID(129)       /* ..G ULONG */
+#define MUIA_Textinput_Editable MCC_TI_ID(130)    /* ISG BOOL: multiline only */
+#define MUIA_Textinput_NoInput MCC_TI_ID(136)     /* I.G BOOL: multiline only */
+#define MUIA_Textinput_Format MCC_TI_ID(142)      /* I.G ULONG MUIV_Textinput_Format_*: single line only */
+#define MUIV_Textinput_Format_Left 0
+#define MUIV_Textinput_Format_Center 1
+#define MUIV_Textinput_Format_Right 2
+#endif
+#define MUIC_UP_Textinput "UP-Textinput.mcc"
+#define MUIC_UP_Textinputscroll "UP-Textinputscroll.mcc"
+
+/* UP-Argstring (Argstring.mui): MUI 5 documents no Argstring attributes, so it is UP-Field under another name (every MUIA_String_
+ * and MUIA_BetterString_ id). */
+#define MUIC_UP_Argstring "UP-Argstring.mcc"
+
+/* UP-Calltips (Calltips.mcc, public ids of MUI 5): a borderless Window subclass holding the caller's MUIA_Window_RootObject, shown
+ * over a rectangle of the MUIA_Calltips_Source object's window (MUIM_Calltips_SetRectangle, window coordinates) plus the margins.
+ * ParentShow / ParentHide open and close it; ParentSetup / ParentCleanup / ParentWindowArranged re-place it. Layout is stored,
+ * only Exact is used, as in MUI 5. */
+#ifndef MUIA_Calltips_Rectangle
+#define MUIC_Calltips "Calltips.mcc"
+#define TAGBASE_Calltips 0xfecf1004UL
+#define MUIA_Calltips_Rectangle (TAGBASE_Calltips + 0)  /* ISG struct Rect32*: MinX, MinY, MaxX, MaxY */
+#define MUIA_Calltips_Layout (TAGBASE_Calltips + 1)     /* ISG ULONG MUIV_Calltips_Layout_* */
+#define MUIA_Calltips_Source (TAGBASE_Calltips + 2)     /* I.G Object* */
+#define MUIA_Calltips_MarginLeft (TAGBASE_Calltips + 4) /* ISG LONG */
+#define MUIA_Calltips_MarginTop (TAGBASE_Calltips + 5)  /* ISG LONG */
+#define MUIV_Calltips_Layout_Exact 0
+#define MUIV_Calltips_Layout_RightThenBelow 1
+#define MUIV_Calltips_Layout_BelowThenAbove 2
+#define MUIM_Calltips_SetRectangle (TAGBASE_Calltips + 0)
+#define MUIM_Calltips_ParentSetup (TAGBASE_Calltips + 1)
+#define MUIM_Calltips_ParentCleanup (TAGBASE_Calltips + 2)
+#define MUIM_Calltips_ParentShow (TAGBASE_Calltips + 3)
+#define MUIM_Calltips_ParentHide (TAGBASE_Calltips + 4)
+#define MUIM_Calltips_ParentWindowArranged (TAGBASE_Calltips + 5)
+struct MUIP_Calltips_SetRectangle {
+    ULONG MethodID;
+    LONG MinX, MinY, MaxX, MaxY;
+};
+#endif
+#define MUIC_UP_Calltips "UP-Calltips.mcc"
+#if (defined(__amigaos__) || defined(AMIGA)) && (defined(UP_MCC_LIBRARY) || defined(UP_MCC_STATIC_CTORS))
+Object* UP_NewTextinput(const struct TagItem* tags);
+Object* UP_NewTextinputscroll(const struct TagItem* tags);
+Object* UP_NewArgstring(const struct TagItem* tags);
+Object* UP_NewCalltips(const struct TagItem* tags);
+#endif
+
 /* Theme token names (I685d2): UPTOK_<id> equals SEL_GUI_TOKEN_<id> for every token of the SEL_GUI_TOKENS list in
  * selecta/uimodel/tokens.h. The names are generated from that list, so a token added or removed there appears or goes here. */
 #include <selecta/uimodel/tokens.h>

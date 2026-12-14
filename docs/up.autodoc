@@ -5386,6 +5386,97 @@
 *
 ******/
 
+/****** UP-Textinput.mcc/UP-Textinput.mcc ******
+*
+*   NAME
+*       UP-Textinput.mcc -- MUI class
+*
+*   FUNCTION
+*       Textinput.mcc and Textinputscroll.mcc public ids over a UP-Field (single line) or, with MUIA_Textinput_Multiline
+*       (default TRUE for Textinputscroll), a UP-Textarea with its own scroller. MUIA_Textinput_Contents notifies on every
+*       edit and MUIA_Textinput_Acknowledge on Return (single line). Edits by the user set MUIA_Textinput_Changed.
+*
+*   TAGS AND METHODS
+*       Ids from <mcc/up.h>; the letters give the access (I = initial, S = set, G = get) where the header states them.
+*       MUIA_Textinput_Multiline, MaxLen, Contents, AdvanceOnCR, Acknowledge, Integer, AcceptChars, RejectChars, Changed,
+*       AttachedList, CursorPos, Secret, Lines, Editable, NoInput, Format.
+*       MUIM_Textinput_InsertText, AppendText (text, len; len < 0: up to the NUL), DoCut, DoCopy, DoPaste, DoMarkAll,
+*       DoUndo, DoRedo, DoRevert, DoToggleCase, DoIncrementDec, DoDecrementDec.
+*
+*   NOTES
+*       Other Textinput ids are accepted and change nothing: file load and save, bookmarks, styles, URL handling and the
+*       Textinputscroll bar choice. Create it with MUI_NewObject("UP-Textinput.mcc", ...) or UP_NewTextinput, and
+*       UP_NewTextinputscroll.
+*
+*   SEE ALSO
+*       UP-Field.mcc, UP-Textarea.mcc, <mcc/up.h>
+*
+******/
+
+/****** UP-Textinputscroll.mcc/UP-Textinputscroll.mcc ******
+*
+*   NAME
+*       UP-Textinputscroll.mcc -- MUI class
+*
+*   FUNCTION
+*       Textinputscroll.mcc public ids: the UP-Textinput class with MUIA_Textinput_Multiline defaulting to TRUE, so the
+*       editor is a UP-Textarea with its own scroller.
+*
+*   TAGS AND METHODS
+*       As UP-Textinput.mcc.
+*
+*   NOTES
+*       Create it with MUI_NewObject("UP-Textinputscroll.mcc", ...) or UP_NewTextinputscroll.
+*
+*   SEE ALSO
+*       UP-Textinput.mcc, UP-Textarea.mcc, <mcc/up.h>
+*
+******/
+
+/****** UP-Argstring.mcc/UP-Argstring.mcc ******
+*
+*   NAME
+*       UP-Argstring.mcc -- MUI class
+*
+*   FUNCTION
+*       UP-Field under the Argstring name (every MUIA_String_ and MUIA_BetterString_ id). MUI 5 documents no Argstring
+*       attributes of its own.
+*
+*   NOTES
+*       Create it with MUI_NewObject("UP-Argstring.mcc", ...) or UP_NewArgstring.
+*
+*   SEE ALSO
+*       UP-Field.mcc, <mcc/up.h>
+*
+******/
+
+/****** UP-Calltips.mcc/UP-Calltips.mcc ******
+*
+*   NAME
+*       UP-Calltips.mcc -- MUI class
+*
+*   FUNCTION
+*       Calltips.mcc: a window with no border or gadgets that does not take the focus, placed over a rectangle of the
+*       MUIA_Calltips_Source object's window. Give it a MUIA_Window_RootObject and add it to the application.
+*
+*   TAGS AND METHODS
+*       Ids from <mcc/up.h>; the letters give the access (I = initial, S = set, G = get) where the header states them.
+*       MUIA_Calltips_Rectangle = 0xfecf1004UL -- ISG: MinX, MinY, MaxX, MaxY in window coordinates
+*       MUIA_Calltips_Layout = 0xfecf1005UL -- ISG: only MUIV_Calltips_Layout_Exact places the tip, as in MUI 5
+*       MUIA_Calltips_Source = 0xfecf1006UL -- I.G Object*
+*       MUIA_Calltips_MarginLeft = 0xfecf1008UL, MUIA_Calltips_MarginTop = 0xfecf1009UL -- ISG LONG
+*       MUIM_Calltips_SetRectangle (MinX, MinY, MaxX, MaxY) places the tip at MinX + MarginLeft, MinY + MarginTop.
+*       MUIM_Calltips_ParentShow opens the tip again when it was opened; ParentHide closes it.
+*       MUIM_Calltips_ParentSetup, ParentCleanup and ParentWindowArranged place it again.
+*
+*   NOTES
+*       Create it with MUI_NewObject("UP-Calltips.mcc", ...) or UP_NewCalltips.
+*
+*   SEE ALSO
+*       <mcc/up.h>
+*
+******/
+
 /****** UP-NFloattext.mcc/UP-NFloattext.mcc ******
 *
 *   NAME
