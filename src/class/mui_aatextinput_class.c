@@ -246,6 +246,25 @@ static ULONG __attribute__((used)) aatextinput_dispatch_c(struct IClass* cl, Obj
                 d->quiet = FALSE;
             }
         }
+        {
+            struct TagItem* ct = (struct TagItem*)FindTagItem(MUIA_Textinput_Contents, ((struct opSet*)msg)->ops_AttrList);
+            STRPTR held = ct != NULL
+                              ? (STRPTR)(uintptr_t)ti_get_child(d->child, d->multi ? MUIA_TextEditor_Contents : MUIA_String_Contents)
+                              : NULL;
+            if (held != NULL && (ct->ti_Data == 0 || strcmp((const char*)(uintptr_t)ct->ti_Data, (const char*)held) != 0)) {
+                /* MaxLen truncated the set: super notifies the stored string, from a copy so the caller's taglist stays as passed */
+                struct opSet nm = *(struct opSet*)msg;
+                struct TagItem* copy = CloneTagItems(nm.ops_AttrList);
+                if (copy != NULL) {
+                    ULONG rc;
+                    ((struct TagItem*)FindTagItem(MUIA_Textinput_Contents, copy))->ti_Data = (ULONG)(uintptr_t)held;
+                    nm.ops_AttrList = copy;
+                    rc = DoSuperMethodA(cl, obj, (Msg)&nm);
+                    FreeTagItems(copy);
+                    return rc;
+                }
+            }
+        }
         break;
     }
     case MUIM_Textinput_InsertText:
