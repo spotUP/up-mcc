@@ -1648,6 +1648,32 @@
 *
 ******/
 
+/****** up-mcc.library/UP_ThemeObjTokens ******
+*
+*   NAME
+*       UP_ThemeObjTokens -- up-mcc.library function (version 5)
+*
+*   SYNOPSIS
+*       tokens = UP_ThemeObjTokens(obj)
+*       D0                         A0
+*
+*   FUNCTION
+*       The colour tokens obj draws with, read in MUIM_Setup or later (obj knows its application): its application's Up Rough
+*       OpenMUI theme (per application, never another application's), else the user theme, else NULL (MUI pens, no theme
+*       backgrounds).
+*
+*   INPUTS
+*       obj - a MUI object, set up. NULL returns NULL.
+*
+*   RESULT
+*       Pointer to the library's token array (UPTOK_END_ entries) or NULL. Read it; do not keep the pointer past the next
+*       MUIM_Setup.
+*
+*   SEE ALSO
+*       UP_ThemeActive, UP_ThemeTokens, <mcc/up_lib.h>
+*
+******/
+
 /****** up-mcc.library/UP_Log ******
 *
 *   NAME
@@ -5678,6 +5704,60 @@
 *       UP-Button.mcc, <mcc/up.h>
 *
 ******/
+/****** UP-Audiomixer.mcc/UPA_Audiomixer_Channels ******
+*
+*   NAME
+*       UPA_Audiomixer_Channels -- attribute of UP-Audiomixer.mcc
+*
+*   FUNCTION
+*       LONG 1..8, default 2: how many channel sliders (UP-Slider, 0..100) the mixer builds. Init only.
+*
+*   INPUTS
+*       UPA_Audiomixer_Channels - access I. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get, N = notify).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Audiomixer.mcc, UPA_Audiomixer_Volume
+*
+******/
+/****** UP-Audiomixer.mcc/UPA_Audiomixer_Volume ******
+*
+*   NAME
+*       UPA_Audiomixer_Volume -- attribute of UP-Audiomixer.mcc
+*
+*   FUNCTION
+*       ULONG (channel << 16) | volume, volume 0..100. Setting it moves that channel's slider; a slider the user moves sets it, so it notifies.
+*
+*   INPUTS
+*       UPA_Audiomixer_Volume - access ISGN. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get, N = notify).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Audiomixer.mcc, UPA_Audiomixer_Channels
+*
+******/
+/****** UP-Audiocontrols.mcc/UPA_Audiocontrols_Command ******
+*
+*   NAME
+*       UPA_Audiocontrols_Command -- attribute of UP-Audiocontrols.mcc
+*
+*   FUNCTION
+*       ULONG: set to UPV_Audiocontrols_Play (1), UPV_Audiocontrols_Pause (2) or UPV_Audiocontrols_Stop (3) when that button is pressed; notify on it to act. Plays nothing itself.
+*
+*   INPUTS
+*       UPA_Audiocontrols_Command - access GN. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get, N = notify).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Audiocontrols.mcc
+*
+******/
 /****** UP-Applist.mcc/UP-Applist.mcc ******
 *
 *   NAME
@@ -5987,6 +6067,25 @@
 *
 *   SEE ALSO
 *       <mcc/up.h>
+*
+******/
+
+/****** UP-Popfrimage.mcc/UPM_Popfrimage_Changed ******
+*
+*   NAME
+*       UPM_Popfrimage_Changed -- method of UP-Popfrimage.mcc
+*
+*   FUNCTION
+*       One side of a UP-Popfrimage changed its spec (argument 0: the UP-Popframe side, 1: the UP-Popimage side). Sets MUIA_Framedisplay_Spec or MUIA_Imagedisplay_Spec on the group from that side, so the group notifies. Internal, run by the child notify.
+*
+*   INPUTS
+*       UPM_Popfrimage_Changed - internal method; one ULONG argument, the side. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Call with DoMethod(); returns 0.
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Popfrimage.mcc, UPM_Popframe_Changed
 *
 ******/
 
