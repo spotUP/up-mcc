@@ -225,6 +225,18 @@ static int t_field_fallback(const char* tmp) {
     return 0;
 }
 
+/* Use/Save decision of the prefs page: only "Follow MUI palette" deletes the theme files, with it off the built-in (Dark) colours are
+ * written like any others, and an opened but untouched page changes nothing. */
+static int t_save(void) {
+    CHECK(up_prefs_save_action(1, 1, 0) == UP_PREFS_SAVE_NONE, "new user, untouched page wrote or deleted");
+    CHECK(up_prefs_save_action(1, 0, 0) == UP_PREFS_SAVE_DELETE, "follow checked over a theme file did not delete");
+    CHECK(up_prefs_save_action(1, 0, 1) == UP_PREFS_SAVE_DELETE, "follow checked with edits did not delete");
+    CHECK(up_prefs_save_action(0, 1, 0) == UP_PREFS_SAVE_WRITE, "follow unchecked with built-in colours did not write");
+    CHECK(up_prefs_save_action(0, 0, 1) == UP_PREFS_SAVE_WRITE, "edited colours not written");
+    CHECK(up_prefs_save_action(0, 0, 0) == UP_PREFS_SAVE_NONE, "untouched page with a theme file rewrote it");
+    return 0;
+}
+
 int main(int argc, char** argv) {
     if (argc >= 3 && strcmp(argv[1], "themes") == 0) return t_themes(argv[2]);
     if (argc >= 3 && strcmp(argv[1], "complete") == 0) return t_complete(argv[2]);
@@ -232,6 +244,7 @@ int main(int argc, char** argv) {
     if (argc >= 3 && strcmp(argv[1], "fieldfb") == 0) return t_field_fallback(argv[2]);
     if (argc >= 2 && strcmp(argv[1], "writer") == 0) return t_writer();
     if (argc >= 2 && strcmp(argv[1], "mapping") == 0) return t_mapping();
+    if (argc >= 2 && strcmp(argv[1], "save") == 0) return t_save();
     fprintf(stderr, "usage: mcc_prefs_test writer|mapping|themes <dir>|complete <dir>|cmake <CMakeLists> <name>\n");
     return 2;
 }

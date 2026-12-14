@@ -24,6 +24,13 @@ void up_prefs_tokens_to_gadgets(const uint32_t* tokens, up_prefs_gadgets* g);
  * radius is clamped to the token range. Returns 0, or -1 with *tokens untouched when a colour string is not valid. */
 int up_prefs_gadgets_to_tokens(const up_prefs_gadgets* g, uint32_t* tokens);
 
+/* What Use/Save (GadgetsToConfig) does with ENV: and ENVARC:UP-MCC/theme. follow: the "Follow MUI palette" checkmark now;
+ * saved_follow: its state when the page was loaded or last saved (checked = no theme file); edited: colours, radius or antialias
+ * differ from the loaded/saved values. Only the checkmark deletes the files; with it off any colours are written, the built-in
+ * ones included; an untouched page changes nothing (MUI calls GadgetsToConfig for every opened page). */
+typedef enum up_prefs_save { UP_PREFS_SAVE_NONE, UP_PREFS_SAVE_DELETE, UP_PREFS_SAVE_WRITE } up_prefs_save;
+up_prefs_save up_prefs_save_action(int follow, int saved_follow, int edited);
+
 #ifdef __cplusplus
 }
 #endif

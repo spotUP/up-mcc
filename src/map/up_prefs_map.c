@@ -66,3 +66,10 @@ int up_prefs_gadgets_to_tokens(const up_prefs_gadgets* g, uint32_t* tokens) {
     tokens[SEL_GUI_TOKEN_RADIUS] = (uint32_t)r;
     return 0;
 }
+
+up_prefs_save up_prefs_save_action(int follow, int saved_follow, int edited) {
+    if (follow) {
+        return saved_follow ? UP_PREFS_SAVE_NONE : UP_PREFS_SAVE_DELETE;
+    }
+    return (saved_follow || edited) ? UP_PREFS_SAVE_WRITE : UP_PREFS_SAVE_NONE;
+}

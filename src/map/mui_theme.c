@@ -127,12 +127,6 @@ int mui_font_antialias(void) {
     return g_font_antialias;
 }
 
-int mui_theme_tokens_default(const uint32_t* tokens) {
-    txt_theme def;
-    txt_theme_default(&def);
-    return memcmp(tokens, def.token, sizeof def.token) == 0;
-}
-
 void mui_theme_request_clear(void) {
     g_request_path[0] = '\0';
 }

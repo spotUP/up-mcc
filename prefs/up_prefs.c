@@ -1,10 +1,12 @@
 /* UP-MCC.mcp prefs class (I685j, design 2026-11-06-mui-mcc-package.md section 5). Subclass of Mccprefs.mui: the shared page for
- * the package, not one per class, because the settings are the theme tokens. The page shows the theme file, four colours, the corner
- * radius, the antialiased text checkbox and a reset button. Configuration to gadgets reads the theme in force (built-in, then ENV:UP-MCC/theme); gadgets to
+ * the package, not one per class, because the settings are the theme tokens. The page shows the "Follow MUI palette" checkmark, the
+ * theme file, four colours, the corner radius, the antialiased text checkbox and a reset button. Configuration to gadgets reads the theme in force (built-in, then ENV:UP-MCC/theme); gadgets to
  * configuration writes ENV:UP-MCC/theme and ENVARC:UP-MCC/theme through txt_theme_write (the one writer, beside the one parser) and
  * calls UP_ThemeReload. The gadget/token mapping is src/map/up_prefs_map.c, host-tested (ctest mcc-prefs-*).
  * MUI calls GadgetsToConfig for both Use and Save and the page cannot tell them apart, so both files are written together: only when
- * the page was edited, and the built-in tokens delete them instead (no user theme, the classes follow MUI).
+ * the page was edited (up_prefs_save_action). Only "Follow MUI palette" deletes them (no user theme, the classes follow MUI pens); it
+ * starts checked when no theme file exists and disables the theme gadgets. With it off any colours are written, the built-in ones
+ * (Dark) included, so Dark chosen here looks like Dark installed by the Installer.
  * OpenMUI's global.prefs is never written here: the OpenMUI look is chosen in the OpenMUI preferences (System page, Theme). */
 #if defined(__amigaos__) || defined(AMIGA)
 
@@ -37,16 +39,18 @@ extern struct Library* UPMCCBase;
 #define UP_CLS_PREFS 0x0A
 #define UPM_Prefs_Load UP_TAG(UP_CLS_PREFS, 0x01)  /* the theme file string changed: read it into the colour gadgets */
 #define UPM_Prefs_Reset UP_TAG(UP_CLS_PREFS, 0x02) /* "Reset to defaults" */
+#define UPM_Prefs_Follow UP_TAG(UP_CLS_PREFS, 0x03) /* "Follow MUI palette" toggled: (en|dis)able the theme gadgets */
 
 #define PREFS_ENV_DIR "ENV:UP-MCC"
 #define PREFS_ENV_FILE "ENV:UP-MCC/theme"
 #define PREFS_ENVARC_DIR "ENVARC:UP-MCC"
 #define PREFS_ENVARC_FILE "ENVARC:UP-MCC/theme"
 typedef struct prefs_data {
-    Object *file, *accent, *surface, *text, *background, *radius, *antialias;
+    Object *follow, *pop, *file, *accent, *surface, *text, *background, *radius, *antialias, *reset;
     txt_theme th; /* the full token set the page edits; the five gadgets overlay it */
     uint32_t saved[SEL_GUI_TOKEN_COUNT]; /* the tokens in the theme file (or built-in) at ConfigToGadgets and after a write */
     uint8_t saved_antialias;             /* font.antialias at the same moments */
+    uint8_t saved_follow;                /* "Follow MUI palette" at the same moments: 1 = no theme file */
 } prefs_data;
 
 static struct MUI_CustomClass* g_class;
@@ -72,7 +76,7 @@ static Object* label(const char* text) {
 static long prefs_theme_read(const char* path, char* buf, size_t cap);
 
 static ULONG prefs_new(struct IClass* cl, Object* obj, struct opSet* msg) {
-    Object *file, *pop, *accent, *surface, *text, *background, *radius, *antialias, *reset, *page;
+    Object *follow, *file, *pop, *accent, *surface, *text, *background, *radius, *antialias, *reset, *page;
     struct TagItem tags[3];
     prefs_data* d;
     mui_theme_set_reader(prefs_theme_read);
@@ -84,9 +88,11 @@ static ULONG prefs_new(struct IClass* cl, Object* obj, struct opSet* msg) {
     text = hex_string();
     background = hex_string();
     radius = MUI_NewObject((char*)MUIC_Slider, MUIA_Numeric_Min, 0UL, MUIA_Numeric_Max, 32UL, MUIA_Numeric_Value, 6UL, TAG_DONE);
+    follow = (Object*)MUI_MakeObject(MUIO_Checkmark, (ULONG) "Follow MUI palette");
     antialias = (Object*)MUI_MakeObject(MUIO_Checkmark, (ULONG) "Antialiased text");
     reset = (Object*)MUI_MakeObject(MUIO_Button, (ULONG) "Reset to defaults");
-    page = MUI_NewObject((char*)MUIC_Group, MUIA_Group_Columns, 2UL, MUIA_Group_Child, (ULONG)label("Theme file"), MUIA_Group_Child,
+    page = MUI_NewObject((char*)MUIC_Group, MUIA_Group_Columns, 2UL, MUIA_Group_Child, (ULONG)label("Follow MUI palette"),
+                         MUIA_Group_Child, (ULONG)follow, MUIA_Group_Child, (ULONG)label("Theme file"), MUIA_Group_Child,
                          (ULONG)pop, MUIA_Group_Child, (ULONG)label("Accent colour"), MUIA_Group_Child, (ULONG)accent, MUIA_Group_Child,
                          (ULONG)label("Surface colour"), MUIA_Group_Child, (ULONG)surface, MUIA_Group_Child, (ULONG)label("Text colour"),
                          MUIA_Group_Child, (ULONG)text, MUIA_Group_Child, (ULONG)label("Background colour"), MUIA_Group_Child,
@@ -108,6 +114,9 @@ static ULONG prefs_new(struct IClass* cl, Object* obj, struct opSet* msg) {
     }
     d = INST_DATA(cl, obj);
     memset(d, 0, sizeof *d);
+    d->follow = follow;
+    d->pop = pop;
+    d->reset = reset;
     d->file = file;
     d->accent = accent;
     d->surface = surface;
@@ -118,6 +127,7 @@ static ULONG prefs_new(struct IClass* cl, Object* obj, struct opSet* msg) {
     txt_theme_default(&d->th);
     DoMethod(file, MUIM_Notify, MUIA_String_Contents, MUIV_EveryTime, obj, 1, UPM_Prefs_Load);
     DoMethod(reset, MUIM_Notify, MUIA_Pressed, FALSE, obj, 1, UPM_Prefs_Reset);
+    DoMethod(follow, MUIM_Notify, MUIA_Selected, MUIV_EveryTime, obj, 1, UPM_Prefs_Follow);
     return (ULONG)obj;
 }
 
@@ -155,13 +165,27 @@ static int page_to_tokens(prefs_data* d, uint32_t* tok) {
     return up_prefs_gadgets_to_tokens(&g, tok);
 }
 
+/* The theme gadgets do not apply while "Follow MUI palette" is checked. */
+static ULONG prefs_follow(prefs_data* d) {
+    Object* dep[] = {d->pop, d->accent, d->surface, d->text, d->background, d->radius, d->antialias, d->reset};
+    ULONG on = 0;
+    size_t i;
+    get(d->follow, MUIA_Selected, &on);
+    for (i = 0; i < sizeof dep / sizeof dep[0]; i++) {
+        set(dep[i], MUIA_Disabled, on != 0);
+    }
+    return 0;
+}
+
 static ULONG prefs_config_to_gadgets(struct IClass* cl, Object* obj) {
     prefs_data* d = INST_DATA(cl, obj);
-    mui_theme_resolve(&d->th, PREFS_ENV_FILE, NULL);
+    /* bit 0: ENV:UP-MCC/theme was read; no file is the follow-MUI state */
+    d->saved_follow = (mui_theme_resolve(&d->th, PREFS_ENV_FILE, NULL) & 1) == 0;
     memcpy(d->saved, d->th.token, sizeof d->saved);
     d->saved_antialias = d->th.font_antialias;
     tokens_to_page(d);
-    return 0;
+    set(d->follow, MUIA_Selected, (ULONG)d->saved_follow);
+    return prefs_follow(d);
 }
 
 static void write_theme_file(const char* dir, const char* path, const char* text, size_t len) {
@@ -204,18 +228,22 @@ static ULONG prefs_gadgets_to_config(struct IClass* cl, Object* obj) {
     txt_theme out = d->th;
     char text[4096];
     int n;
-    ULONG aa = 0;
-    if (page_to_tokens(d, out.token) != 0) {
+    ULONG aa = 0, follow = 0;
+    up_prefs_save act;
+    get(d->follow, MUIA_Selected, &follow);
+    if (!follow && page_to_tokens(d, out.token) != 0) {
         return 0; /* a malformed colour keeps the files as they were */
     }
     get(d->antialias, MUIA_Selected, &aa);
     out.font_antialias = aa != 0;
-    if (mui_theme_tokens_default(out.token) && !out.font_antialias) {
-        /* built-in tokens: no user theme, the classes follow MUI (OpenMUI Prefs saves every opened page, Stock included) */
+    act = up_prefs_save_action(follow != 0, d->saved_follow,
+                               memcmp(out.token, d->saved, sizeof d->saved) != 0 || out.font_antialias != d->saved_antialias);
+    if (act == UP_PREFS_SAVE_NONE) {
+        return 0; /* page not edited since it was loaded (OpenMUI Prefs saves every opened page): the files stay as they are */
+    }
+    if (act == UP_PREFS_SAVE_DELETE) {
         (void)DeleteFile((CONST_STRPTR)PREFS_ENV_FILE);
         (void)DeleteFile((CONST_STRPTR)PREFS_ENVARC_FILE);
-    } else if (memcmp(out.token, d->saved, sizeof d->saved) == 0 && out.font_antialias == d->saved_antialias) {
-        return 0; /* page not edited since it was loaded: the files stay as they are */
     } else {
         n = txt_theme_write(&out, text, sizeof text);
         if (n < 0) {
@@ -227,6 +255,7 @@ static ULONG prefs_gadgets_to_config(struct IClass* cl, Object* obj) {
     d->th = out;
     memcpy(d->saved, out.token, sizeof d->saved);
     d->saved_antialias = out.font_antialias;
+    d->saved_follow = follow != 0;
     /* The library's store, shared by every process: UP_ThemeReload reads the file just written and recolours all registered objects. */
     (void)UP_ThemeReload();
     return 0;
@@ -248,6 +277,7 @@ static ULONG prefs_load(struct IClass* cl, Object* obj) {
     return 0;
 }
 
+/* Built-in colours into the gadgets; "Follow MUI palette" is left as it is (the button is disabled while it is checked). */
 static ULONG prefs_reset(struct IClass* cl, Object* obj) {
     prefs_data* d = INST_DATA(cl, obj);
     txt_theme_default(&d->th);
@@ -267,6 +297,8 @@ static ULONG __attribute__((used)) up_prefs_dispatch_c(struct IClass* cl, Object
         return prefs_load(cl, obj);
     case UPM_Prefs_Reset:
         return prefs_reset(cl, obj);
+    case UPM_Prefs_Follow:
+        return prefs_follow(INST_DATA(cl, obj));
     default:
         break;
     }
