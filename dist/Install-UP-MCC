@@ -117,6 +117,15 @@
 (makedir "ENVARC:UP-MCC")
 (makedir "ENV:UP-MCC")
 
+; Installers before 4.0 kept OpenMUI twins of the themes in ENVARC:UP-MCC/OpenMUI; nothing reads them since 4403506.
+; ENVARC:/ENV:OpenMUI/global.prefs.before-up is kept: it is the user's own OpenMUI prefs from before that install.
+(if (= 2 (exists "ENVARC:UP-MCC/OpenMUI" (noreq)))
+  (
+    (foreach "ENVARC:UP-MCC/OpenMUI" "#?.prefs" (delete (tackon "ENVARC:UP-MCC/OpenMUI" @each-name) (optional "nofail")))
+    (delete "ENVARC:UP-MCC/OpenMUI" (optional "nofail"))
+  )
+)
+
 (copyfiles
   (prompt "Copying the theme files to ENVARC:UP-MCC")
   (help "Dark.theme and Light.theme. To use one, copy it to ENVARC:UP-MCC/theme (and ENV:UP-MCC/theme), or choose it in the UP-MCC preferences.")
