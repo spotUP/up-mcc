@@ -141,7 +141,6 @@ void up_lib_init(const char* env_path) {
 /* Once, on the first token read from a DOS process: ENV theme into the store. A non-process caller leaves it pending (next call). A
  * missing or bad file leaves the built-in tokens (mui_theme_resolve). No retheme: nothing is drawn with other tokens yet. */
 static int g_theme_user; /* see up_theme_user */
-static int g_following;  /* a load started by up_theme_follow_mui: not a user theme */
 static env_stamp g_stamp; /* the ENV file as it was at the last read (lazy load or reload) */
 
 static void lazy_load(void) {
@@ -169,7 +168,8 @@ LONG UP_ThemeReload(void) {
     }
     r = mui_theme_resolve(&th, g_lazy_env, NULL);
     /* a file read is the user's theme (see lazy_load); follow-MUI mode only when there is none (prefs Stock deletes it) */
-    g_theme_user = (r & 1) || ((r & 2) && !g_following);
+    g_theme_user = r != 0;
+    up_theme_follow_flush(); /* the followed themes sit on top of the ENV file: rebuild them at the next setup */
     mui_theme_tokens_set(th.token);
     retheme();
     return 0;
@@ -231,44 +231,56 @@ LONG UP_ThemeSetTokens(const ULONG* rgb, ULONG count) {
     return 0;
 }
 
-/* OpenMUI MUICFG_Theme (0x516) follow, run from aa_setup: a config reload reopens every window, so this runs at config load (each
- * object's MUIM_Setup), never per draw. "Up Rough Dark"/"Up Rough Light" (and their Lowres variants) load the matching UP-MCC token theme (installed in
- * ENV:UP-MCC/ by Install-UP-MCC). Leaving an Up Rough name drops the followed file: the store goes back to ENV:UP-MCC/theme, or to
- * the built-in tokens, which the draw context then replaces with the MUI pens. Returns 1 for an Up Rough name. Equal name: one
- * strcmp. shortcut: g_mui_theme is not locked; two apps setting up at the same moment may load the same theme twice, harmless. */
-static char g_mui_theme[32];
+/* OpenMUI MUICFG_Theme (0x516) follow, run from aa_setup (each object's MUIM_Setup; a config reload reopens every window), never per
+ * draw. "Up Rough Dark"/"Up Rough Light" (and their Lowres variants) name the matching UP-MCC token theme (installed in ENV:UP-MCC/
+ * by Install-UP-MCC). Ledger 1786: the theme is per application (each app may have its own ENVARC:MUI/<app>.prefs), so the follow
+ * never writes the shared store; it returns the followed tokens and the caller's draw context copies them (mui_aa_draw.c
+ * up_theme_obj_tokens). The store keeps the user theme only, so one app's MUI theme cannot recolour another app. Followed tokens:
+ * built-in, then ENV:UP-MCC/theme, then Dark/Light.theme, the order the old store load used. Built once per theme, rebuilt after an
+ * ENV reload (up_theme_follow_flush). Returns NULL for any other name or a missing theme file: store or MUI pens.
+ * shortcut: the cache is not locked; two apps building it at once write the same bytes. A Dark/Light.theme rewritten without an ENV
+ * theme change shows at the next ENV reload or library open. */
+static txt_theme g_follow[2];
+static int g_follow_state[2]; /* 0: not built, 1: built, -1: file missing or bad */
 
-int up_theme_follow_mui(const char* name) {
-    const char* file = NULL;
+void up_theme_follow_flush(void) {
+    g_follow_state[0] = g_follow_state[1] = 0;
+}
+
+const uint32_t* up_theme_follow_mui(const char* name) {
+    static const char* const file[2] = {"ENV:UP-MCC/Dark.theme", "ENV:UP-MCC/Light.theme"};
+    txt_theme th;
+    int i;
     if (name == NULL) {
         name = "";
     }
     (void)up_theme_env_check();
+    lazy_load();
     /* the Lowres variants differ only in MUI frames and fonts; the up-mcc look is the same theme */
     if (strcmp(name, "Up Rough Dark") == 0 || strcmp(name, "Up Rough Dark Lowres") == 0) {
-        file = "ENV:UP-MCC/Dark.theme";
+        i = 0;
     } else if (strcmp(name, "Up Rough Light") == 0 || strcmp(name, "Up Rough Light Lowres") == 0) {
-        file = "ENV:UP-MCC/Light.theme";
-    }
-    if (strcmp(file != NULL ? name : "", g_mui_theme) == 0) {
-        return file != NULL;
-    }
-    strcpy(g_mui_theme, file != NULL ? name : "");
-    g_following = 1;
-    if (file != NULL) {
-        (void)UP_ThemeLoad((STRPTR)file);
+        i = 1;
     } else {
-        mui_theme_request_clear();
-        (void)UP_ThemeReload();
+        return NULL;
     }
-    g_following = 0;
-    return file != NULL;
+    if (g_follow_state[i] == 0) {
+        txt_theme_default(&th);
+        (void)mui_theme_load(&th, g_lazy_env, NULL);
+        if (mui_theme_load(&th, NULL, file[i]) == 1) {
+            g_follow[i] = th;
+            g_follow_state[i] = 1;
+        } else {
+            g_follow_state[i] = -1;
+        }
+    }
+    return g_follow_state[i] == 1 ? g_follow[i].token : NULL;
 }
 
-/* 1 when the store tokens are in force: a user theme (up_theme_user) or a followed Up Rough OpenMUI theme. 0: the classes follow MUI.
- * shortcut: the followed name is the last one any app set up with, not the caller's app; per-app needs an object, see ctx_tokens. */
+/* 1 when the store tokens are in force: a user theme (up_theme_user). 0: the classes follow MUI, unless the object's own application
+ * follows an Up Rough OpenMUI theme; that answer needs the object: UP_ThemeObjTokens (version 5). */
 ULONG UP_ThemeActive(void) {
-    return up_theme_user() || g_mui_theme[0] != 0;
+    return up_theme_user();
 }
 
 const ULONG* UP_ThemeTokens(void) {

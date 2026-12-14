@@ -19,9 +19,14 @@ const ULONG* UP_ThemeTokens(void);
 LONG UP_ThemeAttach(void* key, void* obj, void* app, void* hook);
 LONG UP_ThemeDetach(void* key);
 ULONG UP_ThemeObjects(void);
-/* UP_ThemeActive() (version 4): 1 when theme tokens are in force (ENV:UP-MCC/theme, an app's UP_ThemeLoad or UP_ThemeSetTokens, or
- * an Up Rough theme picked in the OpenMUI preferences); 0 when the classes draw with the MUI pens and set no theme backgrounds. */
+/* UP_ThemeActive() (version 4): 1 when the store holds a user theme (ENV:UP-MCC/theme, an app's UP_ThemeLoad or UP_ThemeSetTokens);
+ * 0 when the classes draw with the MUI pens, unless the object's own application picked an Up Rough theme in the OpenMUI
+ * preferences (version 5: ask UP_ThemeObjTokens). */
 ULONG UP_ThemeActive(void);
+/* UP_ThemeObjTokens(obj) (version 5): the colour tokens obj draws with, read in MUIM_Setup or later (obj knows its application): its
+ * application's Up Rough OpenMUI theme (per application, never another app's), else the user theme, else NULL (MUI pens, no theme
+ * backgrounds). The array is the library's; read it, do not keep the pointer past the next MUIM_Setup. */
+const ULONG* UP_ThemeObjTokens(APTR obj);
 /* UP_IconFind(name): index of the baked Lucide icon ("play"), usable with UPA_Button_Icon; -1 when unknown. */
 LONG UP_IconFind(STRPTR name);
 /* UP_SetFontFile(path): append a TrueType file to the font search list (up to 4, duplicates ignored), then reset the font probe

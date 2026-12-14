@@ -22,27 +22,26 @@
 
 typedef struct aawindow_data {
     ULONG themed;
+    aa_bg bg; /* ledger 1786: the root's MUIA_Background string, per window (UP-Application: per app, for the windows it themes) */
 } aawindow_data;
 
 static struct MUI_CustomClass* g_window_class;
 static struct MUI_CustomClass* g_application_class;
-static char g_win_bg_spec[40]; /* MUIA_Background string; MUI keeps the pointer, so it lives for the process */
-
-/* the theme window background on a window's root object */
-static void aawindow_theme_root(Object* root) {
-    const uint32_t* tok = mui_theme_tokens();
-    if (root == NULL || tok == NULL || !mui_theme_active()) { /* no theme: MUI's window background */
+/* the theme window background on a window's root object. Ledger 1786: the tokens come from the window's own app
+ * (mui_theme_obj_tokens): before the window is in an application only the user theme is known, so an UP-Window themes its root
+ * again when it opens, when its app's OpenMUI theme is readable. */
+static void aawindow_theme_root(Object* root, const uint32_t* tok, aa_bg* bg) {
+    if (root == NULL || tok == NULL) { /* no theme: MUI's window background */
         return;
     }
-    mui_theme_bg_spec(tok[SEL_GUI_TOKEN_BACKGROUND], g_win_bg_spec, sizeof g_win_bg_spec); /* MUI_TH_WINDOW's face */
-    SetAttrs(root, MUIA_Background, (ULONG)g_win_bg_spec, TAG_DONE);
+    aa_theme_bg(root, bg, tok[SEL_GUI_TOKEN_BACKGROUND]); /* MUI_TH_WINDOW's face */
 }
 
-static void aawindow_theme_window(Object* win) {
+static void aawindow_theme_window(Object* win, aa_bg* bg) {
     Object* root = NULL;
     if (win != NULL) {
         GetAttr(MUIA_Window_RootObject, win, (ULONG*)&root);
-        aawindow_theme_root(root);
+        aawindow_theme_root(root, mui_theme_obj_tokens(win), bg);
     }
 }
 
@@ -55,7 +54,7 @@ static ULONG aawindow_new(struct IClass* cl, Object* obj, struct opSet* msg) {
     d = INST_DATA(cl, obj);
     d->themed = GetTagData(UPA_Window_Themed, TRUE, msg->ops_AttrList);
     if (d->themed) {
-        aawindow_theme_window(obj);
+        aawindow_theme_window(obj, &d->bg);
     }
     return (ULONG)obj;
 }
@@ -67,9 +66,12 @@ static ULONG aawindow_set(struct IClass* cl, Object* obj, struct opSet* msg) {
     if ((ti = FindTagItem(UPA_Window_Themed, msg->ops_AttrList)) != NULL) {
         d->themed = ti->ti_Data;
     }
+    if (d->themed && GetTagData(MUIA_Window_Open, FALSE, msg->ops_AttrList)) {
+        aawindow_theme_window(obj, &d->bg); /* in its app now: that app's theme, before the root's setup */
+    }
     rc = DoSuperMethodA(cl, obj, (Msg)msg);
     if (d->themed && (ti = FindTagItem(MUIA_Window_RootObject, msg->ops_AttrList)) != NULL) {
-        aawindow_theme_root((Object*)ti->ti_Data);
+        aawindow_theme_root((Object*)ti->ti_Data, mui_theme_obj_tokens(obj), &d->bg);
     }
     return rc;
 }
@@ -115,7 +117,7 @@ static ULONG aaapplication_new(struct IClass* cl, Object* obj, struct opSet* msg
     state = msg->ops_AttrList;
     while (d->themed && (ti = NextTagItem(&state)) != NULL) {
         if (ti->ti_Tag == MUIA_Application_Window) {
-            aawindow_theme_window((Object*)ti->ti_Data);
+            aawindow_theme_window((Object*)ti->ti_Data, &d->bg); /* the windows are in this app now: its theme */
         }
     }
     return (ULONG)obj;
@@ -151,7 +153,7 @@ static ULONG __attribute__((used)) aaapplication_dispatch_c(struct IClass* cl, O
     case OM_ADDMEMBER:
         rc = DoSuperMethodA(cl, obj, msg);
         if (((aawindow_data*)INST_DATA(cl, obj))->themed) {
-            aawindow_theme_window(((struct opMember*)msg)->opam_Object);
+            aawindow_theme_window(((struct opMember*)msg)->opam_Object, &((aawindow_data*)INST_DATA(cl, obj))->bg);
         }
         return rc;
     }

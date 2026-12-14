@@ -45,12 +45,12 @@ typedef struct aapanel_data {
     struct Hook fill, *old;
     struct MUI_EventHandlerNode ehn;
     aa_ctx aa;
+    aa_bg bg;           /* ledger 1786: this panel's own MUIA_Background string, set in setup from its app's theme */
 } aapanel_data;
 
 static struct MUI_CustomClass* g_class;
 static uint32_t g_made;
 static struct Hook g_layout_hook; /* I685e5: one hook for every panel */
-static char g_bg_spec[MUI_AA_PANEL_ROLES][40]; /* MUIA_Background strings; MUI keeps the pointer, so they live for the process */
 
 /* I685e5: the pad comes from the screen the panel opened on (d->aa.aspect_q8, set in aa_setup), so it cannot be a creation-time
  * inner offsets (init-only in MUI 3.8, and no DrawInfo exists then). The layout hook adds it around the inner group. */
@@ -304,6 +304,12 @@ static void aapanel_show(aapanel_data* d, Object* obj, int show) {
 
 static ULONG aapanel_setup(struct IClass* cl, Object* obj, Msg msg) {
     aapanel_data* d = INST_DATA(cl, obj);
+    /* ledger 1786: the role colour of this app's theme as the group background (no theme: MUI's). Set before the super setup so
+     * MUI resolves it with the rest. shortcut: a live switch to a non-Up-Rough theme keeps the last theme background. */
+    const uint32_t* tok = mui_theme_obj_tokens(obj);
+    if (tok != NULL) {
+        aa_theme_bg(obj, &d->bg, mui_aa_panel_rgb(tok, d->role));
+    }
     if (!DoSuperMethodA(cl, obj, msg)) {
         return FALSE;
     }
@@ -541,10 +547,9 @@ static ULONG aapanel_new_by_name(struct IClass* cl, Object* obj, struct opSet* o
         }
         return 0;
     }
-    mui_theme_bg_spec(mui_aa_panel_rgb(mui_theme_tokens(), role), g_bg_spec[role], sizeof g_bg_spec[role]);
     aapanel_hook_init();
     t = copy;
-    t->ti_Tag = mui_theme_active() ? MUIA_Background : TAG_IGNORE, (t++)->ti_Data = (ULONG)g_bg_spec[role]; /* no theme: MUI's */
+    t->ti_Tag = TAG_IGNORE, (t++)->ti_Data = 0; /* ledger 1786: the role background is set per app in MUIM_Setup */
     t->ti_Tag = MUIA_FillArea, (t++)->ti_Data = (ULONG)FALSE; /* I685w: the draw paints the face; a MUI fill would be the snapped pen */
     t->ti_Tag = MUIA_Frame, (t++)->ti_Data = (ULONG)MUIV_Frame_None;
     t->ti_Tag = MUIA_Group_Spacing, (t++)->ti_Data = 0;
@@ -680,9 +685,7 @@ Object* UP_NewPanel(const struct TagItem* tags) {
     if (inner == NULL) {
         return NULL;
     }
-    mui_theme_bg_spec(mui_aa_panel_rgb(tokens, role), g_bg_spec[role], sizeof g_bg_spec[role]);
-    o = NewObject(g_class->mcc_Class, NULL, MUIA_Frame, (ULONG)MUIV_Frame_None,
-                  mui_theme_active() ? (ULONG)MUIA_Background : (ULONG)TAG_IGNORE, (ULONG)g_bg_spec[role], MUIA_FillArea, (ULONG)FALSE,
+    o = NewObject(g_class->mcc_Class, NULL, MUIA_Frame, (ULONG)MUIV_Frame_None, MUIA_FillArea, (ULONG)FALSE, /* background: setup */
                   MUIA_Group_Spacing, (ULONG)0, MUIA_Group_LayoutHook, (ULONG)(uintptr_t)&g_layout_hook, MUIA_Group_Child, (ULONG)(uintptr_t)inner,
                   fixed_w > 0 ? (ULONG)MUIA_FixWidth : (ULONG)TAG_IGNORE, (ULONG)fixed_w,
                   fixed_w > 0 ? (ULONG)MUIA_FixHeight : (ULONG)TAG_IGNORE, (ULONG)(fixed_h > 0 ? fixed_h : fixed_w), TAG_DONE);

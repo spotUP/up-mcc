@@ -1,4 +1,4 @@
-==id $Id: up-mcc_lib.sfd 4.0 (08.12.2026) $
+==id $Id: up-mcc_lib.sfd 5.0 (14.12.2026) $
 * UP- MUI class package support library (design 2026-11-06-mui-mcc-package.md section 8.4). Table order = the ADDTABL order in lib/support_libheader.c.
 ==base _UPMCCBase
 ==basetype struct Library *
@@ -38,4 +38,6 @@ VOID UP_SetLogHook(APTR hook) (a0)
 LONG UP_DrawBar(APTR ctx, APTR rp, APTR bar) (a0,a1,a2)
 * Version 4: 1 when the theme tokens are in force, 0 when the classes follow the MUI look.
 ULONG UP_ThemeActive() ()
+* Version 5 (ledger 1786): the tokens one object draws with (its application's Up Rough OpenMUI theme, the user theme, or NULL: MUI pens).
+const ULONG * UP_ThemeObjTokens(APTR obj) (a0)
 ==end

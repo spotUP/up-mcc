@@ -107,9 +107,13 @@ uint32_t mui_theme_applied(void);
 /* I676: the tokens in force (theme file applied). Set once per window open by the UI; drawing classes read them here. */
 void mui_theme_tokens_set(const uint32_t* tokens);
 const uint32_t* mui_theme_tokens(void);
-/* 1 when the store tokens are in force (a user theme, or an Up Rough OpenMUI theme followed); 0: the UP classes take the MUI look,
+/* 1 when the store tokens are in force (a user theme; an Up Rough OpenMUI theme is per app, see mui_theme_obj_tokens); 0: the UP classes take the MUI look,
  * so a class sets no theme background of its own. The static build: always 1. Class libraries: up-mcc.library UP_ThemeActive. */
 int mui_theme_active(void);
+/* The tokens for one object's theme background, read in MUIM_Setup (the object knows its application then): its application's
+ * followed Up Rough OpenMUI theme, else the store tokens when active, else NULL (no theme background, MUI's). The static build: the
+ * store tokens. Class libraries: up-mcc.library UP_ThemeObjTokens (version 5). Ledger 1786. */
+const uint32_t* mui_theme_obj_tokens(void* obj);
 uint32_t mui_theme_applied_role(mui_theme_role role);
 
 #ifdef __cplusplus

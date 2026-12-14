@@ -8,6 +8,7 @@
 #include <mcc/up.h>
 
 #include "map/mui_log.h"
+#include "map/up_store.h"
 
 #define CTX(p) ((aa_ctx*)(p))
 /* A context the library never set up (UP_DrawSetup refused it, or the class never called it) draws nothing. */
@@ -31,6 +32,10 @@ LONG UP_DrawSetup(void* ctx, void* obj, const ULONG* rgb, ULONG nsize) {
     }
     aa_setup((Object*)obj, CTX(ctx), (const uint32_t*)rgb, (int)(nsize & 0xFF));
     return 1;
+}
+
+const ULONG* UP_ThemeObjTokens(APTR obj) {
+    return obj != NULL ? (const ULONG*)(const void*)up_theme_obj_tokens(obj) : NULL;
 }
 
 void UP_DrawCleanup(void* ctx) {

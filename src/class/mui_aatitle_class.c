@@ -28,26 +28,19 @@ extern struct Library* MUIMasterBase;
 
 typedef struct aatitle_data {
     aa_ctx aa;
+    aa_bg bg;
 } aatitle_data;
 
 static struct MUI_CustomClass* g_class;
-static char g_bg_spec[40]; /* MUIA_Background string; MUI keeps the pointer, so it lives for the process */
-
-static ULONG aatitle_new(struct IClass* cl, Object* obj, struct opSet* msg) {
-    /* OpenMUI's Group paints the gaps between the captions with the object's background whatever MUIA_FillArea says, so the
-     * background is the SURFACE paper: the nearest pen on a pen screen, the exact colour through MUIM_DrawBackground on truecolour */
-    struct TagItem def[] = {{MUIA_Background, (ULONG)g_bg_spec}, {TAG_MORE, (ULONG)(uintptr_t)msg->ops_AttrList}};
-    mui_theme_bg_spec(mui_theme_tokens()[SEL_GUI_TOKEN_SURFACE], g_bg_spec, sizeof g_bg_spec);
-    if (!mui_theme_active()) {
-        def[0].ti_Tag = TAG_IGNORE; /* no theme: the MUI background */
-    }
-    struct opSet ns = *msg;
-    ns.ops_AttrList = def;
-    return DoSuperMethodA(cl, obj, (Msg)&ns);
-}
-
 static ULONG aatitle_setup(struct IClass* cl, Object* obj, Msg msg) {
     aatitle_data* d = INST_DATA(cl, obj);
+    /* OpenMUI's Group paints the gaps between the captions with the object's background whatever MUIA_FillArea says, so the
+     * background is the SURFACE paper of this app's theme (ledger 1786: set here, where the object knows its app; no theme: MUI's).
+     * shortcut: a live switch to a non-Up-Rough theme keeps the last theme background; upgrade if MUI's default can be restored. */
+    const uint32_t* tok = mui_theme_obj_tokens(obj);
+    if (tok != NULL) {
+        aa_theme_bg(obj, &d->bg, tok[SEL_GUI_TOKEN_SURFACE]);
+    }
     if (!DoSuperMethodA(cl, obj, msg)) {
         return FALSE;
     }
@@ -124,8 +117,6 @@ __asm__(".text\n.even\n.globl _aatitle_dispatch\n_aatitle_dispatch:\n"
 
 static ULONG __attribute__((used)) aatitle_dispatch_c(struct IClass* cl, Object* obj, Msg msg) {
     switch (msg->MethodID) {
-    case OM_NEW:
-        return aatitle_new(cl, obj, (struct opSet*)msg);
     case MUIM_Setup:
         return aatitle_setup(cl, obj, msg);
     case MUIM_Cleanup:

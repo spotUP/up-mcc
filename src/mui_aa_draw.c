@@ -353,13 +353,33 @@ static uint32_t ctx_bg(const aa_ctx* c) {
 /* The context's palette. Library build: OpenMUI 0x516 (MUICFG_Theme, per application; MUI 3.8 has no such item) names an Up Rough
  * theme: its tokens. No Up Rough theme and no user theme in the store (up_theme_user): the colour tokens come from the MUI pens of
  * this object, so the UP classes follow the MUI look. The static build keeps its own store tokens. */
+#ifdef UP_DRAW_LIBRARY
+/* Ledger 1786: per application. The OpenMUI theme comes from this object's own application (its ENVARC:MUI/<app>.prefs, else the
+ * global prefs), so an app with its own saved prefs keeps its look and never recolours another app; the shared store holds only the
+ * user theme. Needs the object connected to its application (MUIM_Setup, or a window added to one). */
+const uint32_t* up_theme_obj_tokens(void* obj) {
+    ULONG theme = 0;
+    const uint32_t* t = NULL;
+    if (obj != NULL && muiGlobalInfo((Object*)obj) != NULL &&
+        DoMethod((Object*)obj, MUIM_GetConfigItem, 0x516UL, (ULONG)(uintptr_t)&theme) && theme != 0) {
+        t = up_theme_follow_mui((const char*)(uintptr_t)theme);
+    } else {
+        (void)up_theme_follow_mui(NULL); /* the live ENV check still runs */
+    }
+    if (t != NULL) {
+        return t;
+    }
+    return up_theme_user() ? mui_theme_tokens() : NULL;
+}
+#endif
+
 static void ctx_tokens(aa_ctx* c) {
 #ifdef UP_DRAW_LIBRARY
-    ULONG theme = 0, v[3];
+    ULONG v[3];
     int i, pen;
-    int up_rough = up_theme_follow_mui(DoMethod(c->obj, MUIM_GetConfigItem, 0x516UL, (ULONG)(uintptr_t)&theme) ? (const char*)(uintptr_t)theme : NULL);
-    memcpy(c->tok, mui_theme_tokens(), sizeof c->tok);
-    if (up_rough || up_theme_user() || _pens(c->obj) == NULL) {
+    const uint32_t* t = up_theme_obj_tokens(c->obj);
+    memcpy(c->tok, t != NULL ? t : mui_theme_tokens(), sizeof c->tok);
+    if (t != NULL || _pens(c->obj) == NULL) {
         return;
     }
     for (i = 0; i < SEL_GUI_TOKEN_COUNT; i++) {

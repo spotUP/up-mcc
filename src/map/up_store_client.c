@@ -66,6 +66,13 @@ int mui_theme_active(void) {
     return g_lib_client.ops == NULL || g_lib_client.ops->active == NULL || g_lib_client.ops->active();
 }
 
+const uint32_t* mui_theme_obj_tokens(void* obj) {
+    if (g_lib_client.ops != NULL && g_lib_client.ops->obj_tokens != NULL) {
+        return g_lib_client.ops->obj_tokens(obj);
+    }
+    return mui_theme_active() ? mui_theme_tokens() : NULL;
+}
+
 void mui_theme_tokens_set(const uint32_t* tokens) {
     if (tokens != NULL && g_lib_client.ops != NULL) {
         (void)up_store_client_set(&g_lib_client, tokens, SEL_GUI_TOKEN_COUNT);

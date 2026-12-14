@@ -94,4 +94,28 @@ static inline int aa_grow(void** arr, LONG* cap, LONG need, ULONG size) {
     return 1;
 }
 
+/* Ledger 1786: a theme background per object. MUI keeps the MUIA_Background pointer, so the spec lives in the instance (a static in a
+ * shared .mcc would be one string for every app). Two buffers: a new colour goes into the one MUI does not hold, so MUI sees a new
+ * pointer and the old string stays valid until the swap. The same colour keeps its buffer (one UP-Application buffer serves all its windows). */
+#include <string.h>
+#include <clib/alib_protos.h> /* DoMethod: no IntuitionBase here, classheader.c declares its own */
+
+typedef struct aa_bg {
+    char spec[2][40];
+    UBYTE cur; /* 0: never set; 1 or 2: spec[cur - 1] is the one MUI holds */
+} aa_bg;
+
+void mui_theme_bg_spec(uint32_t rgb, char* out, size_t cap);
+
+static inline void aa_theme_bg(Object* obj, aa_bg* b, uint32_t rgb) {
+    char spec[40];
+    mui_theme_bg_spec(rgb, spec, sizeof spec);
+    if (b->cur == 0 || strcmp(spec, b->spec[b->cur - 1]) != 0) {
+        b->cur = b->cur == 1 ? 2 : 1;
+        strcpy(b->spec[b->cur - 1], spec);
+    }
+    struct TagItem t[] = {{MUIA_Background, (ULONG)(uintptr_t)b->spec[b->cur - 1]}, {TAG_DONE, 0}};
+    DoMethod(obj, OM_SET, (ULONG)(uintptr_t)t, 0UL);
+}
+
 #endif

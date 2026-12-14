@@ -24,8 +24,13 @@ void up_registry_init(void); /* library open: sets up the lock */
 /* Library open (lib/support_lib.c): up_registry_init plus arming the lazy theme load. NO file I/O here (LibInit runs inside
  * OpenLibrary): the ENV theme file is read once, on the first UP_ThemeTokens call from a DOS process. env_path NULL: ENV:UP-MCC/theme. */
 void up_lib_init(const char* env_path);
-/* OpenMUI theme name (MUICFG_Theme 0x516, NULL: none) -> UP-MCC token theme; lib/support_lib.c. */
-int up_theme_follow_mui(const char* name);
+/* OpenMUI theme name (MUICFG_Theme 0x516 of one application, NULL: none) -> that Up Rough theme's tokens, or NULL. Never writes the
+ * store (ledger 1786: per application); lib/support_lib.c. up_theme_follow_flush drops the built themes (ENV reload). */
+const uint32_t* up_theme_follow_mui(const char* name);
+void up_theme_follow_flush(void);
+/* The tokens one object draws with: its application's followed Up Rough theme, else the store when it holds a user theme, else
+ * NULL (follow the MUI pens). Library draw code (mui_aa_draw.c, UP_DRAW_LIBRARY); class libraries: mui_theme_obj_tokens. */
+const uint32_t* up_theme_obj_tokens(void* obj);
 /* Live reload: the ENV theme file changed (or appeared, or went) since the last read: UP_ThemeReload, 1. Called from
  * up_theme_follow_mui (MUIM_Setup), never per draw; lib/support_lib.c. */
 int up_theme_env_check(void);
@@ -47,6 +52,7 @@ typedef struct up_store_ops {
     int (*attach)(void* key, void* obj, void* app, void* hook);
     int (*detach)(void* key);
     int (*active)(void); /* NULL: always active */
+    const uint32_t* (*obj_tokens)(void* obj); /* UP_ThemeObjTokens; NULL: tokens when active, else none */
 } up_store_ops;
 
 typedef struct up_store_client {
