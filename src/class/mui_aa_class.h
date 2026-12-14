@@ -56,6 +56,9 @@ extern const struct aa_class_desc aanltree_class_desc; /* UP-Listtree run with N
 extern const struct aa_class_desc aapopmenu_class_desc;     /* UP-Menu as Popmenu.mui */
 extern const struct aa_class_desc aamenudisplay_class_desc; /* UP-Menu as Menudisplay.mui */
 extern const struct aa_class_desc aamenubar_class_desc;     /* UP-Menubar */
+extern const struct aa_class_desc aarootgrp_class_desc, aawinborder_class_desc, aaslave_class_desc; /* UP-Rootgrp, UP-Winborder, UP-Slave */
+extern const struct aa_class_desc aaaudiomixer_class_desc, aaaudiocontrols_class_desc;           /* UP-Audiomixer, UP-Audiocontrols */
+extern const struct aa_class_desc aaapplist_class_desc, aacclist_class_desc;                     /* UP-Applist, UP-Cclist */
 extern const struct aa_class_desc aaaboutpage_class_desc;   /* UP-Aboutbox content as a group */
 extern const struct aa_class_desc aaaboutbox_class_desc; /* super: MUIC_Window; children UP classes by name */
 extern const struct aa_class_desc aahotkeystring_class_desc; /* UP-Field, Snoop on */

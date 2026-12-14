@@ -147,6 +147,14 @@ static Object *g_case_ft, *g_case_about, *g_case_tree, *g_case_aboutpage;
 static Object* g_case_menus[3]; /* CASE 52: Popmenu, Menudisplay, the Menubar's menu */
 static Object *g_case_ti, *g_case_tis, *g_case_arg, *g_case_ct; /* CASE 61 */
 static struct Hook g_ti_note;
+static Object* g_case_g6[7]; /* CASE 62: Rootgrp, Winborder, Slave, Audiomixer, Audiocontrols, Applist, Cclist */
+static const char* const g_case_g6_tag[7] = {"ROOTGRP", "WINBORDER", "SLAVE", "AUDIOMIXER", "AUDIOCONTROLS", "APPLIST", "CCLIST"};
+static struct Hook g_g6_note;
+static ULONG demo_g6_note(struct Hook* hook, Object* obj, ULONG* arg) { /* arg[0]: index into g_case_g6; arg[1]: the new value */
+    (void)hook, (void)obj;
+    printf("[%s] notify 0x%lx\n", g_case_g6_tag[arg[0]], (unsigned long)arg[1]);
+    return 0;
+}
 static ULONG demo_ti_note(struct Hook* hook, Object* obj, ULONG* arg) { /* arg[0]: 0 Textinput, 1 Textinputscroll, 2 Argstring; arg[1]: contents */
     static const char* const tag[] = {"TEXTINPUT", "TEXTINPUTSCROLL", "ARGSTRING"};
     ULONG lines = 0;
@@ -551,7 +559,7 @@ static int demo_body(int argc, char** argv) {
     int auto_close = argc > 1 && argv[1] != NULL && strcmp(argv[1], "AUTO") == 0;
     int i, ok = 0, ticks = 0;
     int tier = demo_tier();
-    int mode = argc > 2 && argv[1] != NULL && strcmp(argv[1], "CASE") == 0 ? atoi(argv[2]) : 0; /* RIGCHECK: 1 menustrip, 2 imagedisplay, 3 textarea, 4 Popasl/Popscreen/Popobject, 5 Framedisplay/Popimage/Popframe/Imageadjust/Frameadjust, 6 Pendisplay/Poppen/Penadjust, 7 Dirlist, 8 Volumelist, 9 Scrmodelist, 10 Floattext, 11 Image ByteRun1 body + Amiga+K menu (557), 12 bare Cycle (716), 13 Popobject ObjStrHook (516), 14 Bitmap/Bodychunk/Dtpic/Pixmap/Rawimage (MUI gap B1), 15 Scrollbutton/Coloradjust/Lamp/Crawling (MUI gaps B2 + B4), 16 Register + Title (gap B3), 17 Flexgroup/Qrcode/Graph/Iconimage + Field BetterString options (gap B5), 18 UP-Window + UP-Application (gap B6), 19 Listtree/NList/Thebar (gap B5 rest), 20 Qrcode ECC L/M/Q/H + version 40, 21 Field NoNotify/StayActive/SelectOnActive/InactiveContents + DoAction keys, 22 Flexgroup height-for-width, 23 TextEditor (stub), 24 Field String attrs, 25 List drag reorder, 49 NListview/NBalance/NFloattext, 50 NListtree columns + notifies, 51 Aboutbox, 52 Calendar/Clock/Colorring/Imagebrowser, 53 Popmenu/Menudisplay/Menubar/Aboutpage, 61 Textinput/Textinputscroll/Argstring/Calltips, 54 Backgroundadjust/Frimagedisplay/Popfrimage/Imagespace/Screenspace, 55 Pubscreen/Pubscreenadjust/Pubscreenlist/Pubscreenpanel/Screenmodepanel */
+    int mode = argc > 2 && argv[1] != NULL && strcmp(argv[1], "CASE") == 0 ? atoi(argv[2]) : 0; /* RIGCHECK: 1 menustrip, 2 imagedisplay, 3 textarea, 4 Popasl/Popscreen/Popobject, 5 Framedisplay/Popimage/Popframe/Imageadjust/Frameadjust, 6 Pendisplay/Poppen/Penadjust, 7 Dirlist, 8 Volumelist, 9 Scrmodelist, 10 Floattext, 11 Image ByteRun1 body + Amiga+K menu (557), 12 bare Cycle (716), 13 Popobject ObjStrHook (516), 14 Bitmap/Bodychunk/Dtpic/Pixmap/Rawimage (MUI gap B1), 15 Scrollbutton/Coloradjust/Lamp/Crawling (MUI gaps B2 + B4), 16 Register + Title (gap B3), 17 Flexgroup/Qrcode/Graph/Iconimage + Field BetterString options (gap B5), 18 UP-Window + UP-Application (gap B6), 19 Listtree/NList/Thebar (gap B5 rest), 20 Qrcode ECC L/M/Q/H + version 40, 21 Field NoNotify/StayActive/SelectOnActive/InactiveContents + DoAction keys, 22 Flexgroup height-for-width, 23 TextEditor (stub), 24 Field String attrs, 25 List drag reorder, 49 NListview/NBalance/NFloattext, 50 NListtree columns + notifies, 51 Aboutbox, 52 Calendar/Clock/Colorring/Imagebrowser, 53 Popmenu/Menudisplay/Menubar/Aboutpage, 61 Textinput/Textinputscroll/Argstring/Calltips, 54 Backgroundadjust/Frimagedisplay/Popfrimage/Imagespace/Screenspace, 55 Pubscreen/Pubscreenadjust/Pubscreenlist/Pubscreenpanel/Screenmodepanel, 62 Rootgrp/Winborder/Slave/Audiomixer/Audiocontrols/Applist/Cclist */
 
     memset(obj, 0, sizeof obj);
     MUIMasterBase = OpenLibrary((CONST_STRPTR) "muimaster.library", 19);
@@ -1042,6 +1050,23 @@ static int demo_body(int argc, char** argv) {
                     if (g_case_arg != NULL) {
                         DoMethod(g_case_arg, MUIM_Notify, MUIA_String_Contents, MUIV_EveryTime, MUIV_Notify_Self, 4, MUIM_CallHook, (ULONG)&g_ti_note, 2UL, MUIV_TriggerValue);
                     }
+                } else if (mode == 62) { /* GAPB6: Rootgrp, Winborder, Slave, Audiomixer, Audiocontrols, Applist, Cclist */
+                    static const char* const g6_class[7] = {MUIC_UP_Rootgrp, MUIC_UP_Winborder, MUIC_UP_Slave, MUIC_UP_Audiomixer, MUIC_UP_Audiocontrols, MUIC_UP_Applist, MUIC_UP_Cclist};
+                    g_g6_note.h_Entry = (__typeof__(g_g6_note.h_Entry))(void (*)(void))HookEntry;
+                    g_g6_note.h_SubEntry = (__typeof__(g_g6_note.h_SubEntry))(void (*)(void))demo_g6_note;
+                    for (i = 0; i < 7; i++) {
+                        g_case_g6[i] = i < 3 ? MUI_NewObject((char*)g6_class[i], MUIA_Group_Child, (ULONG)label(g_case_g6_tag[i], UPV_Text_Tone_Normal), TAG_DONE)
+                                     : MUI_NewObject((char*)g6_class[i], TAG_DONE);
+                        printf("[%s] created %s\n", g_case_g6_tag[i], g_case_g6[i] != NULL ? "ok" : "missing");
+                    }
+                    if (g_case_g6[3] != NULL) {
+                        DoMethod(g_case_g6[3], MUIM_Notify, UPA_Audiomixer_Volume, MUIV_EveryTime, MUIV_Notify_Self, 4, MUIM_CallHook, (ULONG)&g_g6_note, 3UL, MUIV_TriggerValue);
+                    }
+                    if (g_case_g6[4] != NULL) {
+                        DoMethod(g_case_g6[4], MUIM_Notify, UPA_Audiocontrols_Command, MUIV_EveryTime, MUIV_Notify_Self, 4, MUIM_CallHook, (ULONG)&g_g6_note, 4UL, MUIV_TriggerValue);
+                    }
+                    a = box(TRUE, g_case_g6[0], g_case_g6[1], g_case_g6[2], NULL, NULL, NULL);
+                    b = g_case_g6[3], c = g_case_g6[4], d = g_case_g6[5], e = g_case_g6[6];
                 } else if (mode == 18) { /* gap B6: this window and the application are UP-Window.mcc and UP-Application.mcc */
                     a = label("UP-Window + UP-Application: themed window background", UPV_Text_Tone_Normal);
                 } else {
@@ -1175,6 +1200,28 @@ static int demo_body(int argc, char** argv) {
                     }
                 }
                 printf("[ABOUTPAGE] shown %d\n", g_case_aboutpage != NULL && _win(g_case_aboutpage) != NULL ? 1 : 0);
+            }
+            if (mode == 62 && is_open) { /* CASE 62: each set echoes through the notify hook; the lists print their counts */
+                ULONG n = 0;
+                APTR first = NULL;
+                for (i = 0; i < 3; i++) {
+                    printf("[%s] shown %d\n", g_case_g6_tag[i], g_case_g6[i] != NULL && _win(g_case_g6[i]) != NULL ? 1 : 0);
+                }
+                if (g_case_g6[3] != NULL) {
+                    SetAttrs(g_case_g6[3], UPA_Audiomixer_Volume, (1UL << 16) | 40UL, TAG_DONE);
+                }
+                if (g_case_g6[4] != NULL) {
+                    SetAttrs(g_case_g6[4], UPA_Audiocontrols_Command, (ULONG)UPV_Audiocontrols_Stop, TAG_DONE);
+                }
+                for (i = 5; i < 7; i++) {
+                    if (g_case_g6[i] != NULL) {
+                        n = 0, first = NULL;
+                        GetAttr(MUIA_List_Entries, g_case_g6[i], &n);
+                        DoMethod(g_case_g6[i], MUIM_List_GetEntry, 0L, (ULONG)&first);
+                        printf("[%s] entries %ld first %s\n", g_case_g6_tag[i], (long)n, first != NULL ? (const char*)first : "-");
+                    }
+                }
+                fflush(stdout);
             }
             if (g_case_ti != NULL || g_case_tis != NULL || g_case_arg != NULL) { /* CASE 61: each set echoes through the notify hook */
                 if (g_case_ti != NULL) {

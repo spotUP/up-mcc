@@ -163,6 +163,16 @@ list(APPEND MCC_CLASS_LIBS "Pubscreenlist|src/class/mui_aadirlist_class.c|aapubs
      "Pubscreenadjust|src/class/mui_aapubscreen_class.c|aapubscreenadjust_class_desc"
      "Pubscreenpanel|src/class/mui_aapubscreen_class.c|aapubscreenpanel_class_desc"
      "Screenmodepanel|src/class/mui_aapubscreen_class.c|aascreenmodepanel_class_desc")
+# GAPB6: Rootgrp, Winborder and Slave are plain Group subclasses (MUI 5 internal, no documented ids); Audiomixer and
+# Audiocontrols are groups of UP-Sliders / UP-Buttons; Applist and Cclist are UP-Volumelist kinds over ports and brokers.
+list(APPEND MCC_AMIGA_SOURCES src/class/mui_aarootgrp_class.c src/class/mui_aaaudio_class.c)
+list(APPEND MCC_CLASS_LIBS "Rootgrp|src/class/mui_aarootgrp_class.c|aarootgrp_class_desc")
+list(APPEND MCC_CLASS_LIBS "Winborder|src/class/mui_aarootgrp_class.c|aawinborder_class_desc")
+list(APPEND MCC_CLASS_LIBS "Slave|src/class/mui_aarootgrp_class.c|aaslave_class_desc")
+list(APPEND MCC_CLASS_LIBS "Audiomixer|src/class/mui_aaaudio_class.c|aaaudiomixer_class_desc")
+list(APPEND MCC_CLASS_LIBS "Audiocontrols|src/class/mui_aaaudio_class.c|aaaudiocontrols_class_desc")
+list(APPEND MCC_CLASS_LIBS "Applist|src/class/mui_aadirlist_class.c|aaapplist_class_desc")
+list(APPEND MCC_CLASS_LIBS "Cclist|src/class/mui_aadirlist_class.c|aacclist_class_desc")
 set(_mcc_lib_sources "")
 foreach(row ${MCC_CLASS_LIBS})
   string(REPLACE "|" ";" cols "${row}")

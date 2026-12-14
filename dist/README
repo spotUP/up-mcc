@@ -2,7 +2,7 @@ UP-MCC 5.0.0
 ==========
 
 What it is
-  UP-MCC is a package of ninety-five MUI 3.8 custom classes with a modern, flat look (rounded frames, theme colours, baked
+  UP-MCC is a package of one hundred and two MUI 3.8 custom classes with a modern, flat look (rounded frames, theme colours, baked
   Lucide icons, optional anti-aliased text), a preferences class, a shared support library and a demonstration program.
   The classes are ordinary MUI external classes: any program creates them by name with MUI_NewObject.
 
@@ -20,7 +20,7 @@ Install
   It also offers the programmer headers, the documentation and the demonstration program.
   Check the result with:  Version LIBS:up-mcc.library
 
-Classes (the main ones; Docs/UP-<Class>.mcc.doc exists for all ninety-five)
+Classes (the main ones; Docs/UP-<Class>.mcc.doc exists for all one hundred and two)
   UP-Button.mcc     button with caption and/or Lucide icon (roles normal, accent, ghost, toggle, tab)
   UP-Text.mcc       one line of text in a tone (normal, muted, title), with alignment and ellipsis
   UP-Panel.mcc      themed surface with a role (panel, surface, raised)

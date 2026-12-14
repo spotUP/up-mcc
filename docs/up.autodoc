@@ -5580,6 +5580,144 @@
 *       <mcc/up.h>
 *
 ******/
+/****** UP-Rootgrp.mcc/UP-Rootgrp.mcc ******
+*
+*   NAME
+*       UP-Rootgrp.mcc -- MUI class
+*
+*   FUNCTION
+*       Rootgrp.mui equivalent: a plain MUIC_Group subclass. Rootgrp.mui is internal to MUI 5 and no public header
+*       documents attributes for it, so this class adds none.
+*
+*   TAGS AND METHODS
+*       The MUIA_Group_* and MUIM_Group_* ids of MUIC_Group.
+*
+*   NOTES
+*       Create it with MUI_NewObject("UP-Rootgrp.mcc", ...) or UP_NewRootgrp.
+*
+*   SEE ALSO
+*       MUIC_Group, <mcc/up.h>
+*
+******/
+/****** UP-Winborder.mcc/UP-Winborder.mcc ******
+*
+*   NAME
+*       UP-Winborder.mcc -- MUI class
+*
+*   FUNCTION
+*       Winborder.mui equivalent: a plain MUIC_Group subclass. Winborder.mui is internal to MUI 5 and no public header
+*       documents attributes for it, so this class adds none.
+*
+*   TAGS AND METHODS
+*       The MUIA_Group_* and MUIM_Group_* ids of MUIC_Group.
+*
+*   NOTES
+*       Create it with MUI_NewObject("UP-Winborder.mcc", ...) or UP_NewWinborder.
+*
+*   SEE ALSO
+*       MUIC_Group, <mcc/up.h>
+*
+******/
+/****** UP-Slave.mcc/UP-Slave.mcc ******
+*
+*   NAME
+*       UP-Slave.mcc -- MUI class
+*
+*   FUNCTION
+*       Slave.mui equivalent: a plain MUIC_Group subclass. Slave.mui is internal to MUI 5 and no public header
+*       documents attributes for it, so this class adds none.
+*
+*   TAGS AND METHODS
+*       The MUIA_Group_* and MUIM_Group_* ids of MUIC_Group.
+*
+*   NOTES
+*       Create it with MUI_NewObject("UP-Slave.mcc", ...) or UP_NewSlave.
+*
+*   SEE ALSO
+*       MUIC_Group, <mcc/up.h>
+*
+******/
+/****** UP-Audiomixer.mcc/UP-Audiomixer.mcc ******
+*
+*   NAME
+*       UP-Audiomixer.mcc -- MUI class
+*
+*   FUNCTION
+*       Audiomixer.mui equivalent: a vertical group of UP-Sliders (0..100), one per channel. No public header gives ids for
+*       Audiomixer.mui; the ids below are UP ids.
+*
+*   TAGS AND METHODS
+*       UPA_Audiomixer_Channels (I, 1..8, default 2): the slider count.
+*       UPA_Audiomixer_Volume (ISGN): (channel << 16) | volume. Setting it moves that channel's slider; a slider the user
+*       moves sets it, so one notify hears every channel.
+*
+*   NOTES
+*       Create it with MUI_NewObject("UP-Audiomixer.mcc", ...) or UP_NewAudiomixer.
+*
+*   SEE ALSO
+*       UP-Slider.mcc, <mcc/up.h>
+*
+******/
+/****** UP-Audiocontrols.mcc/UP-Audiocontrols.mcc ******
+*
+*   NAME
+*       UP-Audiocontrols.mcc -- MUI class
+*
+*   FUNCTION
+*       Audiocontrols.mui equivalent: Play, Pause and Stop UP-Buttons in a row. No public header gives ids for
+*       Audiocontrols.mui; the ids below are UP ids. Plays nothing itself.
+*
+*   TAGS AND METHODS
+*       UPA_Audiocontrols_Command (GN): set to UPV_Audiocontrols_Play (1), _Pause (2) or _Stop (3) when a button is
+*       pressed.
+*
+*   NOTES
+*       Create it with MUI_NewObject("UP-Audiocontrols.mcc", ...) or UP_NewAudiocontrols.
+*
+*   SEE ALSO
+*       UP-Button.mcc, <mcc/up.h>
+*
+******/
+/****** UP-Applist.mcc/UP-Applist.mcc ******
+*
+*   NAME
+*       UP-Applist.mcc -- MUI class
+*
+*   FUNCTION
+*       Applist.mui equivalent: a UP-Volumelist-style list of the running MUI applications, read from the public ports
+*       named BASE.n that every MUI application opens. Rows show the port name.
+*
+*   TAGS AND METHODS
+*       MUIA_List_Active, MUIA_List_Entries, MUIM_List_GetEntry (the entry is the port name); MUIM_Dirlist_ReRead reads
+*       the ports again.
+*
+*   NOTES
+*       Create it with MUI_NewObject("UP-Applist.mcc", ...) or UP_NewApplist.
+*
+*   SEE ALSO
+*       UP-Volumelist.mcc, <mcc/up.h>
+*
+******/
+/****** UP-Cclist.mcc/UP-Cclist.mcc ******
+*
+*   NAME
+*       UP-Cclist.mcc -- MUI class
+*
+*   FUNCTION
+*       Cclist.mui equivalent: a UP-Volumelist-style list of the commodity broker names, read with commodities.library
+*       CopyBrokerList and FreeBrokerList.
+*
+*   TAGS AND METHODS
+*       MUIA_List_Active, MUIA_List_Entries, MUIM_List_GetEntry (the entry is the broker name); MUIM_Dirlist_ReRead reads
+*       the brokers again.
+*
+*   NOTES
+*       Create it with MUI_NewObject("UP-Cclist.mcc", ...) or UP_NewCclist.
+*
+*   SEE ALSO
+*       UP-Volumelist.mcc, <mcc/up.h>
+*
+******/
 /****** UP-Aboutpage.mcc/UP-Aboutpage.mcc ******
 *
 *   NAME

@@ -2087,6 +2087,62 @@ Object* UP_NewMenudisplay(const struct TagItem* tags);
 Object* UP_NewMenubar(const struct TagItem* tags);
 #endif
 
+/* UP-Rootgrp (Rootgrp.mui), UP-Winborder (Winborder.mui), UP-Slave (Slave.mui): MUI 5 internal classes with no documented
+ * attributes, given as plain MUIC_Group subclasses so sources that name them create a working group. */
+#define MUIC_UP_Rootgrp "UP-Rootgrp.mcc"
+#define MUIC_UP_Winborder "UP-Winborder.mcc"
+#define MUIC_UP_Slave "UP-Slave.mcc"
+#ifndef MUIC_Rootgrp
+#define MUIC_Rootgrp "Rootgrp.mui"
+#endif
+#ifndef MUIC_Winborder
+#define MUIC_Winborder "Winborder.mui"
+#endif
+#ifndef MUIC_Slave
+#define MUIC_Slave "Slave.mui"
+#endif
+
+/* UP-Audiomixer (Audiomixer.mui): a vertical group of UP-Sliders (0..100), one per channel. UPA_Audiomixer_Channels (I, 1..8,
+ * default 2). UPA_Audiomixer_Volume (ISGN) is (channel << 16) | volume: setting it moves that slider; a slider the user moves
+ * sets it. UP-Audiocontrols (Audiocontrols.mui): Play, Pause and Stop UP-Buttons in a row; a press sets
+ * UPA_Audiocontrols_Command (GN) to UPV_Audiocontrols_Play / _Pause / _Stop. No public header gives ids for either class. */
+#define UP_CLS_AUDIO 0x58
+#define UPA_Audiomixer_Channels UP_TAG(UP_CLS_AUDIO, 0x01)
+#define UPA_Audiomixer_Volume UP_TAG(UP_CLS_AUDIO, 0x02)
+#define UPA_Audiocontrols_Command UP_TAG(UP_CLS_AUDIO, 0x10)
+#define UPV_Audiocontrols_Play 1
+#define UPV_Audiocontrols_Pause 2
+#define UPV_Audiocontrols_Stop 3
+#define MUIC_UP_Audiomixer "UP-Audiomixer.mcc"
+#define MUIC_UP_Audiocontrols "UP-Audiocontrols.mcc"
+#ifndef MUIC_Audiomixer
+#define MUIC_Audiomixer "Audiomixer.mui"
+#endif
+#ifndef MUIC_Audiocontrols
+#define MUIC_Audiocontrols "Audiocontrols.mui"
+#endif
+
+/* UP-Applist (Applist.mui): a UP-Volumelist-style list of the running MUI applications (public ports named BASE.n), and
+ * UP-Cclist (Cclist.mui): the same list of commodity broker names. Both answer MUIA_List_Active / _Entries and
+ * MUIM_List_GetEntry; MUIM_Dirlist_ReRead re-reads them. */
+#define MUIC_UP_Applist "UP-Applist.mcc"
+#define MUIC_UP_Cclist "UP-Cclist.mcc"
+#ifndef MUIC_Applist
+#define MUIC_Applist "Applist.mui"
+#endif
+#ifndef MUIC_Cclist
+#define MUIC_Cclist "Cclist.mui"
+#endif
+#if (defined(__amigaos__) || defined(AMIGA)) && (defined(UP_MCC_LIBRARY) || defined(UP_MCC_STATIC_CTORS))
+Object* UP_NewRootgrp(const struct TagItem* tags);
+Object* UP_NewWinborder(const struct TagItem* tags);
+Object* UP_NewSlave(const struct TagItem* tags);
+Object* UP_NewAudiomixer(const struct TagItem* tags);
+Object* UP_NewAudiocontrols(const struct TagItem* tags);
+Object* UP_NewApplist(const struct TagItem* tags);
+Object* UP_NewCclist(const struct TagItem* tags);
+#endif
+
 /* UP-HotkeyString (HotkeyString.mcc): UP-Field (every MUIA_String_ and MUIA_BetterString_ id) whose key presses, while
  * MUIA_HotkeyString_Snoop (IS BOOL, default TRUE) is on, replace the text with the commodities description of the key, e.g.
  * "lshift control f1". MUIA_HotkeyString_IX (IS BOOL) is stored only. */
