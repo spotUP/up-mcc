@@ -57,6 +57,20 @@
   (confirm)
 )
 
+; OpenMUI Prefs skips MUI:Libs when that drawer holds a muimaster.library other than the first one in LIBS:, so a preferences
+; class in MUI:Libs/mui is never listed. With two muimaster.library files, copy UP-MCC.mcp into LIBS:MUI as well.
+(if (and (= 1 (exists "MUI:Libs/muimaster.library" (noreq))) (= 1 (exists "LIBS:muimaster.library" (noreq))))
+ (
+  (if (= 0 (exists "LIBS:MUI" (noreq))) (makedir "LIBS:MUI"))
+  (copyfiles
+    (prompt "Copying UP-MCC.mcp into LIBS:MUI so OpenMUI Prefs lists it")
+    (help "OpenMUI Prefs does not search MUI:Libs/mui when MUI:Libs holds its own muimaster.library.")
+    (source (tackon #src "Libs/mui/UP-MCC.mcp"))
+    (dest "LIBS:MUI")
+  )
+ )
+)
+
 (complete 40)
 
 (copylib
