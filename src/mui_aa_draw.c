@@ -369,6 +369,7 @@ static void ctx_tokens(aa_ctx* c) {
         GetRGB32(c->cm, (ULONG)_pens(c->obj)[pen], 1, v);
         c->tok[i] = ((v[0] >> 8) & 0xFF0000u) | ((v[1] >> 16) & 0xFF00u) | (v[2] >> 24);
     }
+    mui_aa_follow_faces(c->tok);
 #else
     memcpy(c->tok, mui_theme_tokens(), sizeof c->tok);
 #endif

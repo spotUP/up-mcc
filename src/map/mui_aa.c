@@ -282,14 +282,21 @@ int mui_aa_follow_pen(int tok) {
     switch (tok) {
     case SEL_GUI_TOKEN_TEXT: case SEL_GUI_TOKEN_ACCENT_TEXT: return TEXT;
     case SEL_GUI_TOKEN_TEXT_MUTED: case SEL_GUI_TOKEN_TEXT_DISABLED: case SEL_GUI_TOKEN_DIVIDER: return HALFSHADOW;
-    case SEL_GUI_TOKEN_BACKGROUND: case SEL_GUI_TOKEN_PANEL: case SEL_GUI_TOKEN_SURFACE_RAISED: return BACKGROUND;
-    /* the field and list face one step lighter than the window, as the themes put SURFACE above BACKGROUND; hover one more */
-    case SEL_GUI_TOKEN_SURFACE: return HALFSHINE;
-    case SEL_GUI_TOKEN_SURFACE_HOVER: case SEL_GUI_TOKEN_HOVER_LIGHT: return SHINE;
-    case SEL_GUI_TOKEN_TRACK: return HALFSHADOW; /* the scroller thumb sits on SURFACE */
+    case SEL_GUI_TOKEN_BACKGROUND: case SEL_GUI_TOKEN_PANEL: return BACKGROUND;
+    case SEL_GUI_TOKEN_HOVER_LIGHT: return SHINE;
+    /* SURFACE, SURFACE_RAISED, SURFACE_HOVER, TRACK: no pen, mui_aa_follow_faces blends them (pen brightness depends on the palette) */
     case SEL_GUI_TOKEN_SURFACE_PRESSED: case SEL_GUI_TOKEN_ACCENT: case SEL_GUI_TOKEN_FOCUS_RING: case SEL_GUI_TOKEN_HEADER_TINT: return FILL;
     case SEL_GUI_TOKEN_FRAME: return SHADOW;
     default: return -1;
+    }
+}
+
+void mui_aa_follow_faces(uint32_t* tok) {
+    /* percent of the way from the window colour toward the text colour: a dark or a light palette both get faces off the window, text stays readable */
+    static const int face[4][2] = {{SEL_GUI_TOKEN_SURFACE, 12}, {SEL_GUI_TOKEN_SURFACE_RAISED, 18}, {SEL_GUI_TOKEN_SURFACE_HOVER, 26}, {SEL_GUI_TOKEN_TRACK, 34}};
+    int i;
+    for (i = 0; i < 4; i++) {
+        tok[face[i][0]] = mui_aa_ramp_rgb(tok[SEL_GUI_TOKEN_TEXT], tok[SEL_GUI_TOKEN_BACKGROUND], 101, face[i][1]);
     }
 }
 

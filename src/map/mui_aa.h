@@ -104,9 +104,12 @@ enum { MUI_AA_PANEL_PANEL = UPV_Panel_Role_Panel, MUI_AA_PANEL_SURFACE = UPV_Pan
        MUI_AA_PANEL_ROLES = UPV_Panel_Role_Count };
 int mui_aa_panel_token(int role);
 /* No Up Rough theme and no user theme (MUI 3.8, or another OpenMUI theme): the MUI pen (MPEN_* number, 0 SHINE .. 7 MARK) whose colour
- * replaces colour token tok, -1 for a token kept from the store. SURFACE (string, list and checkbox faces) and TRACK (scroller thumb)
- * never take the BACKGROUND pen, so inputs stay visible on the window. Tested on the host (mui-follow-pens). */
+ * replaces colour token tok, -1 for a token kept from the store or blended by mui_aa_follow_faces (the input faces never take a pen:
+ * a fixed pen is light on one palette and dark on another). Tested on the host (mui-follow-pens). */
 int mui_aa_follow_pen(int tok);
+/* Follow-MUI mode, after the pens are read: SURFACE (field, list), SURFACE_RAISED (button, string face), SURFACE_HOVER and TRACK
+ * as blends of BACKGROUND toward TEXT, so no input face equals the window. Test mui-follow-pens. */
+void mui_aa_follow_faces(uint32_t* tok);
 uint32_t mui_aa_panel_rgb(const uint32_t* token, int role);
 /* What an object (a panel's corner wedges included) sits on: the role colour of the nearest UP-Panel ancestor, parent_role < 0 when
  * there is none (the window BACKGROUND). A raised card on a SURFACE panel rounds its corners in SURFACE, not in BACKGROUND. */
