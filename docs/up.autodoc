@@ -5489,6 +5489,85 @@
 *       <mcc/up.h>
 *
 ******/
+/****** UP-Aboutpage.mcc/UP-Aboutpage.mcc ******
+*
+*   NAME
+*       UP-Aboutpage.mcc -- MUI class
+*
+*   FUNCTION
+*       The UP-Aboutbox content (logo, the application's Title or Version, Copyright, Author and Description, credits and
+*       build lines) as a vertical group for a page inside an application's own window. No Close button. The application info
+*       is read at MUIM_Setup.
+*
+*   TAGS AND METHODS
+*       The MUIA_Aboutbox_* ids of UP-Aboutbox.mcc (Credits, Build, LogoFile; LogoData and LogoFallbackMode are ignored).
+*
+*   NOTES
+*       Create it with MUI_NewObject("UP-Aboutpage.mcc", ...) or UP_NewAboutpage.
+*
+*   SEE ALSO
+*       UP-Aboutbox.mcc, <mcc/up.h>
+*
+******/
+/****** UP-Popmenu.mcc/UP-Popmenu.mcc ******
+*
+*   NAME
+*       UP-Popmenu.mcc -- MUI class
+*
+*   FUNCTION
+*       Popmenu.mui equivalent: UP-Menu under the MUI name, a title button that opens a popup list of items. A pick sets
+*       UPA_Menu_Chosen (notifies) and triggers the MUIC_Menuitem child. The public header defines no Popmenu attributes.
+*
+*   TAGS AND METHODS
+*       The UP-Menu ids from <mcc/up.h> (UPA_Menu_Title, UPA_Menu_Entries, UPA_Menu_Chosen, ...); MUIA_Family_Child takes
+*       MUIC_Menuitem children. MUIV_Popmenu_Active_First = -3, Active_Last = -2, Active_None = -1; MUIV_Popmenu_PosX_Type_,
+*       PosY_Type_, Stickyness_ and Type_ values as the public header gives them.
+*
+*   NOTES
+*       Create it with MUI_NewObject("UP-Popmenu.mcc", ...) or UP_NewPopmenu.
+*
+*   SEE ALSO
+*       UP-Menu.mcc, <mcc/up.h>
+*
+******/
+/****** UP-Menudisplay.mcc/UP-Menudisplay.mcc ******
+*
+*   NAME
+*       UP-Menudisplay.mcc -- MUI class
+*
+*   FUNCTION
+*       Menudisplay.mui equivalent: UP-Menu under the MUI name, one menu shown as its title with the items popup.
+*
+*   TAGS AND METHODS
+*       The UP-Menu ids from <mcc/up.h>; MUIA_Family_Child takes MUIC_Menuitem children.
+*
+*   NOTES
+*       Create it with MUI_NewObject("UP-Menudisplay.mcc", ...) or UP_NewMenudisplay.
+*
+*   SEE ALSO
+*       UP-Menu.mcc, <mcc/up.h>
+*
+******/
+/****** UP-Menubar.mcc/UP-Menubar.mcc ******
+*
+*   NAME
+*       UP-Menubar.mcc -- MUI class
+*
+*   FUNCTION
+*       Menubar.mui equivalent: a horizontal group inside a window holding UP-Menu titles, left-aligned by a filler; the
+*       in-window form of the UP-Menustrip screen bar. Each menu opens its own popup and notifies UPA_Menu_Chosen.
+*
+*   TAGS AND METHODS
+*       MUIA_Family_Child (I) adds a menu at creation. MUIM_Family_AddTail, AddHead, Insert and Remove change the menus later;
+*       AddHead and Insert append like AddTail.
+*
+*   NOTES
+*       Create it with MUI_NewObject("UP-Menubar.mcc", ...) or UP_NewMenubar.
+*
+*   SEE ALSO
+*       UP-Menu.mcc, UP-Menustrip.mcc, <mcc/up.h>
+*
+******/
 /****** UP-List.mcc/UPA_List_TitleClick ******
 *
 *   NAME

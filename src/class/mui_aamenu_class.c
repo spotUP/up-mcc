@@ -54,6 +54,7 @@ typedef struct aamenu_data {
     Object *btn, *popup, *root, *list;
     int n, chosen, deact;
     int cancelled;                    /* UPA_Menu_Cancelled: Esc closed the popup since its last open */
+    struct IClass* cl;                /* this object's class (OM_NEW), for the popup event handler */
     LONG bar_h;                       /* UPM_Menu_Bar height, 0 = a plain title button */
     const char* title;                /* UPA_Menu_Title, kept for the UPM_Menu_Bar title rebuild */
     const char* const* items;
@@ -71,6 +72,8 @@ typedef struct aamenu_data {
 } aamenu_data;
 
 static struct MUI_CustomClass* g_menu_class;
+static struct MUI_CustomClass* g_popmenu_class;
+static struct MUI_CustomClass* g_menudisplay_class;
 
 static uint32_t aamenu_now(void) {
     ULONG s = 0, m = 0;
@@ -194,7 +197,7 @@ static void aamenu_open(Object* obj, aamenu_data* d, int act, int keys) {
             return;
         }
         DoMethod(app, OM_ADDMEMBER, (ULONG)d->popup);
-        d->phn.ehn_Priority = 0, d->phn.ehn_Flags = 0, d->phn.ehn_Object = obj, d->phn.ehn_Class = g_menu_class->mcc_Class;
+        d->phn.ehn_Priority = 0, d->phn.ehn_Flags = 0, d->phn.ehn_Object = obj, d->phn.ehn_Class = d->cl;
         d->phn.ehn_Events = IDCMP_RAWKEY;
         DoMethod(d->popup, MUIM_Window_AddEventHandler, (ULONG)&d->phn);
         /* the close first: it must be queued ahead of whatever the UPA_Menu_Chosen notify queues (see the header) */
@@ -473,6 +476,7 @@ static ULONG aamenu_new(struct IClass* cl, Object* obj, struct opSet* msg) {
     }
     d = INST_DATA(cl, obj);
     memset(d, 0, sizeof *d);
+    d->cl = cl; /* the popup key handler class: UP-Menu, UP-Popmenu or UP-Menudisplay */
     d->btn = btn;
     d->title = title != NULL ? title : "";
     d->items = items;
@@ -598,6 +602,10 @@ static ULONG __attribute__((used)) aamenu_dispatch_c(struct IClass* cl, Object* 
 
 extern ULONG aamenu_dispatch(void);
 const struct aa_class_desc aamenu_class_desc = {MUIC_Group, sizeof(aamenu_data), aamenu_dispatch, &g_menu_class};
+/* UP-Popmenu (Popmenu.mui) and UP-Menudisplay (Menudisplay.mui): UP-Menu under the MUI names, as UP-HotkeyString is UP-Field.
+ * shortcut: no MUIA_Popmenu_* attributes (the public header has only MUIV_Popmenu_* values); add them if an app needs them. */
+const struct aa_class_desc aapopmenu_class_desc = {MUIC_Group, sizeof(aamenu_data), aamenu_dispatch, &g_popmenu_class};
+const struct aa_class_desc aamenudisplay_class_desc = {MUIC_Group, sizeof(aamenu_data), aamenu_dispatch, &g_menudisplay_class};
 __asm__(".text\n.even\n.globl _aamenu_dispatch\n_aamenu_dispatch:\n"
         "\tmove.l a1,-(sp)\n\tmove.l a2,-(sp)\n\tmove.l a0,-(sp)\n"
         "\tjbsr _aamenu_dispatch_c\n\tlea 12(sp),sp\n\trts\n");
@@ -713,9 +721,29 @@ Object* UP_NewMenu(const struct TagItem* tags) {
     return NewObjectA(g_menu_class->mcc_Class, NULL, (struct TagItem*)tags);
 }
 
+static Object* aamenu_new_as(struct MUI_CustomClass** mcc, const struct aa_class_desc* desc, const struct TagItem* tags) {
+    if (*mcc == NULL) {
+        *mcc = AA_CLASS_CREATE(desc);
+    }
+    return *mcc != NULL ? NewObjectA((*mcc)->mcc_Class, NULL, (struct TagItem*)tags) : NULL;
+}
+
+Object* UP_NewPopmenu(const struct TagItem* tags) {
+    return aamenu_new_as(&g_popmenu_class, &aapopmenu_class_desc, tags);
+}
+
+Object* UP_NewMenudisplay(const struct TagItem* tags) {
+    return aamenu_new_as(&g_menudisplay_class, &aamenudisplay_class_desc, tags);
+}
+
 void mui_aamenu_class_free(void) {
-    if (g_menu_class != NULL) {
-        MUI_DeleteCustomClass(g_menu_class);
-        g_menu_class = NULL;
+    struct MUI_CustomClass** all[3];
+    int i;
+    all[0] = &g_menu_class, all[1] = &g_popmenu_class, all[2] = &g_menudisplay_class;
+    for (i = 0; i < 3; i++) {
+        if (*all[i] != NULL) {
+            MUI_DeleteCustomClass(*all[i]);
+            *all[i] = NULL;
+        }
     }
 }

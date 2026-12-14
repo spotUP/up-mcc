@@ -143,7 +143,8 @@ static ULONG demo_ncols(struct Hook* hook, char** array, const char* entry) {
     return 0;
 }
 /* CASE 49 and 51: printed or opened once the window is open */
-static Object *g_case_ft, *g_case_about, *g_case_tree;
+static Object *g_case_ft, *g_case_about, *g_case_tree, *g_case_aboutpage;
+static Object* g_case_menus[3]; /* CASE 52: Popmenu, Menudisplay, the Menubar's menu */
 /* CASE 50 NListtree: name and kind columns, TreeNode NULL is the title row; notes print the active node, double click and selection */
 static struct Hook g_tree_disp, g_tree_note;
 static ULONG demo_tree_cell(struct Hook* hook, Object* obj, struct MUIP_NListtree_DisplayMessage* m) {
@@ -191,6 +192,13 @@ static ULONG demo_gapb3_note(struct Hook* hook, Object* obj, ULONG* arg) { /* ar
 static Object *g_case_nl2, *g_case_nltree;
 static APTR g_nlt_trackmo;
 static struct Hook g_nl_note;
+static struct Hook g_menu_note;
+static ULONG demo_menu_note(struct Hook* hook, Object* obj, ULONG* arg) { /* CASE 52, arg[0]: 0 Popmenu, 1 Menudisplay, 2 Menubar */
+    static const char* const tag[3] = {"POPMENU", "MENUDISPLAY", "MENUBAR"};
+    (void)hook, (void)obj;
+    printf("[%s] chosen %ld\n", tag[arg[0] < 3 ? arg[0] : 0], (long)arg[1]);
+    return 0;
+}
 static ULONG demo_nl_note(struct Hook* hook, Object* obj, ULONG* arg) { /* arg[0]: 0 title click, 1 NList SelectChange, 2 NListtree SelectChange */
     (void)hook;
     if (arg[0] == 0) {
@@ -511,7 +519,7 @@ static int demo_body(int argc, char** argv) {
     int auto_close = argc > 1 && argv[1] != NULL && strcmp(argv[1], "AUTO") == 0;
     int i, ok = 0, ticks = 0;
     int tier = demo_tier();
-    int mode = argc > 2 && argv[1] != NULL && strcmp(argv[1], "CASE") == 0 ? atoi(argv[2]) : 0; /* RIGCHECK: 1 menustrip, 2 imagedisplay, 3 textarea, 4 Popasl/Popscreen/Popobject, 5 Framedisplay/Popimage/Popframe/Imageadjust/Frameadjust, 6 Pendisplay/Poppen/Penadjust, 7 Dirlist, 8 Volumelist, 9 Scrmodelist, 10 Floattext, 11 Image ByteRun1 body + Amiga+K menu (557), 12 bare Cycle (716), 13 Popobject ObjStrHook (516), 14 Bitmap/Bodychunk/Dtpic/Pixmap/Rawimage (MUI gap B1), 15 Scrollbutton/Coloradjust/Lamp/Crawling (MUI gaps B2 + B4), 16 Register + Title (gap B3), 17 Flexgroup/Qrcode/Graph/Iconimage + Field BetterString options (gap B5), 18 UP-Window + UP-Application (gap B6), 19 Listtree/NList/Thebar (gap B5 rest), 20 Qrcode ECC L/M/Q/H + version 40, 21 Field NoNotify/StayActive/SelectOnActive/InactiveContents + DoAction keys, 22 Flexgroup height-for-width, 23 TextEditor (stub), 24 Field String attrs, 25 List drag reorder, 49 NListview/NBalance/NFloattext, 50 NListtree columns + notifies, 51 Aboutbox, 52 Calendar/Clock/Colorring/Imagebrowser */
+    int mode = argc > 2 && argv[1] != NULL && strcmp(argv[1], "CASE") == 0 ? atoi(argv[2]) : 0; /* RIGCHECK: 1 menustrip, 2 imagedisplay, 3 textarea, 4 Popasl/Popscreen/Popobject, 5 Framedisplay/Popimage/Popframe/Imageadjust/Frameadjust, 6 Pendisplay/Poppen/Penadjust, 7 Dirlist, 8 Volumelist, 9 Scrmodelist, 10 Floattext, 11 Image ByteRun1 body + Amiga+K menu (557), 12 bare Cycle (716), 13 Popobject ObjStrHook (516), 14 Bitmap/Bodychunk/Dtpic/Pixmap/Rawimage (MUI gap B1), 15 Scrollbutton/Coloradjust/Lamp/Crawling (MUI gaps B2 + B4), 16 Register + Title (gap B3), 17 Flexgroup/Qrcode/Graph/Iconimage + Field BetterString options (gap B5), 18 UP-Window + UP-Application (gap B6), 19 Listtree/NList/Thebar (gap B5 rest), 20 Qrcode ECC L/M/Q/H + version 40, 21 Field NoNotify/StayActive/SelectOnActive/InactiveContents + DoAction keys, 22 Flexgroup height-for-width, 23 TextEditor (stub), 24 Field String attrs, 25 List drag reorder, 49 NListview/NBalance/NFloattext, 50 NListtree columns + notifies, 51 Aboutbox, 52 Calendar/Clock/Colorring/Imagebrowser, 53 Popmenu/Menudisplay/Menubar/Aboutpage */
 
     memset(obj, 0, sizeof obj);
     MUIMasterBase = OpenLibrary((CONST_STRPTR) "muimaster.library", 19);
@@ -888,6 +896,29 @@ static int demo_body(int argc, char** argv) {
                 } else if (mode == 51) { /* Aboutbox: a second window, opened once the application runs */
                     g_case_about = MUI_NewObject((char*)"UP-Aboutbox.mcc", MUIA_Aboutbox_Credits, (ULONG) "line1\nline2", MUIA_Aboutbox_Build, (ULONG) "7accc7f", TAG_DONE);
                     a = label(g_case_about != NULL ? "UP-Aboutbox: the about window opens beside this one" : "UP-Aboutbox: Aboutbox.mcc missing", UPV_Text_Tone_Normal);
+                } else if (mode == 53) { /* GAPB2: Popmenu, Menudisplay, a Menubar holding a UP-Menu, Aboutpage; each menu's Chosen notify prints */
+                    static const char* const cls[3] = {"UP-Popmenu.mcc", "UP-Menudisplay.mcc", "UP-Menu.mcc"};
+                    static const char* const titles[3] = {"Popmenu", "Menudisplay", "Menubar menu"};
+                    g_menu_note.h_Entry = (__typeof__(g_menu_note.h_Entry))(void (*)(void))HookEntry;
+                    g_menu_note.h_SubEntry = (__typeof__(g_menu_note.h_SubEntry))(void (*)(void))demo_menu_note;
+                    for (i = 0; i < 3; i++) {
+                        g_case_menus[i] = MUI_NewObject((char*)cls[i], UPA_Menu_Title, (ULONG)titles[i], UPA_Menu_Items, (ULONG)g_menu_items, TAG_DONE);
+                        if (g_case_menus[i] != NULL) {
+                            DoMethod(g_case_menus[i], MUIM_Notify, UPA_Menu_Chosen, MUIV_EveryTime, MUIV_Notify_Self, 4, MUIM_CallHook, (ULONG)&g_menu_note, (ULONG)i,
+                                     MUIV_TriggerValue);
+                        }
+                    }
+                    a = g_case_menus[0] != NULL ? g_case_menus[0] : label("UP-Popmenu: Popmenu.mcc missing", UPV_Text_Tone_Muted);
+                    b = g_case_menus[1] != NULL ? g_case_menus[1] : label("UP-Menudisplay: Menudisplay.mcc missing", UPV_Text_Tone_Muted);
+                    c = g_case_menus[2] != NULL ? MUI_NewObject((char*)"UP-Menubar.mcc", MUIA_Family_Child, (ULONG)g_case_menus[2], TAG_DONE) : NULL;
+                    if (c == NULL) {
+                        MUI_DisposeObject(g_case_menus[2]);
+                        g_case_menus[2] = NULL;
+                        c = label("UP-Menubar: Menubar.mcc missing", UPV_Text_Tone_Muted);
+                    }
+                    d = g_case_aboutpage = MUI_NewObject((char*)"UP-Aboutpage.mcc", MUIA_Aboutbox_Credits, (ULONG) "page line1\npage line2", TAG_DONE);
+                    printf("[CASE53] popmenu %s menudisplay %s menubar %s aboutpage %s\n", g_case_menus[0] != NULL ? "ok" : "missing",
+                           g_case_menus[1] != NULL ? "ok" : "missing", g_case_menus[2] != NULL ? "ok" : "missing", d != NULL ? "ok" : "missing");
                 } else if (mode == 18) { /* gap B6: this window and the application are UP-Window.mcc and UP-Application.mcc */
                     a = label("UP-Window + UP-Application: themed window background", UPV_Text_Tone_Normal);
                 } else {
@@ -1013,6 +1044,14 @@ static int demo_body(int argc, char** argv) {
                 SetAttrs(g_case_about, MUIA_Window_Open, TRUE, TAG_DONE);
                 GetAttr(MUIA_Window_Open, g_case_about, &ab);
                 printf("[ABOUT] open %ld\n", (long)ab);
+            }
+            if (mode == 53 && is_open) { /* CASE 53: a pick per menu, as the popup list sets it */
+                for (i = 0; i < 3; i++) {
+                    if (g_case_menus[i] != NULL) {
+                        SetAttrs(g_case_menus[i], UPA_Menu_Chosen, (ULONG)(i == 2 ? 3 : i), TAG_DONE); /* item 2 is a separator, which chooses nothing */
+                    }
+                }
+                printf("[ABOUTPAGE] shown %d\n", g_case_aboutpage != NULL && _win(g_case_aboutpage) != NULL ? 1 : 0);
             }
             if (!is_open) {
                 /* MUI leaves the root's AskMinMax result in place: a content minimum above the screen is the usual cause */

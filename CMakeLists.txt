@@ -140,6 +140,13 @@ list(APPEND MCC_AMIGA_SOURCES src/class/mui_aacolorring_class.c)
 list(APPEND MCC_CLASS_LIBS "Colorring|src/class/mui_aacolorring_class.c|aacolorring_class_desc")
 list(APPEND MCC_AMIGA_SOURCES src/class/mui_aaimagebrowser_class.c)
 list(APPEND MCC_CLASS_LIBS "Imagebrowser|src/class/mui_aaimagebrowser_class.c|aaimagebrowser_class_desc")
+# GAPB2: Popmenu and Menudisplay are UP-Menu under the MUI names, Menubar an in-window bar of UP-Menu titles, Aboutpage the
+# UP-Aboutbox content as a group.
+list(APPEND MCC_AMIGA_SOURCES src/class/mui_aamenubar_class.c)
+list(APPEND MCC_CLASS_LIBS "Popmenu|src/class/mui_aamenu_class.c|aapopmenu_class_desc")
+list(APPEND MCC_CLASS_LIBS "Menudisplay|src/class/mui_aamenu_class.c|aamenudisplay_class_desc")
+list(APPEND MCC_CLASS_LIBS "Menubar|src/class/mui_aamenubar_class.c|aamenubar_class_desc")
+list(APPEND MCC_CLASS_LIBS "Aboutpage|src/class/mui_aaaboutbox_class.c|aaaboutpage_class_desc")
 set(_mcc_lib_sources "")
 foreach(row ${MCC_CLASS_LIBS})
   string(REPLACE "|" ";" cols "${row}")

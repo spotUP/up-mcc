@@ -2040,6 +2040,53 @@ Object* UP_NewNListview(const struct TagItem* tags);
 Object* UP_NewAboutbox(const struct TagItem* tags);
 #endif
 
+/* UP-Aboutpage: the UP-Aboutbox content (logo, application info, credits, build) as a vertical group for a page in an app's own
+ * window, no Close button. Takes the MUIA_Aboutbox_* tags; the application info is read at MUIM_Setup. */
+#define MUIC_UP_Aboutpage "UP-Aboutpage.mcc"
+#if (defined(__amigaos__) || defined(AMIGA)) && (defined(UP_MCC_LIBRARY) || defined(UP_MCC_STATIC_CTORS))
+Object* UP_NewAboutpage(const struct TagItem* tags);
+#endif
+
+/* UP-Popmenu (Popmenu.mui) and UP-Menudisplay (Menudisplay.mui): UP-Menu under the MUI names (every UPA_Menu_ id, MUIA_Family_Child
+ * MUIC_Menuitem children, UPA_Menu_Chosen notifies). The public header has no Popmenu attributes; the MUIV_Popmenu_ values are
+ * given for sources that use them. UP-Menubar (Menubar.mui): a horizontal group in a window holding UP-Menu titles left-aligned
+ * by a filler; MUIA_Family_Child at creation, MUIM_Family_AddTail / AddHead / Insert / Remove later (AddHead and Insert append). */
+#define MUIC_UP_Popmenu "UP-Popmenu.mcc"
+#define MUIC_UP_Menudisplay "UP-Menudisplay.mcc"
+#define MUIC_UP_Menubar "UP-Menubar.mcc"
+#ifndef MUIC_Popmenu
+#define MUIC_Popmenu "Popmenu.mui"
+#define MUIV_Popmenu_Active_First -3
+#define MUIV_Popmenu_Active_Last -2
+#define MUIV_Popmenu_Active_None -1
+#define MUIV_Popmenu_PosX_Type_Center 0
+#define MUIV_Popmenu_PosX_Type_Left 1
+#define MUIV_Popmenu_PosX_Type_Right 2
+#define MUIV_Popmenu_PosY_Type_Middle 0
+#define MUIV_Popmenu_PosY_Type_Top 1
+#define MUIV_Popmenu_PosY_Type_Bottom 2
+#define MUIV_Popmenu_PosY_Type_Active 3
+#define MUIV_Popmenu_Stickyness_Auto 0
+#define MUIV_Popmenu_Stickyness_Always 1
+#define MUIV_Popmenu_Stickyness_Never 2
+#define MUIV_Popmenu_Type_Context 0
+#define MUIV_Popmenu_Type_Menu 1
+#define MUIV_Popmenu_Type_Cycle 2
+#define MUIV_Popmenu_Type_Popup 3
+#define MUIV_Popmenu_Type_Other 255
+#endif
+#ifndef MUIC_Menubar
+#define MUIC_Menubar "Menubar.mui"
+#endif
+#ifndef MUIC_Menudisplay
+#define MUIC_Menudisplay "Menudisplay.mui"
+#endif
+#if (defined(__amigaos__) || defined(AMIGA)) && (defined(UP_MCC_LIBRARY) || defined(UP_MCC_STATIC_CTORS))
+Object* UP_NewPopmenu(const struct TagItem* tags);
+Object* UP_NewMenudisplay(const struct TagItem* tags);
+Object* UP_NewMenubar(const struct TagItem* tags);
+#endif
+
 /* UP-HotkeyString (HotkeyString.mcc): UP-Field (every MUIA_String_ and MUIA_BetterString_ id) whose key presses, while
  * MUIA_HotkeyString_Snoop (IS BOOL, default TRUE) is on, replace the text with the commodities description of the key, e.g.
  * "lshift control f1". MUIA_HotkeyString_IX (IS BOOL) is stored only. */

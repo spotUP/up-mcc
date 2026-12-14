@@ -53,6 +53,10 @@ extern const struct aa_class_desc aahyperlink_class_desc; /* super: MUIC_UP_Text
 /* NList family drop-ins: NFloattext and NBalance are UP-Floattext and UP-Balance under other names, NListview a Group around a UP-NList */
 extern const struct aa_class_desc aanfloattext_class_desc, aanbal_class_desc, aanlistview_class_desc;
 extern const struct aa_class_desc aanltree_class_desc; /* UP-Listtree run with NListtree ids */
+extern const struct aa_class_desc aapopmenu_class_desc;     /* UP-Menu as Popmenu.mui */
+extern const struct aa_class_desc aamenudisplay_class_desc; /* UP-Menu as Menudisplay.mui */
+extern const struct aa_class_desc aamenubar_class_desc;     /* UP-Menubar */
+extern const struct aa_class_desc aaaboutpage_class_desc;   /* UP-Aboutbox content as a group */
 extern const struct aa_class_desc aaaboutbox_class_desc; /* super: MUIC_Window; children UP classes by name */
 extern const struct aa_class_desc aahotkeystring_class_desc; /* UP-Field, Snoop on */
 extern const struct aa_class_desc aacalendar_class_desc, aaclock_class_desc, aacolorring_class_desc, aaimagebrowser_class_desc;
