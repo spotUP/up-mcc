@@ -70,6 +70,23 @@ static int ink_ok(uint32_t bg, uint32_t text) {
     return dist(tok[SEL_GUI_TOKEN_TEXT_MUTED], text) < dist(tok[SEL_GUI_TOKEN_TEXT_MUTED], bg);
 }
 
+/* Clean-install rig 14 (no theme, OpenMUI dark): a selected list row drew FILL (7AA2F7) under TEXT (A9B1D6), 1.2:1. Text on the
+ * pressed/selected face and ACCENT_TEXT on ACCENT stay 40 per channel apart; the pressed face stays off the plain faces. ctx_tokens
+ * reads SURFACE_PRESSED, ACCENT and ACCENT_TEXT from the FILL and TEXT pens before mui_aa_follow_faces runs. */
+static int fill_ok(uint32_t bg, uint32_t text, uint32_t fill) {
+    uint32_t tok[SEL_GUI_TOKEN_COUNT] = {0};
+    tok[SEL_GUI_TOKEN_BACKGROUND] = bg;
+    tok[SEL_GUI_TOKEN_TEXT] = tok[SEL_GUI_TOKEN_ACCENT_TEXT] = text;
+    tok[SEL_GUI_TOKEN_SURFACE_PRESSED] = tok[SEL_GUI_TOKEN_ACCENT] = fill;
+    mui_aa_follow_faces(tok);
+    if (dist(text, tok[SEL_GUI_TOKEN_SURFACE_PRESSED]) < 3 * 40 || dist(tok[SEL_GUI_TOKEN_ACCENT_TEXT], fill) < 3 * 40) {
+        fprintf(stderr, "fill %06X: pressed %06X accent text %06X\n", (unsigned)fill, (unsigned)tok[SEL_GUI_TOKEN_SURFACE_PRESSED],
+                (unsigned)tok[SEL_GUI_TOKEN_ACCENT_TEXT]);
+        return 0;
+    }
+    return tok[SEL_GUI_TOKEN_SURFACE_PRESSED] != tok[SEL_GUI_TOKEN_SURFACE] && tok[SEL_GUI_TOKEN_SURFACE_PRESSED] != tok[SEL_GUI_TOKEN_SURFACE_RAISED];
+}
+
 int main(void) {
     int i;
     CHECK(mui_aa_follow_pen(SEL_GUI_TOKEN_BACKGROUND) == 2); /* MPEN_BACKGROUND: the window stays the MUI window colour */
@@ -94,6 +111,10 @@ int main(void) {
     CHECK(ink_ok(0x202024, 0xE0E0E0));
     CHECK(ink_ok(0xAAAAAA, 0x000000));
     CHECK(ink_ok(0xF0F0F0, 0x101010));
+    CHECK(fill_ok(0x171B25, 0xA9B1D6, 0x7AA2F7)); /* OpenMUI dark palette, measured on rig 14 */
+    CHECK(fill_ok(0xAAAAAA, 0x000000, 0x6688BB)); /* MUI 3.8 grey, the Workbench blue as FILL */
+    CHECK(fill_ok(0xAAAAAA, 0x000000, 0x203060)); /* grey with a dark FILL: the face moves lighter */
+    CHECK(fill_ok(0xF0F0F0, 0x101010, 0x7AA2F7)); /* light palette */
     puts("mui-follow-pens ok");
     return 0;
 }

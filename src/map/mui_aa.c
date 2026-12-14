@@ -295,9 +295,20 @@ void mui_aa_follow_faces(uint32_t* tok) {
     /* percent of the way from the window colour toward the text colour: a dark or a light palette both get faces off the window, text stays readable */
     static const int face[7][2] = {{SEL_GUI_TOKEN_SURFACE, 12}, {SEL_GUI_TOKEN_SURFACE_RAISED, 18}, {SEL_GUI_TOKEN_SURFACE_HOVER, 26},
         {SEL_GUI_TOKEN_TRACK, 34}, {SEL_GUI_TOKEN_DIVIDER, 34}, {SEL_GUI_TOKEN_TEXT_DISABLED, 52}, {SEL_GUI_TOKEN_TEXT_MUTED, 74}};
+    uint32_t fill = tok[SEL_GUI_TOKEN_SURFACE_PRESSED];
     int i;
     for (i = 0; i < 7; i++) {
         tok[face[i][0]] = mui_aa_ramp_rgb(tok[SEL_GUI_TOKEN_TEXT], tok[SEL_GUI_TOKEN_BACKGROUND], 101, face[i][1]);
+    }
+    /* SURFACE_PRESSED arrives as the MUI FILL pen, but selected rows and pressed buttons keep TEXT ink: OpenMUI's dark FILL (7AA2F7)
+     * under its TEXT (A9B1D6) was 1.2:1 (clean-install rig 14). Move it toward the window until TEXT reads on it; it keeps FILL's hue. */
+    for (i = 100; i > 0 && !mui_theme_readable(tok[SEL_GUI_TOKEN_TEXT], tok[SEL_GUI_TOKEN_SURFACE_PRESSED]); i -= 5) {
+        tok[SEL_GUI_TOKEN_SURFACE_PRESSED] = mui_aa_ramp_rgb(fill, tok[SEL_GUI_TOKEN_BACKGROUND], 101, i - 5);
+    }
+    /* ACCENT stays FILL (MUI's selection colour); its ink (checkbox tick, field selection text) is TEXT, or the window colour when
+     * TEXT does not read on FILL, as mui_aa_button_rgb picks for captions. */
+    if (!mui_theme_readable(tok[SEL_GUI_TOKEN_ACCENT_TEXT], tok[SEL_GUI_TOKEN_ACCENT]) && mui_theme_readable(tok[SEL_GUI_TOKEN_BACKGROUND], tok[SEL_GUI_TOKEN_ACCENT])) {
+        tok[SEL_GUI_TOKEN_ACCENT_TEXT] = tok[SEL_GUI_TOKEN_BACKGROUND];
     }
 }
 
