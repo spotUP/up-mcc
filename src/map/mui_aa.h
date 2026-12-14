@@ -187,9 +187,9 @@ void mui_aa_field_metrics(int font_px, int aspect_q8, mui_aa_field_t* out);
 /* Paint plan, painted in order, box-relative: op 0 the outline colour over the whole box (rounded), op 1 the face inset by the outline.
  * Returns the op count (MUI_AA_FIELD_OPS). */
 #define MUI_AA_FIELD_OPS 2
-/* Field face and outline tokens (I667h2): the face is one step lighter than the SURFACE panels the fields sit on, as the
- * desktop search field is lighter than its bar; the outline is TRACK so the edge reads on AGA too. */
-#define MUI_AA_FIELD_FACE SEL_GUI_TOKEN_SURFACE_RAISED
+/* Field face and outline tokens: the face is FIELD, its own colour distinct from the SURFACE and SURFACE_RAISED cards the fields sit
+ * on (owner 2026-12-14: fields showed only by outline on a Raised card); the outline is TRACK so the edge reads on AGA too. */
+#define MUI_AA_FIELD_FACE SEL_GUI_TOKEN_FIELD
 #define MUI_AA_FIELD_LINE SEL_GUI_TOKEN_TRACK
 /* focus: 0 idle, 1 active (FOCUS_RING), MUI_AA_FIELD_ERROR (UPA_Field_Error / UPA_TextArea_Error set: the outline turns ERROR, over focus). */
 #define MUI_AA_FIELD_ERROR 2

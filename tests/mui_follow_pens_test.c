@@ -87,6 +87,27 @@ static int fill_ok(uint32_t bg, uint32_t text, uint32_t fill) {
     return tok[SEL_GUI_TOKEN_SURFACE_PRESSED] != tok[SEL_GUI_TOKEN_SURFACE] && tok[SEL_GUI_TOKEN_SURFACE_PRESSED] != tok[SEL_GUI_TOKEN_SURFACE_RAISED];
 }
 
+/* Owner 2026-12-14: input fields (string, cycle, list) have their own face, at least 12 per channel off the SURFACE and SURFACE_RAISED
+ * cards they sit on; TEXT and TEXT_MUTED stay 40 per channel off it. */
+static int field_ok(uint32_t bg, uint32_t text) {
+    static const int other[4][2] = {{SEL_GUI_TOKEN_SURFACE, 12}, {SEL_GUI_TOKEN_SURFACE_RAISED, 12}, {SEL_GUI_TOKEN_TEXT, 40}, {SEL_GUI_TOKEN_TEXT_MUTED, 40}};
+    uint32_t tok[SEL_GUI_TOKEN_COUNT] = {0};
+    int i, sh, d;
+    tok[SEL_GUI_TOKEN_BACKGROUND] = bg;
+    tok[SEL_GUI_TOKEN_TEXT] = text;
+    mui_aa_follow_faces(tok);
+    for (i = 0; i < 4; i++) {
+        for (sh = 0; sh < 24; sh += 8) {
+            d = (int)((tok[SEL_GUI_TOKEN_FIELD] >> sh) & 0xFFu) - (int)((tok[other[i][0]] >> sh) & 0xFFu);
+            if ((d < 0 ? -d : d) < other[i][1]) {
+                fprintf(stderr, "field %06X vs token %d %06X\n", (unsigned)tok[SEL_GUI_TOKEN_FIELD], other[i][0], (unsigned)tok[other[i][0]]);
+                return 0;
+            }
+        }
+    }
+    return 1;
+}
+
 int main(void) {
     int i;
     CHECK(mui_aa_follow_pen(SEL_GUI_TOKEN_BACKGROUND) == 2); /* MPEN_BACKGROUND: the window stays the MUI window colour */
@@ -115,6 +136,11 @@ int main(void) {
     CHECK(fill_ok(0xAAAAAA, 0x000000, 0x6688BB)); /* MUI 3.8 grey, the Workbench blue as FILL */
     CHECK(fill_ok(0xAAAAAA, 0x000000, 0x203060)); /* grey with a dark FILL: the face moves lighter */
     CHECK(fill_ok(0xF0F0F0, 0x101010, 0x7AA2F7)); /* light palette */
+    CHECK(mui_aa_follow_pen(SEL_GUI_TOKEN_FIELD) == -1);
+    CHECK(field_ok(0x171B25, 0xA9B1D6)); /* OpenMUI dark palette, rig 14 */
+    CHECK(field_ok(0x202024, 0xE0E0E0)); /* dark Workbench palette */
+    CHECK(field_ok(0xAAAAAA, 0x000000)); /* MUI 3.8 grey */
+    CHECK(field_ok(0xF0F0F0, 0x101010)); /* light palette */
     puts("mui-follow-pens ok");
     return 0;
 }

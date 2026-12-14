@@ -295,10 +295,17 @@ void mui_aa_follow_faces(uint32_t* tok) {
     /* percent of the way from the window colour toward the text colour: a dark or a light palette both get faces off the window, text stays readable */
     static const int face[7][2] = {{SEL_GUI_TOKEN_SURFACE, 12}, {SEL_GUI_TOKEN_SURFACE_RAISED, 18}, {SEL_GUI_TOKEN_SURFACE_HOVER, 26},
         {SEL_GUI_TOKEN_TRACK, 34}, {SEL_GUI_TOKEN_DIVIDER, 34}, {SEL_GUI_TOKEN_TEXT_DISABLED, 52}, {SEL_GUI_TOKEN_TEXT_MUTED, 74}};
-    uint32_t fill = tok[SEL_GUI_TOKEN_SURFACE_PRESSED];
-    int i;
+    uint32_t fill = tok[SEL_GUI_TOKEN_SURFACE_PRESSED], bg = tok[SEL_GUI_TOKEN_BACKGROUND], text = tok[SEL_GUI_TOKEN_TEXT];
+    int i, sh;
     for (i = 0; i < 7; i++) {
-        tok[face[i][0]] = mui_aa_ramp_rgb(tok[SEL_GUI_TOKEN_TEXT], tok[SEL_GUI_TOKEN_BACKGROUND], 101, face[i][1]);
+        tok[face[i][0]] = mui_aa_ramp_rgb(text, bg, 101, face[i][1]);
+    }
+    /* FIELD: 10% of the way from the window colour away from the text (darker on a dark palette, lighter on grey), so input faces
+     * differ from the SURFACE and SURFACE_RAISED cards, which lie toward the text (owner 2026-12-14). */
+    tok[SEL_GUI_TOKEN_FIELD] = 0;
+    for (sh = 0; sh < 24; sh += 8) {
+        int b = (int)((bg >> sh) & 0xFFu), c = b + (b - (int)((text >> sh) & 0xFFu)) / 10;
+        tok[SEL_GUI_TOKEN_FIELD] |= (uint32_t)(c < 0 ? 0 : c > 255 ? 255 : c) << sh;
     }
     /* SURFACE_PRESSED arrives as the MUI FILL pen, but selected rows and pressed buttons keep TEXT ink: OpenMUI's dark FILL (7AA2F7)
      * under its TEXT (A9B1D6) was 1.2:1 (clean-install rig 14). Move it toward the window until TEXT reads on it; it keeps FILL's hue. */
@@ -489,7 +496,7 @@ void mui_aa_cycle_metrics(int font_px, int aspect_q8, mui_aa_cycle_t* out) {
 void mui_aa_cycle_rgb(const uint32_t* token, int state, uint32_t* face, uint32_t* text, uint32_t* chevron, uint32_t* popup_bg, uint32_t* row_hover) {
     g_cycle_calls++;
     if (face != NULL) {
-        *face = mui_aa_state_rgb(token, token[SEL_GUI_TOKEN_SURFACE_RAISED], state);
+        *face = mui_aa_state_rgb(token, token[SEL_GUI_TOKEN_FIELD], state);
     }
     if (text != NULL) {
         *text = mui_aa_text_rgb(token, token[SEL_GUI_TOKEN_TEXT], state);
@@ -810,7 +817,7 @@ long mui_aa_list_row_at(const up_list_t* m, int y, long first, long count) {
 void mui_aa_list_row_rgb(const uint32_t* token, int row_state, int playing, uint32_t* face, uint32_t* text) {
     g_list_calls++;
     if (face != NULL) {
-        *face = row_state == MUI_AA_SELECTED ? token[SEL_GUI_TOKEN_SURFACE_PRESSED] : row_state == MUI_AA_HOVER ? token[SEL_GUI_TOKEN_SURFACE_HOVER] : token[SEL_GUI_TOKEN_SURFACE];
+        *face = row_state == MUI_AA_SELECTED ? token[SEL_GUI_TOKEN_SURFACE_PRESSED] : row_state == MUI_AA_HOVER ? token[SEL_GUI_TOKEN_SURFACE_HOVER] : token[MUI_AA_FIELD_FACE];
     }
     if (text != NULL) {
         *text = row_state == MUI_AA_DISABLED ? token[SEL_GUI_TOKEN_TEXT_DISABLED] : playing ? token[SEL_GUI_TOKEN_ACCENT] : token[SEL_GUI_TOKEN_TEXT];

@@ -43,8 +43,8 @@ int main(void) {
         for (k = 0; k < SEL_GUI_TOKEN_COUNT; k++) {
             tok[k] = (uint32_t)k + 1;
         }
-        mui_aa_list_row_rgb(tok, MUI_AA_DISABLED, 1, &face, &text); /* grey text even on the playing row, the resting face */
-        CHECK(text == tok[SEL_GUI_TOKEN_TEXT_DISABLED] && face == tok[SEL_GUI_TOKEN_SURFACE]);
+        mui_aa_list_row_rgb(tok, MUI_AA_DISABLED, 1, &face, &text); /* grey text even on the playing row, the resting field face */
+        CHECK(text == tok[SEL_GUI_TOKEN_TEXT_DISABLED] && face == tok[MUI_AA_FIELD_FACE]);
     }
     {
         static const UP_MenuItem ent[] = {{"Open", "o", 0, 0}, {"Save", "S", 0, 0}, {"Help", "F1", 0, 0}, {"Quit", "Q", UPV_MenuItem_CommandString, 0},

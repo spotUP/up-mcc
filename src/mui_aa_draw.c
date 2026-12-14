@@ -224,8 +224,8 @@ static LONG aa_pen(aa_ctx* c, uint32_t rgb);
  * SURFACE_PRESSED, on another boot 3d4052 and 3e4254). Then take the nearest readable colour of the screen that is such a step away
  * (mui_theme_distinct_pen). */
 static LONG aa_state_pen(aa_ctx* c, uint32_t rgb, LONG pen) {
-    static const int rest[3] = {SEL_GUI_TOKEN_SURFACE, SEL_GUI_TOKEN_SURFACE_RAISED, SEL_GUI_TOKEN_SURFACE_HOVER};
-    uint32_t pal[256], avoid[3], text = c->tok[SEL_GUI_TOKEN_TEXT];
+    static const int rest[4] = {SEL_GUI_TOKEN_SURFACE, SEL_GUI_TOKEN_SURFACE_RAISED, SEL_GUI_TOKEN_SURFACE_HOVER, SEL_GUI_TOKEN_FIELD};
+    uint32_t pal[256], avoid[4], text = c->tok[SEL_GUI_TOKEN_TEXT];
     ULONG v[3];
     LONG p;
     int n = c->cm->Count < 256 ? (int)c->cm->Count : 256, i, na = 0, pick;
@@ -236,7 +236,7 @@ static LONG aa_state_pen(aa_ctx* c, uint32_t rgb, LONG pen) {
         GetRGB32(c->cm, (ULONG)i, 1, v);
         pal[i] = ((v[0] >> 8) & 0xFF0000u) | ((v[1] >> 16) & 0xFF00u) | (v[2] >> 24);
     }
-    for (i = 0; i < 3; i++) {
+    for (i = 0; i < 4; i++) {
         if (c->tok[rest[i]] != rgb && (p = aa_pen(c, c->tok[rest[i]])) >= 0 && p < n) { /* a token equal to rgb would recurse for ever */
             avoid[na++] = pal[p];
         }

@@ -43,7 +43,7 @@ void* UP_IconBody(LONG icon, LONG w, LONG h, LONG* bwh);
 
 /* I1491a2 (library version 2): the draw layer. The class libraries keep their aa_ctx and aatip_slot in the instance data and hand the
  * pointer in; the code behind them (src/mui_aa_draw.c, mui_aatip.c, the paint shapes) is one copy in this library. aa_ctx and
- * aatip_slot layouts are frozen (ABI 2, append only): UP_DrawSetup(ctx, obj, rgb, nsize) takes nsize = n | sizeof(aatip_slot) << 8 |
+ * aatip_slot layouts are frozen (ABI 3, append only): UP_DrawSetup(ctx, obj, rgb, nsize) takes nsize = n | sizeof(aatip_slot) << 8 |
  * sizeof(aa_ctx) << 16 and returns 0 without touching ctx on a mismatch, then every other call ignores that ctx (drawing nothing).
  * Returns 1 on success. Every call takes the context and RastPort of the calling class and runs on the calling task. */
 #define UP_DRAW_NSIZE(n, ctx_size, slot_size) ((ULONG)(n) | ((ULONG)(slot_size) << 8) | ((ULONG)(ctx_size) << 16))

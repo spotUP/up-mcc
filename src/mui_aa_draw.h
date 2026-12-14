@@ -17,7 +17,7 @@
 enum { AA_PLAIN, AA_TC, AA_PAL };
 #define AA_MAX_PENS 40
 
-/* Layout frozen, ABI 2 (up-mcc.library UP_DrawSetup checks sizeof): append only. */
+/* Layout frozen, ABI 3 (up-mcc.library UP_DrawSetup checks sizeof): append only. ABI 3 (2026-12-14): tok grew by FIELD. */
 typedef struct aa_ctx {
     struct ColorMap* cm;
     struct Screen* scr;
@@ -38,8 +38,9 @@ typedef struct aa_ctx {
     int plain_bold;         /* I685w run 6: PLAIN backend draws the title and heading tones in algorithmic bold */
 } aa_ctx;
 #ifdef __mc68000__
-/* ABI 2 is frozen: up-mcc.library UP_DrawSetup refuses a class built with another size, so a layout change must bump the ABI, not slip through. */
-_Static_assert(sizeof(aa_ctx) == 588, "aa_ctx size is frozen (ABI 2); append only and bump the ABI");
+/* ABI 3 is frozen: up-mcc.library UP_DrawSetup refuses a class built with another size, so a layout change must bump the ABI, not slip through.
+ * ABI 2 was 588; the FIELD token (owner 2026-12-14) made it 592, so a class and the library must come from the same release. */
+_Static_assert(sizeof(aa_ctx) == 592, "aa_ctx size is frozen (ABI 3); append only and bump the ABI");
 #endif
 
 /* Backend, font, and the n colours in rgb[] as held pens. Call from MUIM_Setup after the super class. */

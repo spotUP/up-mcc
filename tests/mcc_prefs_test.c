@@ -94,6 +94,23 @@ static int t_mapping(void) {
     return 0;
 }
 
+static int chan_apart(uint32_t a, uint32_t b, int min) {
+    int sh, d;
+    for (sh = 0; sh < 24; sh += 8) {
+        d = (int)((a >> sh) & 0xFFu) - (int)((b >> sh) & 0xFFu);
+        if ((d < 0 ? -d : d) < min) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+static int field_apart(const uint32_t* t) {
+    uint32_t f = t[SEL_GUI_TOKEN_FIELD];
+    return chan_apart(f, t[SEL_GUI_TOKEN_SURFACE], 12) && chan_apart(f, t[SEL_GUI_TOKEN_SURFACE_RAISED], 12) && chan_apart(f, t[SEL_GUI_TOKEN_TEXT], 40)
+        && chan_apart(f, t[SEL_GUI_TOKEN_TEXT_MUTED], 40);
+}
+
 static int t_themes(const char* dir) {
     char path[512];
     txt_theme def, dark, light;
@@ -115,6 +132,8 @@ static int t_themes(const char* dir) {
     free(text);
     CHECK(light.token[SEL_GUI_TOKEN_BACKGROUND] == 0xF4F4F6u && light.token[SEL_GUI_TOKEN_ACCENT] == 0x2563EBu, "Light.theme values");
     CHECK(light.token[SEL_GUI_TOKEN_SURFACE] == 0xFFFFFFu && light.token[SEL_GUI_TOKEN_ERROR] != def.token[SEL_GUI_TOKEN_ERROR], "Light.theme still keeps a dark default for the status colours");
+    /* owner 2026-12-14: input fields have their own face, at least 12 per channel off both cards, TEXT and TEXT_MUTED 40 off it */
+    CHECK(field_apart(dark.token) && field_apart(light.token), "FIELD not distinct from SURFACE/SURFACE_RAISED or ink not readable on it");
     return 0;
 }
 
