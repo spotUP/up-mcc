@@ -355,37 +355,19 @@ static uint32_t ctx_bg(const aa_ctx* c) {
  * this object, so the UP classes follow the MUI look. The static build keeps its own store tokens. */
 static void ctx_tokens(aa_ctx* c) {
 #ifdef UP_DRAW_LIBRARY
-    static const struct {
-        uint8_t tok, pen;
-    } map[] = {
-        {SEL_GUI_TOKEN_TEXT, MPEN_TEXT},
-        {SEL_GUI_TOKEN_ACCENT_TEXT, MPEN_TEXT},
-        {SEL_GUI_TOKEN_TEXT_MUTED, MPEN_HALFSHADOW},
-        {SEL_GUI_TOKEN_TEXT_DISABLED, MPEN_HALFSHADOW},
-        {SEL_GUI_TOKEN_DIVIDER, MPEN_HALFSHADOW},
-        {SEL_GUI_TOKEN_BACKGROUND, MPEN_BACKGROUND},
-        {SEL_GUI_TOKEN_SURFACE, MPEN_BACKGROUND},
-        {SEL_GUI_TOKEN_PANEL, MPEN_BACKGROUND},
-        {SEL_GUI_TOKEN_SURFACE_RAISED, MPEN_BACKGROUND},
-        {SEL_GUI_TOKEN_TRACK, MPEN_BACKGROUND},
-        {SEL_GUI_TOKEN_SURFACE_HOVER, MPEN_HALFSHINE},
-        {SEL_GUI_TOKEN_SURFACE_PRESSED, MPEN_FILL},
-        {SEL_GUI_TOKEN_ACCENT, MPEN_FILL},
-        {SEL_GUI_TOKEN_FOCUS_RING, MPEN_FILL},
-        {SEL_GUI_TOKEN_HEADER_TINT, MPEN_FILL},
-        {SEL_GUI_TOKEN_FRAME, MPEN_SHADOW},
-        {SEL_GUI_TOKEN_HOVER_LIGHT, MPEN_SHINE},
-    };
     ULONG theme = 0, v[3];
-    unsigned i;
+    int i, pen;
     int up_rough = up_theme_follow_mui(DoMethod(c->obj, MUIM_GetConfigItem, 0x516UL, (ULONG)(uintptr_t)&theme) ? (const char*)(uintptr_t)theme : NULL);
     memcpy(c->tok, mui_theme_tokens(), sizeof c->tok);
     if (up_rough || up_theme_user() || _pens(c->obj) == NULL) {
         return;
     }
-    for (i = 0; i < sizeof map / sizeof map[0]; i++) {
-        GetRGB32(c->cm, (ULONG)_pens(c->obj)[map[i].pen], 1, v);
-        c->tok[map[i].tok] = ((v[0] >> 8) & 0xFF0000u) | ((v[1] >> 16) & 0xFF00u) | (v[2] >> 24);
+    for (i = 0; i < SEL_GUI_TOKEN_COUNT; i++) {
+        if ((pen = mui_aa_follow_pen(i)) < 0) {
+            continue;
+        }
+        GetRGB32(c->cm, (ULONG)_pens(c->obj)[pen], 1, v);
+        c->tok[i] = ((v[0] >> 8) & 0xFF0000u) | ((v[1] >> 16) & 0xFF00u) | (v[2] >> 24);
     }
 #else
     memcpy(c->tok, mui_theme_tokens(), sizeof c->tok);

@@ -277,6 +277,22 @@ int mui_aa_text_fit(const char* s, int max_w, mui_aa_width_fn width, void* ctx, 
     return n + 3;
 }
 
+int mui_aa_follow_pen(int tok) {
+    enum { SHINE, HALFSHINE, BACKGROUND, HALFSHADOW, SHADOW, TEXT, FILL }; /* MPEN_* of libraries/mui.h */
+    switch (tok) {
+    case SEL_GUI_TOKEN_TEXT: case SEL_GUI_TOKEN_ACCENT_TEXT: return TEXT;
+    case SEL_GUI_TOKEN_TEXT_MUTED: case SEL_GUI_TOKEN_TEXT_DISABLED: case SEL_GUI_TOKEN_DIVIDER: return HALFSHADOW;
+    case SEL_GUI_TOKEN_BACKGROUND: case SEL_GUI_TOKEN_PANEL: case SEL_GUI_TOKEN_SURFACE_RAISED: return BACKGROUND;
+    /* the field and list face one step lighter than the window, as the themes put SURFACE above BACKGROUND; hover one more */
+    case SEL_GUI_TOKEN_SURFACE: return HALFSHINE;
+    case SEL_GUI_TOKEN_SURFACE_HOVER: case SEL_GUI_TOKEN_HOVER_LIGHT: return SHINE;
+    case SEL_GUI_TOKEN_TRACK: return HALFSHADOW; /* the scroller thumb sits on SURFACE */
+    case SEL_GUI_TOKEN_SURFACE_PRESSED: case SEL_GUI_TOKEN_ACCENT: case SEL_GUI_TOKEN_FOCUS_RING: case SEL_GUI_TOKEN_HEADER_TINT: return FILL;
+    case SEL_GUI_TOKEN_FRAME: return SHADOW;
+    default: return -1;
+    }
+}
+
 int mui_aa_panel_token(int role) {
     return role == MUI_AA_PANEL_POPUP ? SEL_GUI_TOKEN_SURFACE_HOVER : role == MUI_AA_PANEL_SURFACE ? SEL_GUI_TOKEN_SURFACE : role == MUI_AA_PANEL_RAISED ? SEL_GUI_TOKEN_SURFACE_RAISED : SEL_GUI_TOKEN_PANEL;
 }
