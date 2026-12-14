@@ -171,6 +171,61 @@ static ULONG demo_tree_note(struct Hook* hook, Object* obj, ULONG* arg) { /* arg
     }
     return 0;
 }
+/* CASE 19 and 50: TitleClick, SelectChange, selected nodes and TestPos print as text, so a rig run checks them without a mouse */
+static Object *g_case_nl2, *g_case_nltree;
+static APTR g_nlt_trackmo;
+static struct Hook g_nl_note;
+static ULONG demo_nl_note(struct Hook* hook, Object* obj, ULONG* arg) { /* arg[0]: 0 title click, 1 NList SelectChange, 2 NListtree SelectChange */
+    (void)hook;
+    if (arg[0] == 0) {
+        printf("[TITLECLICK] column %ld\n", (long)arg[1]);
+    } else if (arg[0] == 1) {
+        ULONG act = 0;
+        GetAttr(MUIA_NList_Active, obj, &act);
+        printf("[SELCHG] NList active %ld\n", (long)act);
+    } else {
+        struct MUIS_Listtree_TreeNode* p = (struct MUIS_Listtree_TreeNode*)(intptr_t)MUIV_NListtree_NextSelected_Start;
+        int n = 0;
+        printf("[SELCHG] NListtree selected:");
+        for (;;) {
+            DoMethod(obj, MUIM_NListtree_NextSelected, (ULONG)&p);
+            if (p == (struct MUIS_Listtree_TreeNode*)(intptr_t)MUIV_NListtree_NextSelected_End || p == NULL || ++n > 64) break;
+            printf(" %s", (const char*)p->tn_Name);
+        }
+        printf("\n");
+    }
+    fflush(stdout);
+    return 0;
+}
+/* kind 0 NList, 1 Listtree, 2 NListtree: sweep y down the middle of the object (window coordinates), one line per change of row or flags */
+static void demo_testpos(Object* o, int kind) {
+    static const char* tags[] = {"NList", "Listtree", "NListtree"};
+    ULONG l = 0, t = 0, w = 0, h = 0, f, lastf = 99;
+    LONG y, e, last = -99;
+    GetAttr(MUIA_LeftEdge, o, &l), GetAttr(MUIA_TopEdge, o, &t), GetAttr(MUIA_Width, o, &w), GetAttr(MUIA_Height, o, &h);
+    for (y = (LONG)t; y < (LONG)(t + h); y++) {
+        struct MUIS_Listtree_TreeNode* tn = NULL;
+        if (kind == 0) {
+            struct MUI_NList_TestPos_Result r;
+            memset(&r, 0, sizeof(r));
+            DoMethod(o, MUIM_NList_TestPos, (ULONG)(l + w / 2), (ULONG)y, (ULONG)&r);
+            e = r.entry, f = r.flags;
+        } else if (kind == 1) {
+            struct MUIS_Listtree_TestPos_Result r;
+            memset(&r, 0, sizeof(r));
+            DoMethod(o, MUIM_Listtree_TestPos, (ULONG)(l + w / 2), (ULONG)y, (ULONG)&r);
+            e = r.tpr_ListEntry, f = r.tpr_Flags, tn = (struct MUIS_Listtree_TreeNode*)r.tpr_TreeNode;
+        } else {
+            struct MUI_NListtree_TestPos_Result r;
+            memset(&r, 0, sizeof(r));
+            DoMethod(o, MUIM_NListtree_TestPos, (ULONG)(l + w / 2), (ULONG)y, (ULONG)&r);
+            e = r.tpr_ListEntry, f = r.tpr_Type, tn = r.tpr_TreeNode;
+        }
+        if (e != last || f != lastf) printf("[TESTPOS] %s y %ld entry %ld flags %lu %s\n", tags[kind], (long)(y - (LONG)t), (long)e, (unsigned long)f, tn != NULL ? (const char*)tn->tn_Name : "-");
+        last = e, lastf = f;
+    }
+    fflush(stdout);
+}
 static const LONG g_graph_values[] = {3, 7, 2, 9, 5, 6, 1, 8}; /* CASE 17 */
 static char g_qr_long[2954];                                      /* CASE 20: 2953 bytes, the most a version 40 symbol holds at level L */
 static const char* g_nlist_rows[] = {"Alpha", "Bravo", "Charlie", "Delta", NULL}; /* CASE 19 */
@@ -631,6 +686,11 @@ static int demo_body(int argc, char** argv) {
                             act = 0;
                             GetAttr(MUIA_NList_Active, b2, &act);
                             printf("[NLIST] b2 3 columns, active %ld\n", (long)act);
+                            g_nl_note.h_Entry = (__typeof__(g_nl_note.h_Entry))(void (*)(void))HookEntry;
+                            g_nl_note.h_SubEntry = (__typeof__(g_nl_note.h_SubEntry))(void (*)(void))demo_nl_note;
+                            DoMethod(b2, MUIM_Notify, MUIA_NList_TitleClick, MUIV_EveryTime, MUIV_Notify_Self, 4, MUIM_CallHook, (ULONG)&g_nl_note, 0UL, MUIV_TriggerValue);
+                            DoMethod(b2, MUIM_Notify, MUIA_NList_SelectChange, MUIV_EveryTime, MUIV_Notify_Self, 4, MUIM_CallHook, (ULONG)&g_nl_note, 1UL, MUIV_TriggerValue);
+                            g_case_nl2 = b2;
                             b = box(FALSE, b, b2, NULL, NULL, NULL, NULL);
                         }
                     }
@@ -764,8 +824,12 @@ static int demo_body(int argc, char** argv) {
                         APTR folder = (APTR)DoMethod(a, MUIM_NListtree_Insert, (ULONG) "Demos", 0UL, (ULONG)MUIV_Listtree_Insert_ListNode_Root,
                                                      (ULONG)MUIV_Listtree_Insert_PrevNode_Tail, (ULONG)(TNF_LIST | TNF_OPEN));
                         APTR leaf = (APTR)DoMethod(a, MUIM_NListtree_Insert, (ULONG) "Intro", 0UL, (ULONG)folder, (ULONG)MUIV_Listtree_Insert_PrevNode_Tail, 0UL);
-                        DoMethod(a, MUIM_NListtree_Insert, (ULONG) "Trackmo", 0UL, (ULONG)folder, (ULONG)MUIV_Listtree_Insert_PrevNode_Tail, 0UL);
+                        g_nlt_trackmo = (APTR)DoMethod(a, MUIM_NListtree_Insert, (ULONG) "Trackmo", 0UL, (ULONG)folder, (ULONG)MUIV_Listtree_Insert_PrevNode_Tail, 0UL);
                         DoMethod(a, MUIM_NListtree_Insert, (ULONG) "Readme", 0UL, (ULONG)MUIV_Listtree_Insert_ListNode_Root, (ULONG)MUIV_Listtree_Insert_PrevNode_Tail, 0UL);
+                        g_nl_note.h_Entry = (__typeof__(g_nl_note.h_Entry))(void (*)(void))HookEntry;
+                        g_nl_note.h_SubEntry = (__typeof__(g_nl_note.h_SubEntry))(void (*)(void))demo_nl_note;
+                        DoMethod(a, MUIM_Notify, MUIA_NListtree_SelectChange, MUIV_EveryTime, MUIV_Notify_Self, 4, MUIM_CallHook, (ULONG)&g_nl_note, 2UL, MUIV_TriggerValue);
+                        g_case_nltree = a;
                         DoMethod(a, MUIM_Notify, MUIA_NListtree_Active, MUIV_EveryTime, MUIV_Notify_Self, 4, MUIM_CallHook, (ULONG)&g_tree_note, 0UL, MUIV_TriggerValue);
                         DoMethod(a, MUIM_Notify, MUIA_NListtree_DoubleClick, MUIV_EveryTime, MUIV_Notify_Self, 4, MUIM_CallHook, (ULONG)&g_tree_note, 1UL, MUIV_TriggerValue);
                         DoMethod(a, MUIM_NListtree_Close, 0UL, (ULONG)folder, 0UL);
@@ -880,6 +944,18 @@ static int demo_body(int argc, char** argv) {
                 GetAttr(MUIA_Window_Width, win, &ww);
                 printf("[LTREE] width %lu window %lu\n", (unsigned long)tw, (unsigned long)ww);
                 fflush(stdout); /* the rig check reads it from a redirected file while the demo runs */
+            }
+            if (is_open) { /* CASE 19 and 50: TestPos needs laid-out rows; SelectChange fires from code, TitleClick needs a click on the title */
+                if (g_case_tree != NULL) demo_testpos(g_case_tree, 1);
+                if (g_case_nl2 != NULL) {
+                    demo_testpos(g_case_nl2, 0);
+                    SetAttrs(g_case_nl2, MUIA_NList_Active, 3UL, TAG_DONE); /* expect [SELCHG] NList active 3 */
+                }
+                if (g_case_nltree != NULL) {
+                    demo_testpos(g_case_nltree, 2);
+                    DoMethod(g_case_nltree, MUIM_NListtree_Select, (ULONG)MUIV_NListtree_Select_Active, (ULONG)MUIV_NListtree_Select_On, 0UL, 0UL);
+                    DoMethod(g_case_nltree, MUIM_NListtree_Select, (ULONG)g_nlt_trackmo, (ULONG)MUIV_NListtree_Select_On, 0UL, 0UL); /* expect Intro Trackmo */
+                }
             }
             if (g_case_ft != NULL && is_open) { /* CASE 49: wrapped lines exist once laid out */
                 APTR line = NULL;
