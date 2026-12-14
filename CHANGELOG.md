@@ -1,5 +1,16 @@
 # Changelog
 
+## v5.0.0 - 2026-12-14
+
+up-mcc.library is now version 5. Classes of this release need the version 5 library, so install the whole package together.
+
+- The followed OpenMUI theme is now resolved per application. An app with its own OpenMUI theme no longer recolours every other app, and two such apps no longer flip each other's colours. An app's saved preferences win over the user theme.
+- New library vector `UP_ThemeObjTokens` returns the token set an object uses (library version 5).
+- Install-UP-MCC deletes the unused OpenMUI theme twins that older installers copied to `ENVARC:UP-MCC/OpenMUI`. `global.prefs.before-up` stays.
+- Install-UP-MCC falls back to `SYS:` when `Work:` is missing.
+- The demo's Enable Paste button sends `MUIV_TheBar_Attr_Disabled` to the TheBar.
+- `Version` shows 5.0.0 for every class file and for up-mcc.library.
+
 ## v4.0.1 - 2026-12-14
 
 Fixes for the look of the classes and for themes. No new classes and no API change; the ABI is now 3.
