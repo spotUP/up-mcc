@@ -9,6 +9,11 @@
 ; whether Installer is started from its icon or from a shell, so no source path below depends on the current directory.
 (set #src (pathonly @icon))
 
+; Work: is not on every Amiga. In novice mode the askdir pages below are skipped and their default is used, so a missing
+; Work: brought up "Please insert volume Work" for every file. Fall back to SYS: when there is no Work:.
+(set #work "Work:")
+(if (= 0 (exists "Work:" (noreq))) (set #work "SYS:"))
+
 (welcome "This installs UP-MCC " #version ": seventy-three UP- user interface classes for MUI 3.8, the UP-MCC preferences class, the support library up-mcc.library, the Inter font, theme files, programmer headers, documentation and a demonstration program.")
 
 (complete 0)
@@ -180,7 +185,7 @@
   (prompt "Copying the programmer headers")
   (help "Developer/include/ holds mcc/up.h, mcc/up_lib.h and the proto, inline, clib and pragmas headers of up-mcc.library. Use MUI_NewObject with the class name and the UPA_ tags of mcc/up.h.")
   (source (tackon #src "Developer/include"))
-  (dest (askdir (prompt "Where do the programmer headers go?") (help "Usually your compiler include drawer.") (default "Work:Include") (newpath)))
+  (dest (askdir (prompt "Where do the programmer headers go?") (help "Usually your compiler include drawer.") (default (tackon #work "Include")) (newpath)))
   (all)
   (optional "force" "askuser")
   (confirm)
@@ -189,7 +194,7 @@
 (copyfiles
   (prompt "Copying the documentation")
   (source (tackon #src "Docs"))
-  (dest (askdir (prompt "Where do the documentation files go?") (help "The .doc files are in AutoDoc layout.") (default "Work:Docs") (newpath)))
+  (dest (askdir (prompt "Where do the documentation files go?") (help "The .doc files are in AutoDoc layout.") (default (tackon #work "Docs")) (newpath)))
   (all)
   (confirm)
 )
@@ -205,7 +210,7 @@
     (copyfiles
       (prompt "Copying the demonstration program")
       (source (tackon #src "Demo"))
-      (dest (askdir (prompt "Where does the demonstration go?") (help "Any drawer.") (default "Work:UP-MCC") (newpath)))
+      (dest (askdir (prompt "Where does the demonstration go?") (help "Any drawer.") (default (tackon #work "UP-MCC")) (newpath)))
       (all)
     )
   )
