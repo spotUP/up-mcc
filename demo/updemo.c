@@ -145,6 +145,18 @@ static ULONG demo_ncols(struct Hook* hook, char** array, const char* entry) {
 /* CASE 49 and 51: printed or opened once the window is open */
 static Object *g_case_ft, *g_case_about, *g_case_tree, *g_case_aboutpage;
 static Object* g_case_menus[3]; /* CASE 52: Popmenu, Menudisplay, the Menubar's menu */
+static Object *g_case_ti, *g_case_tis, *g_case_arg, *g_case_ct; /* CASE 61 */
+static struct Hook g_ti_note;
+static ULONG demo_ti_note(struct Hook* hook, Object* obj, ULONG* arg) { /* arg[0]: 0 Textinput, 1 Textinputscroll, 2 Argstring; arg[1]: contents */
+    static const char* const tag[] = {"TEXTINPUT", "TEXTINPUTSCROLL", "ARGSTRING"};
+    ULONG lines = 0;
+    (void)hook;
+    if (arg[0] < 2) {
+        GetAttr(MUIA_Textinput_Lines, obj, &lines);
+    }
+    printf("[%s] contents \"%s\" lines %ld\n", tag[arg[0] % 3], arg[1] != 0 ? (const char*)(uintptr_t)arg[1] : "(null)", (long)lines);
+    return 0;
+}
 /* CASE 50 NListtree: name and kind columns, TreeNode NULL is the title row; notes print the active node, double click and selection */
 static struct Hook g_tree_disp, g_tree_note;
 static ULONG demo_tree_cell(struct Hook* hook, Object* obj, struct MUIP_NListtree_DisplayMessage* m) {
@@ -519,7 +531,7 @@ static int demo_body(int argc, char** argv) {
     int auto_close = argc > 1 && argv[1] != NULL && strcmp(argv[1], "AUTO") == 0;
     int i, ok = 0, ticks = 0;
     int tier = demo_tier();
-    int mode = argc > 2 && argv[1] != NULL && strcmp(argv[1], "CASE") == 0 ? atoi(argv[2]) : 0; /* RIGCHECK: 1 menustrip, 2 imagedisplay, 3 textarea, 4 Popasl/Popscreen/Popobject, 5 Framedisplay/Popimage/Popframe/Imageadjust/Frameadjust, 6 Pendisplay/Poppen/Penadjust, 7 Dirlist, 8 Volumelist, 9 Scrmodelist, 10 Floattext, 11 Image ByteRun1 body + Amiga+K menu (557), 12 bare Cycle (716), 13 Popobject ObjStrHook (516), 14 Bitmap/Bodychunk/Dtpic/Pixmap/Rawimage (MUI gap B1), 15 Scrollbutton/Coloradjust/Lamp/Crawling (MUI gaps B2 + B4), 16 Register + Title (gap B3), 17 Flexgroup/Qrcode/Graph/Iconimage + Field BetterString options (gap B5), 18 UP-Window + UP-Application (gap B6), 19 Listtree/NList/Thebar (gap B5 rest), 20 Qrcode ECC L/M/Q/H + version 40, 21 Field NoNotify/StayActive/SelectOnActive/InactiveContents + DoAction keys, 22 Flexgroup height-for-width, 23 TextEditor (stub), 24 Field String attrs, 25 List drag reorder, 49 NListview/NBalance/NFloattext, 50 NListtree columns + notifies, 51 Aboutbox, 52 Calendar/Clock/Colorring/Imagebrowser, 53 Popmenu/Menudisplay/Menubar/Aboutpage */
+    int mode = argc > 2 && argv[1] != NULL && strcmp(argv[1], "CASE") == 0 ? atoi(argv[2]) : 0; /* RIGCHECK: 1 menustrip, 2 imagedisplay, 3 textarea, 4 Popasl/Popscreen/Popobject, 5 Framedisplay/Popimage/Popframe/Imageadjust/Frameadjust, 6 Pendisplay/Poppen/Penadjust, 7 Dirlist, 8 Volumelist, 9 Scrmodelist, 10 Floattext, 11 Image ByteRun1 body + Amiga+K menu (557), 12 bare Cycle (716), 13 Popobject ObjStrHook (516), 14 Bitmap/Bodychunk/Dtpic/Pixmap/Rawimage (MUI gap B1), 15 Scrollbutton/Coloradjust/Lamp/Crawling (MUI gaps B2 + B4), 16 Register + Title (gap B3), 17 Flexgroup/Qrcode/Graph/Iconimage + Field BetterString options (gap B5), 18 UP-Window + UP-Application (gap B6), 19 Listtree/NList/Thebar (gap B5 rest), 20 Qrcode ECC L/M/Q/H + version 40, 21 Field NoNotify/StayActive/SelectOnActive/InactiveContents + DoAction keys, 22 Flexgroup height-for-width, 23 TextEditor (stub), 24 Field String attrs, 25 List drag reorder, 49 NListview/NBalance/NFloattext, 50 NListtree columns + notifies, 51 Aboutbox, 52 Calendar/Clock/Colorring/Imagebrowser, 53 Popmenu/Menudisplay/Menubar/Aboutpage, 61 Textinput/Textinputscroll/Argstring/Calltips */
 
     memset(obj, 0, sizeof obj);
     MUIMasterBase = OpenLibrary((CONST_STRPTR) "muimaster.library", 19);
@@ -919,6 +931,26 @@ static int demo_body(int argc, char** argv) {
                     d = g_case_aboutpage = MUI_NewObject((char*)"UP-Aboutpage.mcc", MUIA_Aboutbox_Credits, (ULONG) "page line1\npage line2", TAG_DONE);
                     printf("[CASE53] popmenu %s menudisplay %s menubar %s aboutpage %s\n", g_case_menus[0] != NULL ? "ok" : "missing",
                            g_case_menus[1] != NULL ? "ok" : "missing", g_case_menus[2] != NULL ? "ok" : "missing", d != NULL ? "ok" : "missing");
+                } else if (mode == 61) { /* Textinput, Textinputscroll, Argstring, Calltips: contents notify, the tip opens over the first */
+                    g_ti_note.h_Entry = (__typeof__(g_ti_note.h_Entry))(void (*)(void))HookEntry;
+                    g_ti_note.h_SubEntry = (__typeof__(g_ti_note.h_SubEntry))(void (*)(void))demo_ti_note;
+                    g_case_ti = MUI_NewObject((char*)"UP-Textinput.mcc", MUIA_Textinput_Contents, (ULONG) "one", MUIA_Textinput_MaxLen, 40UL, TAG_DONE);
+                    g_case_tis = MUI_NewObject((char*)"UP-Textinputscroll.mcc", MUIA_Textinput_Contents, (ULONG) "line1\nline2", TAG_DONE);
+                    g_case_arg = MUI_NewObject((char*)"UP-Argstring.mcc", MUIA_String_Contents, (ULONG) "ram:", TAG_DONE);
+                    g_case_ct = MUI_NewObject((char*)"UP-Calltips.mcc", MUIA_Calltips_Source, (ULONG)g_case_ti, MUIA_Calltips_MarginTop, 4L,
+                                              MUIA_Window_RootObject, (ULONG)label("calltip", UPV_Text_Tone_Normal), TAG_DONE);
+                    a = g_case_ti != NULL ? g_case_ti : label("UP-Textinput: Textinput.mcc missing", UPV_Text_Tone_Muted);
+                    b = g_case_tis != NULL ? g_case_tis : label("UP-Textinputscroll: Textinputscroll.mcc missing", UPV_Text_Tone_Muted);
+                    c = g_case_arg != NULL ? g_case_arg : label("UP-Argstring: Argstring.mcc missing", UPV_Text_Tone_Muted);
+                    if (g_case_ti != NULL) {
+                        DoMethod(g_case_ti, MUIM_Notify, MUIA_Textinput_Contents, MUIV_EveryTime, MUIV_Notify_Self, 4, MUIM_CallHook, (ULONG)&g_ti_note, 0UL, MUIV_TriggerValue);
+                    }
+                    if (g_case_tis != NULL) {
+                        DoMethod(g_case_tis, MUIM_Notify, MUIA_Textinput_Contents, MUIV_EveryTime, MUIV_Notify_Self, 4, MUIM_CallHook, (ULONG)&g_ti_note, 1UL, MUIV_TriggerValue);
+                    }
+                    if (g_case_arg != NULL) {
+                        DoMethod(g_case_arg, MUIM_Notify, MUIA_String_Contents, MUIV_EveryTime, MUIV_Notify_Self, 4, MUIM_CallHook, (ULONG)&g_ti_note, 2UL, MUIV_TriggerValue);
+                    }
                 } else if (mode == 18) { /* gap B6: this window and the application are UP-Window.mcc and UP-Application.mcc */
                     a = label("UP-Window + UP-Application: themed window background", UPV_Text_Tone_Normal);
                 } else {
@@ -1052,6 +1084,38 @@ static int demo_body(int argc, char** argv) {
                     }
                 }
                 printf("[ABOUTPAGE] shown %d\n", g_case_aboutpage != NULL && _win(g_case_aboutpage) != NULL ? 1 : 0);
+            }
+            if (g_case_ti != NULL || g_case_tis != NULL || g_case_arg != NULL) { /* CASE 61: each set echoes through the notify hook */
+                if (g_case_ti != NULL) {
+                    ULONG ml = 0, ch = 0;
+                    SetAttrs(g_case_ti, MUIA_Textinput_Contents, (ULONG) "two", TAG_DONE);
+                    DoMethod(g_case_ti, MUIM_Textinput_AppendText, (ULONG) "!xyz", 1L);
+                    GetAttr(MUIA_Textinput_MaxLen, g_case_ti, &ml);
+                    GetAttr(MUIA_Textinput_Changed, g_case_ti, &ch);
+                    printf("[TEXTINPUT] maxlen %ld changed %ld\n", (long)ml, (long)ch);
+                }
+                if (g_case_tis != NULL) {
+                    DoMethod(g_case_tis, MUIM_Textinput_AppendText, (ULONG) "\nline3", -1L);
+                }
+                if (g_case_arg != NULL) {
+                    SetAttrs(g_case_arg, MUIA_String_Contents, (ULONG) "sys:c", TAG_DONE);
+                }
+            }
+            if (g_case_ct != NULL) { /* CASE 61 */
+                ULONG op = 0;
+                struct Window* w = NULL;
+                DoMethod(app, OM_ADDMEMBER, (ULONG)g_case_ct);
+                SetAttrs(g_case_ct, MUIA_Window_Open, TRUE, TAG_DONE);
+                DoMethod(g_case_ct, MUIM_Calltips_SetRectangle, 10L, 20L, 110L, 40L);
+                GetAttr(MUIA_Window_Open, g_case_ct, &op);
+                GetAttr(MUIA_Window_Window, g_case_ct, (ULONG*)&w);
+                printf("[CALLTIPS] open %ld at %ld,%ld\n", (long)op, w != NULL ? (long)w->LeftEdge : -1L, w != NULL ? (long)w->TopEdge : -1L);
+                DoMethod(g_case_ct, MUIM_Calltips_ParentHide);
+                GetAttr(MUIA_Window_Open, g_case_ct, &op);
+                printf("[CALLTIPS] after ParentHide open %ld\n", (long)op);
+                DoMethod(g_case_ct, MUIM_Calltips_ParentShow);
+                GetAttr(MUIA_Window_Open, g_case_ct, &op);
+                printf("[CALLTIPS] after ParentShow open %ld\n", (long)op);
             }
             if (!is_open) {
                 /* MUI leaves the root's AskMinMax result in place: a content minimum above the screen is the usual cause */
