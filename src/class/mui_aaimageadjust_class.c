@@ -1,4 +1,5 @@
-/* MUI gap E: UP-Imageadjust and UP-Frameadjust (MUIC_Imageadjust, MUIC_Frameadjust). One .mcc holds one class.
+/* MUI gap E: UP-Imageadjust and UP-Frameadjust (MUIC_Imageadjust, MUIC_Frameadjust); MUI 5 gap: UP-Backgroundadjust (at the end).
+ * One .mcc holds one class.
  * Groups of sibling classes, as UP-Penadjust:
  * Imageadjust: a UP-Cycle of the spec kinds MUIA_Imageadjust_Type allows, a UP-Imagedisplay preview and a page group with one page per
  * kind digit, as MUI's Imageadjust: a grid of the 18 pattern and of the 24 vector MUIC_Image buttons, a UP-Penadjust for colours, a UP-Field
@@ -407,3 +408,21 @@ static ULONG __attribute__((used)) aaframeadjust_dispatch_c(struct IClass* cl, O
 
 ADJ_CLASS(aaimageadjust, aaimageadjust_data, g_imageadjust_class, UP_NewImageadjust)
 ADJ_CLASS(aaframeadjust, aaframeadjust_data, g_frameadjust_class, UP_NewFrameadjust)
+
+/* ---- UP-Backgroundadjust (MUI 5 Backgroundadjust.mui; the SDK names only the class) ----
+ * An Imageadjust whose MUIA_Imageadjust_Type defaults to _Background (2: pattern, pen, picture); an explicit type still wins. */
+static struct MUI_CustomClass* g_backgroundadjust_class;
+
+static ULONG __attribute__((used)) aabackgroundadjust_dispatch_c(struct IClass* cl, Object* obj, Msg msg) {
+    if (msg->MethodID == OM_NEW && FindTagItem(MUIA_Imageadjust_Type, ((struct opSet*)msg)->ops_AttrList) == NULL) {
+        struct opSet nm = *(struct opSet*)msg;
+        struct TagItem def[2];
+        def[0].ti_Tag = MUIA_Imageadjust_Type, def[0].ti_Data = 2;
+        def[1].ti_Tag = TAG_MORE, def[1].ti_Data = (ULONG)(uintptr_t)nm.ops_AttrList;
+        nm.ops_AttrList = def;
+        return ia_dispatch(cl, obj, (Msg)&nm);
+    }
+    return ia_dispatch(cl, obj, msg);
+}
+
+ADJ_CLASS(aabackgroundadjust, aaimageadjust_data, g_backgroundadjust_class, UP_NewBackgroundadjust)
