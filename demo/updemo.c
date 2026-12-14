@@ -1117,6 +1117,9 @@ static int demo_body(int argc, char** argv) {
                 GetAttr(MUIA_Window_Open, g_case_ct, &op);
                 printf("[CALLTIPS] after ParentShow open %ld\n", (long)op);
             }
+            if (g_case_ti != NULL || g_case_ct != NULL) {
+                fflush(stdout); /* CASE 61: the rig check reads the redirected file while the demo runs */
+            }
             if (!is_open) {
                 /* MUI leaves the root's AskMinMax result in place: a content minimum above the screen is the usual cause */
                 printf("[ERROR] window did not open (content minimum %ld x %ld)\n", (long)_minwidth(root), (long)_minheight(root));
