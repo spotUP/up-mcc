@@ -1,5 +1,6 @@
 /* MUI gap E: UP-Imagedisplay and UP-Framedisplay (MUIC_Imagedisplay, MUIC_Framedisplay), and UP-Popimage and UP-Popframe (MUIC_Popimage,
- * MUIC_Popframe). One .mcc holds one class; the linker drops the other three.
+ * MUIC_Popframe); MUI 5 gap: UP-Frimagedisplay and UP-Popfrimage (pairs of the four, at the end). One .mcc holds one class; the linker
+ * drops the others.
  * UP-Framedisplay is an Area that draws a frame spec in the theme. UP-Imagedisplay is a Group: a spec muimaster can draw (pattern, vector,
  * image class, brush, picture, MUII_ preset; up_imspec_by_mui) becomes its one MUIC_Image child, the spec engine MUI's own Imagedisplay
  * uses, rebuilt on every spec change; a pen spec, a gradient (not in MUI 3.8) or a bad spec has no child and is filled in the theme.
@@ -333,3 +334,98 @@ SPEC_CLASS(aaimagedisplay, MUIC_Group, aaspecdisp_data, g_imagedisplay_class, UP
 SPEC_CLASS(aaframedisplay, MUIC_Area, aaspecdisp_data, g_framedisplay_class, UP_NewFramedisplay)
 SPEC_CLASS(aapopimage, MUIC_Group, aaspecpop_data, g_popimage_class, UP_NewPopimage)
 SPEC_CLASS(aapopframe, MUIC_Group, aaspecpop_data, g_popframe_class, UP_NewPopframe)
+
+/* ---- UP-Frimagedisplay / UP-Popfrimage (MUI 5 Frimagedisplay.mui, Popfrimage.mui) ----
+ * The MUI 5 SDK names only the classes. Each is a Group of the two existing classes side by side: Frimagedisplay holds a
+ * UP-Framedisplay and a UP-Imagedisplay, Popfrimage a UP-Popframe and a UP-Popimage. Both take MUIA_Framedisplay_Spec and
+ * MUIA_Imagedisplay_Spec and pass each to its child; a pop child's change comes back through UPM_Popfrimage_Changed and is set
+ * on the group, so it notifies. busy stops a set from echoing back through the children's notifies. */
+
+typedef struct aafrimage_data {
+    Object* kid[2]; /* 0 frame side, 1 image side */
+    int busy;
+} aafrimage_data;
+
+static struct MUI_CustomClass *g_frimagedisplay_class, *g_popfrimage_class;
+
+static ULONG fi_dispatch(struct IClass* cl, Object* obj, Msg msg, int pop) {
+    aafrimage_data* d;
+    struct TagItem *ti, t[4];
+    int i;
+    switch (msg->MethodID) {
+    case OM_NEW: {
+        struct opSet nm = *(struct opSet*)msg;
+        Object* kid[2];
+        for (i = 0; i < 2; i++) {
+            ti = FindTagItem(sd_tag(!i), nm.ops_AttrList);
+            t[0].ti_Tag = sd_tag(!i), t[0].ti_Data = ti != NULL ? ti->ti_Data : (ULONG)(uintptr_t)(i == 0 ? "000000" : "0:128");
+            t[1].ti_Tag = TAG_DONE, t[1].ti_Data = 0;
+            kid[i] = pop ? (i == 0 ? AA_SIBLING(UP_NewPopframe, "UP-Popframe.mcc", t) : AA_SIBLING(UP_NewPopimage, "UP-Popimage.mcc", t))
+                         : (i == 0 ? AA_SIBLING(UP_NewFramedisplay, "UP-Framedisplay.mcc", t)
+                                   : AA_SIBLING(UP_NewImagedisplay, "UP-Imagedisplay.mcc", t));
+        }
+        if (kid[0] == NULL || kid[1] == NULL) {
+            if (kid[0] != NULL) MUI_DisposeObject(kid[0]);
+            if (kid[1] != NULL) MUI_DisposeObject(kid[1]);
+            return 0;
+        }
+        t[0].ti_Tag = MUIA_Group_Horiz, t[0].ti_Data = TRUE;
+        t[1].ti_Tag = MUIA_Group_Child, t[1].ti_Data = (ULONG)kid[0];
+        t[2].ti_Tag = MUIA_Group_Child, t[2].ti_Data = (ULONG)kid[1];
+        t[3].ti_Tag = TAG_MORE, t[3].ti_Data = (ULONG)(uintptr_t)nm.ops_AttrList;
+        nm.ops_AttrList = t;
+        obj = (Object*)DoSuperMethodA(cl, obj, (Msg)&nm); /* MUIC_Group disposes its children on failure */
+        if (obj == NULL) {
+            return 0;
+        }
+        d = INST_DATA(cl, obj);
+        d->kid[0] = kid[0], d->kid[1] = kid[1], d->busy = 0;
+        if (pop) {
+            for (i = 0; i < 2; i++) {
+                DoMethod(kid[i], MUIM_Notify, sd_tag(!i), MUIV_EveryTime, (ULONG)obj, 2, UPM_Popfrimage_Changed, (ULONG)i);
+            }
+        }
+        return (ULONG)obj;
+    }
+    case OM_SET: {
+        ULONG r;
+        d = INST_DATA(cl, obj);
+        d->busy++;
+        for (i = 0; i < 2; i++) {
+            if ((ti = FindTagItem(sd_tag(!i), ((struct opSet*)msg)->ops_AttrList)) != NULL && ti->ti_Data != (ULONG)sp_spec(!i, d->kid[i])) {
+                nnset(d->kid[i], sd_tag(!i), ti->ti_Data);
+            }
+        }
+        r = DoSuperMethodA(cl, obj, msg);
+        d->busy--;
+        return r;
+    }
+    case OM_GET:
+        d = INST_DATA(cl, obj);
+        for (i = 0; i < 2; i++) {
+            if (((struct opGet*)msg)->opg_AttrID == sd_tag(!i)) {
+                *((struct opGet*)msg)->opg_Storage = (ULONG)sp_spec(!i, d->kid[i]);
+                return TRUE;
+            }
+        }
+        break;
+    case UPM_Popfrimage_Changed: /* msg: 0 frame side, 1 image side */
+        d = INST_DATA(cl, obj);
+        i = ((ULONG*)msg)[1] != 0;
+        if (!d->busy) {
+            SetAttrs(obj, sd_tag(!i), (ULONG)sp_spec(!i, d->kid[i]), TAG_DONE);
+        }
+        return 0;
+    }
+    return DoSuperMethodA(cl, obj, msg);
+}
+
+static ULONG __attribute__((used)) aafrimagedisplay_dispatch_c(struct IClass* cl, Object* obj, Msg msg) {
+    return fi_dispatch(cl, obj, msg, 0);
+}
+static ULONG __attribute__((used)) aapopfrimage_dispatch_c(struct IClass* cl, Object* obj, Msg msg) {
+    return fi_dispatch(cl, obj, msg, 1);
+}
+
+SPEC_CLASS(aafrimagedisplay, MUIC_Group, aafrimage_data, g_frimagedisplay_class, UP_NewFrimagedisplay)
+SPEC_CLASS(aapopfrimage, MUIC_Group, aafrimage_data, g_popfrimage_class, UP_NewPopfrimage)
