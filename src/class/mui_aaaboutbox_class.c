@@ -26,6 +26,7 @@ typedef struct aaaboutbox_data {
 } aaaboutbox_data;
 
 static struct MUI_CustomClass* g_aboutbox_class;
+static struct MUI_CustomClass* g_aboutpage_class;
 
 static Object* aaaboutbox_text(const char* s, ULONG tone) {
     return MUI_NewObject((char*)MUIC_UP_Text, UPA_Text_Contents, (ULONG)(uintptr_t)(s != NULL ? s : ""), UPA_Text_Tone, tone,
@@ -54,25 +55,11 @@ static void aaaboutbox_lines(Object* group, const char* s, ULONG tone) {
     }
 }
 
-static ULONG aaaboutbox_new(struct IClass* cl, Object* obj, struct opSet* msg) {
-    struct TagItem* tags = msg->ops_AttrList;
+/* Adds the about content to root (UP-Aboutbox's root, or UP-Aboutpage itself): logo, the info lines (kept in info for
+ * aaaboutbox_fill), credits and build, from the MUIA_Aboutbox_* tags. */
+static void aaaboutbox_build(Object* root, struct TagItem* tags, Object** info) {
     const char* file = (const char*)GetTagData(MUIA_Aboutbox_LogoFile, 0, tags);
-    const char* credits = (const char*)GetTagData(MUIA_Aboutbox_Credits, 0, tags);
-    const char* build = (const char*)GetTagData(MUIA_Aboutbox_Build, 0, tags);
-    Object* info[ABOUT_INFO];
-    Object* root;
-    Object* close;
-    struct opSet nm;
-    struct TagItem def[4];
-    aaaboutbox_data* d;
     int i;
-    root = MUI_NewObject((char*)MUIC_Group, TAG_DONE);
-    close = MUI_NewObject((char*)MUIC_UP_Button, UPA_Button_Caption, (ULONG)(uintptr_t) "Close", TAG_DONE);
-    if (root == NULL || close == NULL) {
-        MUI_DisposeObject(root);
-        MUI_DisposeObject(close);
-        return 0;
-    }
     if (file != NULL && file[0] != '\0') {
         Object* logo = MUI_NewObject((char*)MUIC_UP_Image, UPA_Image_File, (ULONG)(uintptr_t)file, TAG_DONE);
         if (logo != NULL) {
@@ -85,8 +72,26 @@ static ULONG aaaboutbox_new(struct IClass* cl, Object* obj, struct opSet* msg) {
             DoMethod(root, OM_ADDMEMBER, (ULONG)info[i]);
         }
     }
-    aaaboutbox_lines(root, credits, UPV_Text_Tone_Normal);
-    aaaboutbox_lines(root, build, UPV_Text_Tone_Muted);
+    aaaboutbox_lines(root, (const char*)GetTagData(MUIA_Aboutbox_Credits, 0, tags), UPV_Text_Tone_Normal);
+    aaaboutbox_lines(root, (const char*)GetTagData(MUIA_Aboutbox_Build, 0, tags), UPV_Text_Tone_Muted);
+}
+
+static ULONG aaaboutbox_new(struct IClass* cl, Object* obj, struct opSet* msg) {
+    struct TagItem* tags = msg->ops_AttrList;
+    Object* info[ABOUT_INFO];
+    Object* root;
+    Object* close;
+    struct opSet nm;
+    struct TagItem def[4];
+    aaaboutbox_data* d;
+    root = MUI_NewObject((char*)MUIC_Group, TAG_DONE);
+    close = MUI_NewObject((char*)MUIC_UP_Button, UPA_Button_Caption, (ULONG)(uintptr_t) "Close", TAG_DONE);
+    if (root == NULL || close == NULL) {
+        MUI_DisposeObject(root);
+        MUI_DisposeObject(close);
+        return 0;
+    }
+    aaaboutbox_build(root, tags, info);
     DoMethod(root, OM_ADDMEMBER, (ULONG)close);
     def[0].ti_Tag = MUIA_Window_RootObject, def[0].ti_Data = (ULONG)(uintptr_t)root;
     def[1].ti_Tag = MUIA_Window_Title, def[1].ti_Data = (ULONG)(uintptr_t) "About";
@@ -146,9 +151,9 @@ static ULONG __attribute__((used)) aaaboutbox_dispatch_c(struct IClass* cl, Obje
 
 extern ULONG aaaboutbox_dispatch(void);
 const struct aa_class_desc aaaboutbox_class_desc = {MUIC_Window, sizeof(aaaboutbox_data), aaaboutbox_dispatch, &g_aboutbox_class};
-__asm__(".text\n.even\n.globl _aaaboutbox_dispatch\n_aaaboutbox_dispatch:\n"
+__asm__(".section .text._aaaboutbox_dispatch,\"ax\"\n.even\n.globl _aaaboutbox_dispatch\n_aaaboutbox_dispatch:\n"
         "\tmove.l a1,-(sp)\n\tmove.l a2,-(sp)\n\tmove.l a0,-(sp)\n"
-        "\tjbsr _aaaboutbox_dispatch_c\n\tlea 12(sp),sp\n\trts\n");
+        "\tjbsr _aaaboutbox_dispatch_c\n\tlea 12(sp),sp\n\trts\n.text\n");
 
 static ULONG __attribute__((used)) aaaboutbox_dispatch_c(struct IClass* cl, Object* obj, Msg msg) {
     switch (msg->MethodID) {
@@ -168,4 +173,41 @@ Object* UP_NewAboutbox(const struct TagItem* tags) {
         g_aboutbox_class = AA_CLASS_CREATE(&aaaboutbox_class_desc);
     }
     return g_aboutbox_class != NULL ? NewObjectA(g_aboutbox_class->mcc_Class, NULL, (struct TagItem*)tags) : NULL;
+}
+
+/* UP-Aboutpage: the same content as a vertical MUIC_Group, for a page inside an app's own window (no Close button). The info
+ * lines are filled at MUIM_Setup, when the group belongs to an application. Takes the MUIA_Aboutbox_* tags. */
+static ULONG aaaboutpage_new(struct IClass* cl, Object* obj, struct opSet* msg) {
+    obj = (Object*)DoSuperMethodA(cl, obj, (Msg)msg);
+    if (obj != NULL) {
+        aaaboutbox_data* d = INST_DATA(cl, obj);
+        aaaboutbox_build(obj, msg->ops_AttrList, d->info);
+    }
+    return (ULONG)obj;
+}
+
+static ULONG __attribute__((used)) aaaboutpage_dispatch_c(struct IClass* cl, Object* obj, Msg msg);
+
+extern ULONG aaaboutpage_dispatch(void);
+const struct aa_class_desc aaaboutpage_class_desc = {MUIC_Group, sizeof(aaaboutbox_data), aaaboutpage_dispatch, &g_aboutpage_class};
+__asm__(".section .text._aaaboutpage_dispatch,\"ax\"\n.even\n.globl _aaaboutpage_dispatch\n_aaaboutpage_dispatch:\n"
+        "\tmove.l a1,-(sp)\n\tmove.l a2,-(sp)\n\tmove.l a0,-(sp)\n"
+        "\tjbsr _aaaboutpage_dispatch_c\n\tlea 12(sp),sp\n\trts\n.text\n");
+
+static ULONG __attribute__((used)) aaaboutpage_dispatch_c(struct IClass* cl, Object* obj, Msg msg) {
+    switch (msg->MethodID) {
+    case OM_NEW:
+        return aaaboutpage_new(cl, obj, (struct opSet*)msg);
+    case MUIM_Setup: /* before the children set up, so the filled lines size the layout */
+        aaaboutbox_fill(INST_DATA(cl, obj), obj);
+        break;
+    }
+    return DoSuperMethodA(cl, obj, msg);
+}
+
+Object* UP_NewAboutpage(const struct TagItem* tags) {
+    if (g_aboutpage_class == NULL) {
+        g_aboutpage_class = AA_CLASS_CREATE(&aaaboutpage_class_desc);
+    }
+    return g_aboutpage_class != NULL ? NewObjectA(g_aboutpage_class->mcc_Class, NULL, (struct TagItem*)tags) : NULL;
 }
