@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- UP-Textinput.mcc and UP-Textinputscroll.mcc notify MUIA_Textinput_Contents once per set instead of twice (the child's echo of a programmatic set no longer notifies on top of the set itself).
 - New classes UP-Backgroundadjust.mcc (UP-Imageadjust with the type defaulting to background), UP-Frimagedisplay.mcc (UP-Framedisplay beside UP-Imagedisplay), UP-Popfrimage.mcc (UP-Popframe beside UP-Popimage, notifies both specs), UP-Imagespace.mcc (font-high square spacer) and UP-Screenspace.mcc (title-bar-high spacer). They take the public MUI 3.8 ids of their parts. UP-Demo CASE 54 prints a line per class. The package now holds ninety classes.
 - New classes UP-Calendar.mcc (month grid, MUIA_Calendar_* ids), UP-Clock.mcc (digital clock, MUIA_Clock_* ids and MUIM_Clock_OffsetFromTime), UP-Colorring.mcc (hue ring that takes the MUIA_Coloradjust_* ids) and UP-Imagebrowser.mcc (drawer list beside an image preview). The package now holds seventy-seven classes. UP-Demo mode 52 creates all four and prints a line on each key notify.
 - New classes UP-Textinput.mcc and UP-Textinputscroll.mcc (MUIA_Textinput_* ids over UP-Field and UP-Textarea), UP-Argstring.mcc (UP-Field alias) and UP-Calltips.mcc (borderless tip window with MUIM_Calltips_SetRectangle, ParentShow and ParentHide). The package now holds eighty-five classes. UP-Demo CASE 61 creates all four and prints the contents notifies and the tip state.

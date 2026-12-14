@@ -191,10 +191,8 @@ static ULONG __attribute__((used)) aatextinput_dispatch_c(struct IClass* cl, Obj
         if (a[0] == MUIA_Textinput_Acknowledge) {
             d->ack = (STRPTR)(uintptr_t)a[1];
             SetSuperAttrs(cl, obj, MUIA_Textinput_Acknowledge, a[1], TAG_DONE);
-        } else {
-            if (!d->quiet) {
-                d->changed = TRUE;
-            }
+        } else if (!d->quiet) { /* quiet: OM_SET passes the caller's tags to super, which notifies once */
+            d->changed = TRUE;
             SetSuperAttrs(cl, obj, MUIA_Textinput_Contents, a[1], MUIA_Textinput_Changed, d->changed, TAG_DONE);
         }
         return 0;
