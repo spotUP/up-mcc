@@ -7,6 +7,7 @@ First GitHub release. The package holds 73 classes (UP-Button to UP-Aboutbox), t
 - Without an Up Rough theme the classes draw with the MUI pens. The installer no longer installs a theme as the active one; Dark and Light are copied and chosen in the preferences.
 - The classes follow the OpenMUI theme. The installer and the preferences no longer write OpenMUI's `global.prefs`.
 - New classes: Window, Application, Flexgroup, Iconimage, Qrcode, Graph, Busy, Hyperlink, HotkeyString, NBitmap, NFloattext, NBalance, NListview and Aboutbox, besides the NList, NListtree, Listtree, Thebar, Register and Title family.
+- UP-List: new attribute UPA_List_PlainColumns draws every column in the normal text pen instead of the muted one.
 - UP-List: dragging shows only the dragged row, a drop mark shows where it lands, and every row keeps its minimum height.
 - Fix: UP-Crawling widens to its contents; UP-Title draws its tabs flat; TheBar buttons stay disabled while the bar is disabled.
 - UP-Demo: every CASE has a title row with a close button, runs on a 640x256 screen, ends on Esc in borderless windows and waits on Ctrl-C.

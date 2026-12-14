@@ -18,5 +18,7 @@ void up_sel_copy(uint32_t* dst, long n, const uint32_t* src, long src_rows);
 /* Column under x (pixels from the list's left edge) for the n column widths cw of the draw (mui_aa_list_col_widths): the last shown
  * column whose divider is left of x; 0 for a single-column list. */
 int mui_aa_list_col_at(const up_list_t* m, int x, int n, const int* cw);
+/* 1 when a row cell of column col draws in the muted pen: every column but the first, unless the row is disabled or UPA_List_PlainColumns is set. */
+int mui_aa_list_col_muted(int col, int disabled, int plain);
 
 #endif

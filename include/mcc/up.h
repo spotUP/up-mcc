@@ -657,6 +657,7 @@ typedef struct UP_Scrmode {
 #define UPA_List_Input UP_TAG(UP_CLS_LIST, 0x16)        /* ISG BOOL: rows can be hovered and selected (default TRUE); FALSE = UPA_List_NoSelect */
 #define UPM_List_Select UP_TAG(UP_CLS_LIST, 0x17)       /* method UP_ListSelect (MUIM_List_Select): pos row or UPV_List_Select_Active/All; seltype Off/On/Toggle/Ask; *state (may be NULL) = the row's state, for All the selected count. Multi-select lists only (else state 0) */
 #define UPM_List_NextSelected UP_TAG(UP_CLS_LIST, 0x18) /* method UP_ListNextSelected (MUIM_List_NextSelected): *pos from UPV_List_NextSelected_Start to the next selected row, -1 at the end; with none selected the active row once */
+#define UPA_List_PlainColumns UP_TAG(UP_CLS_LIST, 0x1E) /* I BOOL: every column of a row draws in the normal text pen; default is the muted pen for columns after the first */
 #define UPA_List_DropY UP_TAG(UP_CLS_LIST, 0x1D)        /* G LONG: window y of an own-row drop on a row-hook list with MUIA_List_DragSortable; notifies every drop (UP-Listtree DragDropSort) */
 #define UPA_List_TitleClick UP_TAG(UP_CLS_LIST, 0x1C)   /* G LONG: column of the last title row click; notifies on every click (NList TitleClick) */
 #define UPA_List_Disabled UP_TAG(UP_CLS_LIST, 0x19)     /* ISG ULONG: bit i = row i (0..31) drawn in TEXT_DISABLED, no hover, a click or Return picks nothing (UP-Menu passes UPA_Menu_Disabled) */

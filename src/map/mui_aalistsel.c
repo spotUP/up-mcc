@@ -44,3 +44,7 @@ int mui_aa_list_col_at(const up_list_t* m, int x, int n, const int* cw) {
     }
     return hit;
 }
+
+int mui_aa_list_col_muted(int col, int disabled, int plain) {
+    return col != 0 && !disabled && !plain;
+}

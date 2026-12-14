@@ -58,7 +58,7 @@ typedef struct aalist_data {
     struct Hook *row, *cell; /* UPA_List_RowHook, UPA_List_CellHook (owned by the caller) */
     UP_ListColumns cols;
     long playing;
-    int title, double_pick, no_select, keys_unfocused, raised; /* raised: I1349 rows rest on the Raised token (popup body) */
+    int title, double_pick, no_select, keys_unfocused, raised, plain_cols; /* plain_cols: UPA_List_PlainColumns; raised: I1349 rows rest on the Raised token (popup body) */
     ULONG last_s, last_m;
     long last_row;
     int max_rows; /* UPA_List_MaxRows as given, 0 = absent (mui_aa_list_rows applies the default) */
@@ -308,7 +308,7 @@ static void aalist_draw_row(Object* obj, aalist_data* d, struct RastPort* rp, lo
     for (c = 0; c < n; c++) {
         aalist_fit fit;
         char buf[AAL_TEXT_CAP];
-        uint32_t col = c == 0 || st == MUI_AA_DISABLED ? text : muted;
+        uint32_t col = mui_aa_list_col_muted(c, st == MUI_AA_DISABLED, d->plain_cols) ? muted : text;
         fit.d = d;
         fit.self = obj;
         mui_aa_text_fit(aalist_text(d, row, c), cw[c], aalist_width, &fit, buf, (int)sizeof buf);
@@ -1152,6 +1152,7 @@ static ULONG aalist_new(struct IClass* cl, Object* obj, struct opSet* msg) {
     d->no_select = no_select;
     d->keys_unfocused = (int)GetTagData(UPA_List_KeysUnfocused, FALSE, t);
     d->raised = (int)GetTagData(UPA_List_Raised, FALSE, t);
+    d->plain_cols = (int)GetTagData(UPA_List_PlainColumns, FALSE, t);
     d->scroller = (Object*)(uintptr_t)GetTagData(UPA_List_Scroller, 0, t);
     aalist_bar_init(d);
     d->def_col = (long)GetTagData(UPA_List_DefClickColumn, 0, t);

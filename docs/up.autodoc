@@ -598,6 +598,25 @@
 *
 ******/
 
+/****** UP-List.mcc/UPA_List_PlainColumns ******
+*
+*   NAME
+*       UPA_List_PlainColumns -- attribute of UP-List.mcc
+*
+*   FUNCTION
+*       BOOL: every column of a row draws in the normal text pen. By default the columns after the first draw in the muted pen. The title row stays muted.
+*
+*   INPUTS
+*       UPA_List_PlainColumns - access I. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-List.mcc
+*
+******/
+
 /****** UP-List.mcc/UPA_List_Raised ******
 *
 *   NAME

@@ -17,6 +17,7 @@ int main(void) {
     up_list_t m = {16, 4, 2, 3, 12, 4};
     int cw[3] = {50, 0, 30};
     CHECK(UP_SEL_WORDS(0) == 0 && UP_SEL_WORDS(32) == 1 && UP_SEL_WORDS(33) == 2);
+    CHECK(!mui_aa_list_col_muted(0, 0, 0) && mui_aa_list_col_muted(1, 0, 0) && !mui_aa_list_col_muted(1, 1, 0) && !mui_aa_list_col_muted(1, 0, 1));
     {
         long mn, df;
         /* a MaxRows 3 list opened empty and filled later is 3 rows tall, not 1 (Release Dropper Credits clipped to one row) */
