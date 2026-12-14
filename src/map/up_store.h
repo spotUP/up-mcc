@@ -26,6 +26,9 @@ void up_registry_init(void); /* library open: sets up the lock */
 void up_lib_init(const char* env_path);
 /* OpenMUI theme name (MUICFG_Theme 0x516, NULL: none) -> UP-MCC token theme; lib/support_lib.c. */
 int up_theme_follow_mui(const char* name);
+/* Live reload: the ENV theme file changed (or appeared, or went) since the last read: UP_ThemeReload, 1. Called from
+ * up_theme_follow_mui (MUIM_Setup), never per draw; lib/support_lib.c. */
+int up_theme_env_check(void);
 /* 1 when the store holds a user theme (ENV:UP-MCC/theme, an app's UP_ThemeLoad or UP_ThemeSetTokens), 0 for built-in tokens or a
  * followed OpenMUI Up Rough theme. With 0 and no Up Rough MUI theme, the draw context takes its colours from the MUI pens. */
 int up_theme_user(void);

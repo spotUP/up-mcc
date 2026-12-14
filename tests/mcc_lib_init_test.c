@@ -11,6 +11,7 @@
 
 #include <stdio.h>
 #include <string.h>
+#include <utime.h>
 
 #define CHECK(c, ...)                                  \
     do {                                               \
@@ -66,6 +67,46 @@ int main(int argc, char** argv) {
         up_lib_init(path);
         CHECK(up_theme_user() == 0, "a theme file with the built-in tokens counts as a user theme");
         remove(path);
+    }
+    /* live reload (4.0.1): the ENV file changed after the first read is picked up at the next setup (up_theme_env_check, run by
+     * up_theme_follow_mui); removing it goes back to follow mode (no user theme, built-in tokens) */
+    {
+        char lt[4096], dt[4096];
+        const char* path = "mcc_lib_init_live.theme";
+        int nl = txt_theme_write(&light, lt, sizeof lt), nd = txt_theme_write(&def, dt, sizeof dt);
+        FILE* f;
+        /* host stamp is size + mtime in seconds and the texts have equal size: each write gets its own mtime (utime) */
+        struct utimbuf ut;
+        CHECK(nl > 0 && nd > 0, "cannot write the theme texts");
+        CHECK((f = fopen(path, "w")) != NULL, "cannot write %s", path);
+        fwrite(lt, 1, (size_t)nl, f);
+        fclose(f);
+        ut.actime = ut.modtime = 1000;
+        utime(path, &ut);
+        up_lib_init(path);
+        CHECK(memcmp(UP_ThemeTokens(), light.token, sizeof light.token) == 0, "live: first read does not see Light");
+        CHECK(up_theme_env_check() == 0, "live: unchanged file reloaded");
+        CHECK((f = fopen(path, "w")) != NULL, "cannot rewrite %s", path);
+        fwrite(dt, 1, (size_t)nd, f);
+        fclose(f);
+        ut.actime = ut.modtime = 2000;
+        utime(path, &ut);
+        CHECK(up_theme_env_check() == 1, "live: changed file not noticed");
+        CHECK(memcmp(UP_ThemeTokens(), def.token, sizeof def.token) == 0, "live: changed file not in the store");
+        CHECK(up_theme_env_check() == 0, "live: reload did not record the new stamp");
+        CHECK((f = fopen(path, "w")) != NULL, "cannot rewrite %s", path);
+        fwrite(lt, 1, (size_t)nl, f);
+        fclose(f);
+        ut.actime = ut.modtime = 3000;
+        utime(path, &ut);
+        CHECK(up_theme_follow_mui(NULL) == 0, "live: follow_mui with no MUI theme");
+        CHECK(memcmp(UP_ThemeTokens(), light.token, sizeof light.token) == 0, "live: setup path (follow_mui) did not reload");
+        CHECK(UP_ThemeActive() == 1, "live: rewritten Light not active");
+        remove(path);
+        CHECK(up_theme_env_check() == 1, "live: removed file not noticed");
+        CHECK(up_theme_user() == 0 && UP_ThemeActive() == 0, "live: removed file did not return to follow mode");
+        CHECK(memcmp(UP_ThemeTokens(), def.token, sizeof def.token) == 0, "live: removed file left the old tokens");
+        CHECK(up_theme_env_check() == 0, "live: missing file reloaded twice");
     }
     printf("mcc-lib-init OK\n");
     return 0;

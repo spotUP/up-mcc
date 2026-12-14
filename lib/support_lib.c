@@ -22,6 +22,8 @@
 #include <proto/dos.h>
 #include <proto/exec.h>
 #include <libraries/mui.h>
+#else
+#include <sys/stat.h>
 #endif
 
 /* STRPTR is unsigned char on Amiga: the store takes const char*. The library's own theme file (D5: ENV:UP-MCC/). Selecta keeps
@@ -80,6 +82,47 @@ static int is_process(void) {
 }
 #endif
 
+/* Live reload (4.0.1): the identity of the ENV theme file, size plus date, all zero when the file is missing. One Lock/Examine (host:
+ * stat), no read. The caller is a process. */
+typedef struct env_stamp {
+    uint32_t v[4];
+} env_stamp;
+static void stamp_of(const char* path, env_stamp* st) {
+    memset(st, 0, sizeof *st);
+#if defined(__amigaos__) || defined(AMIGA)
+    {
+        struct Process* me = (struct Process*)FindTask(NULL);
+        APTR saved = me->pr_WindowPtr;
+        struct FileInfoBlock* fib;
+        BPTR lock;
+        me->pr_WindowPtr = (APTR)-1L;
+        lock = Lock((CONST_STRPTR)path, SHARED_LOCK);
+        if (lock != 0) {
+            fib = (struct FileInfoBlock*)AllocDosObject(DOS_FIB, NULL);
+            if (fib != NULL) {
+                if (Examine(lock, fib)) {
+                    st->v[0] = (uint32_t)fib->fib_Size + 1; /* +1: an empty file differs from a missing one */
+                    st->v[1] = (uint32_t)fib->fib_Date.ds_Days;
+                    st->v[2] = (uint32_t)fib->fib_Date.ds_Minute;
+                    st->v[3] = (uint32_t)fib->fib_Date.ds_Tick;
+                }
+                FreeDosObject(DOS_FIB, fib);
+            }
+            UnLock(lock);
+        }
+        me->pr_WindowPtr = saved;
+    }
+#else
+    {
+        struct stat sb;
+        if (stat(path, &sb) == 0) {
+            st->v[0] = (uint32_t)sb.st_size + 1;
+            st->v[1] = (uint32_t)sb.st_mtime;
+        }
+    }
+#endif
+}
+
 static const char* g_lazy_env = UP_THEME_ENV;
 
 /* Library open (lib/support_libheader.c __UserLibInit; the host test calls it with a path). No file I/O: LibInit runs inside
@@ -99,12 +142,14 @@ void up_lib_init(const char* env_path) {
  * missing or bad file leaves the built-in tokens (mui_theme_resolve). No retheme: nothing is drawn with other tokens yet. */
 static int g_theme_user; /* see up_theme_user */
 static int g_following;  /* a load started by up_theme_follow_mui: not a user theme */
+static env_stamp g_stamp; /* the ENV file as it was at the last read (lazy load or reload) */
 
 static void lazy_load(void) {
     txt_theme th;
     if (!up_store_lazy_pending() || !is_process() || !up_store_lazy_take()) {
         return;
     }
+    stamp_of(g_lazy_env, &g_stamp);
     g_theme_user = (mui_theme_resolve(&th, g_lazy_env, NULL) & 1) && !mui_theme_tokens_default(th.token);
     mui_theme_tokens_set(th.token);
 }
@@ -118,7 +163,10 @@ LONG UP_ThemeReload(void) {
     txt_theme th;
     int r;
     up_store_lazy_cancel();
-    r = mui_theme_resolve(&th, UP_THEME_ENV, NULL);
+    if (is_process()) {
+        stamp_of(g_lazy_env, &g_stamp);
+    }
+    r = mui_theme_resolve(&th, g_lazy_env, NULL);
     /* an ENV file holding the built-in tokens (an untouched prefs page saved by older up-mcc) is no user theme */
     g_theme_user = ((r & 1) && !mui_theme_tokens_default(th.token)) || ((r & 2) && !g_following);
     mui_theme_tokens_set(th.token);
@@ -126,9 +174,40 @@ LONG UP_ThemeReload(void) {
     return 0;
 }
 
+/* Live reload (4.0.1): a theme file written or deleted behind the library's back (Installer, a Shell copy, another prefs tool)
+ * applies at the next window open of any UP application: aa_setup -> up_theme_follow_mui -> here. Changed size or date: the
+ * existing UP_ThemeReload, whose registry push recolours every open object of every application. The prefs editor needs none of
+ * this: its Save/Use calls UP_ThemeReload itself. Never per draw: MUIM_Setup only, and on Amiga at most one Lock/Examine per
+ * second (DateStamp, no I/O) because one window open sets up every object in it. Returns 1 when it reloaded. */
+int up_theme_env_check(void) {
+    env_stamp now;
+    if (up_store_lazy_pending() || !is_process()) {
+        return 0; /* the lazy load reads the file anyway */
+    }
+#if defined(__amigaos__) || defined(AMIGA)
+    {
+        static uint32_t last; /* shortcut: not locked; two apps racing here both Examine, harmless */
+        struct DateStamp ds;
+        uint32_t t;
+        DateStamp(&ds);
+        t = ((uint32_t)ds.ds_Days * 1440u + (uint32_t)ds.ds_Minute) * 3000u + (uint32_t)ds.ds_Tick;
+        if (last != 0 && t - last < TICKS_PER_SECOND) {
+            return 0;
+        }
+        last = t != 0 ? t : 1;
+    }
+#endif
+    stamp_of(g_lazy_env, &now);
+    if (memcmp(&now, &g_stamp, sizeof now) == 0) {
+        return 0;
+    }
+    (void)UP_ThemeReload();
+    return 1;
+}
+
 LONG UP_ThemeLoad(STRPTR path) {
     up_store_lazy_cancel();
-    if (mui_theme_request(UP_THEME_ENV, (const char*)path) != 0) {
+    if (mui_theme_request(g_lazy_env, (const char*)path) != 0) {
         return -1;
     }
     return UP_ThemeReload();
@@ -163,6 +242,7 @@ int up_theme_follow_mui(const char* name) {
     if (name == NULL) {
         name = "";
     }
+    (void)up_theme_env_check();
     /* the Lowres variants differ only in MUI frames and fonts; the up-mcc look is the same theme */
     if (strcmp(name, "Up Rough Dark") == 0 || strcmp(name, "Up Rough Dark Lowres") == 0) {
         file = "ENV:UP-MCC/Dark.theme";
