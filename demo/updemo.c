@@ -738,7 +738,7 @@ static int demo_body(int argc, char** argv) {
                     else {
                         Object* b2;
                         ULONG act = 0;
-                        DoMethod(b, MUIM_NList_InsertSingle, (ULONG) "Bravissimo", (ULONG)MUIV_NList_Insert_Sorted); /* lands after Bravo */
+                        DoMethod(b, MUIM_NList_InsertSingle, (ULONG) "Bravissimo", (ULONG)MUIV_NList_Insert_Sorted); /* lands before Bravo: "Bravi" < "Bravo" */
                         SetAttrs(b, MUIA_NList_Active, 2UL, TAG_DONE);
                         GetAttr(MUIA_NList_Active, b, &act);
                         printf("[NLIST] b active %ld\n", (long)act);
@@ -749,7 +749,7 @@ static int demo_body(int argc, char** argv) {
                         if (b2 != NULL) {
                             act = 0;
                             GetAttr(MUIA_NList_Active, b2, &act);
-                            printf("[NLIST] b2 3 columns, active %ld\n", (long)act);
+                            printf("[NLIST] b2 3 columns, active %ld\n", (long)act); /* construction value; once open the demo moves it to 3 (Delta) */
                             g_nl_note.h_Entry = (__typeof__(g_nl_note.h_Entry))(void (*)(void))HookEntry;
                             g_nl_note.h_SubEntry = (__typeof__(g_nl_note.h_SubEntry))(void (*)(void))demo_nl_note;
                             DoMethod(b2, MUIM_Notify, MUIA_NList_TitleClick, MUIV_EveryTime, MUIV_Notify_Self, 4, MUIM_CallHook, (ULONG)&g_nl_note, 0UL, MUIV_TriggerValue);
