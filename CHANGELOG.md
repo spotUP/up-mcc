@@ -1,5 +1,18 @@
 # Changelog
 
+## v4.0.1 - 2026-12-14
+
+Fixes for the look of the classes and for themes. No new classes and no API change; the ABI is now 3.
+
+- Without a theme, faces no longer use the window background pen, so cards, fields and lists stay distinct from the window when the classes follow the MUI pens.
+- Dark text and arrows on input fields are fixed; they stay readable on the pressed face and the accent.
+- Input fields get their own face, distinct from the cards they sit on (ABI 3).
+- A theme without a `gui.field` key now gets a field face derived from its own colours.
+- Theme changes apply live: change `ENV:UP-MCC/theme` and open windows follow, with no reboot.
+- An installed theme file always applies, Dark included, as the user's theme.
+- The preferences page has an explicit "Follow MUI palette" choice next to the themes.
+- `Version` shows 4.0.1 for every class file and for up-mcc.library.
+
 ## v4.0 - 2026-12-12
 
 First GitHub release. The package holds 73 classes (UP-Button to UP-Aboutbox), the UP-MCC preferences class, up-mcc.library version 4, the Inter font, Dark and Light themes, programmer headers, AutoDoc files and the UP-Demo program with its source.
