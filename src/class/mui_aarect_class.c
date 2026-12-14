@@ -26,7 +26,7 @@ extern struct Library* MUIMasterBase;
 
 typedef struct aarect_data {
     char title[AAR_CAP];
-    int hbar, vbar, shown, tw, th;
+    int hbar, vbar, shown, tw, th, space; /* space: 0 Rectangle, 1 Imagespace, 2 Screenspace */
     aa_ctx aa;
 } aarect_data;
 
@@ -62,6 +62,16 @@ static ULONG aarect_askminmax(struct IClass* cl, Object* obj, struct MUIP_AskMin
     struct MUI_MinMax* mm;
     DoSuperMethodA(cl, obj, (Msg)msg);
     mm = msg->MinMaxInfo;
+    if (d->space == 1) { /* an image's room: a font-high square, fixed, so a row lines up with checkmark and image buttons */
+        mm->MinWidth += d->aa.font_px, mm->DefWidth += d->aa.font_px, mm->MaxWidth = mm->MinWidth;
+        mm->MinHeight += d->aa.font_px, mm->DefHeight += d->aa.font_px, mm->MaxHeight = mm->MinHeight;
+        return 0;
+    }
+    if (d->space == 2) { /* the screen title bar's height, any width */
+        int h = _screen(obj)->BarHeight + 1;
+        mm->MinHeight += h, mm->DefHeight += h, mm->MaxHeight = mm->MinHeight, mm->MaxWidth = MUI_MAXMAX;
+        return 0;
+    }
     if (d->title[0]) {
         mm->MinWidth += d->tw + 8;
         mm->DefWidth += d->tw + 8;
@@ -189,3 +199,42 @@ void mui_aarect_class_free(void) {
         g_class = NULL;
     }
 }
+
+/* ---- UP-Imagespace / UP-Screenspace (MUI 5 Imagespace.mui, Screenspace.mui; the SDK names only the classes, no ids) ----
+ * Plain UP-Rectangle spacers with a fixed size (see aarect_askminmax): Imagespace the room of one image, Screenspace the height of the
+ * screen title bar. The MUIA_Rectangle_* tags still work. One .mcc holds one class; the linker drops the others. */
+static struct MUI_CustomClass *g_imagespace_class, *g_screenspace_class;
+
+static ULONG aaspace_dispatch(struct IClass* cl, Object* obj, Msg msg, int space) {
+    if (msg->MethodID == OM_NEW) {
+        obj = (Object*)aarect_new(cl, obj, (struct opSet*)msg);
+        if (obj != NULL) {
+            ((aarect_data*)INST_DATA(cl, obj))->space = space;
+        }
+        return (ULONG)obj;
+    }
+    return aarect_dispatch_c(cl, obj, msg);
+}
+
+static ULONG __attribute__((used)) aaimagespace_dispatch_c(struct IClass* cl, Object* obj, Msg msg) {
+    return aaspace_dispatch(cl, obj, msg, 1);
+}
+static ULONG __attribute__((used)) aascreenspace_dispatch_c(struct IClass* cl, Object* obj, Msg msg) {
+    return aaspace_dispatch(cl, obj, msg, 2);
+}
+
+#define SPACE_CLASS(name, gcls, Ctor) \
+    extern ULONG name##_dispatch(void); \
+    const struct aa_class_desc name##_class_desc = {MUIC_Area, sizeof(aarect_data), name##_dispatch, &gcls}; \
+    __asm__(".section .text._" #name "_dispatch,\"ax\"\n.even\n.globl _" #name "_dispatch\n_" #name "_dispatch:\n" \
+            "\tmove.l a1,-(sp)\n\tmove.l a2,-(sp)\n\tmove.l a0,-(sp)\n" \
+            "\tjbsr _" #name "_dispatch_c\n\tlea 12(sp),sp\n\trts\n.text\n"); \
+    Object* Ctor(const struct TagItem* tags) { \
+        if (gcls == NULL) { \
+            gcls = AA_CLASS_CREATE(&name##_class_desc); \
+        } \
+        return gcls != NULL ? NewObjectA(gcls->mcc_Class, NULL, (struct TagItem*)tags) : NULL; \
+    }
+
+SPACE_CLASS(aaimagespace, g_imagespace_class, UP_NewImagespace)
+SPACE_CLASS(aascreenspace, g_screenspace_class, UP_NewScreenspace)
