@@ -208,6 +208,18 @@ static ULONG demo_gapb5_note(struct Hook* hook, Object* obj, ULONG* arg) { /* ar
     printf("%s %s\n", names[arg[0] & 3], arg[1] != 0 ? (const char*)arg[1] : "(none)");
     return 0;
 }
+/* CASE 55: each Pubscreen family class prints a line on its key notify */
+static struct Hook g_gapb4_note;
+static ULONG demo_gapb4_note(struct Hook* hook, Object* obj, ULONG* arg) { /* arg[0]: 0 Pubscreen, 1 Pubscreenadjust, 2 Pubscreenlist, 3 Pubscreenpanel, 4 Screenmodepanel */
+    static const char* const tag[5] = {"PUBSCREEN", "PUBSCREENADJUST", "PUBSCREENLIST", "PUBSCREENPANEL", "SCREENMODEPANEL"};
+    (void)hook, (void)obj;
+    if (arg[0] == 1 || arg[0] == 3) {
+        printf("[%s] %s\n", tag[arg[0]], arg[1] != 0 ? (const char*)arg[1] : "(none)");
+    } else {
+        printf("[%s] %08lx\n", tag[arg[0] < 5 ? arg[0] : 0], (unsigned long)arg[1]);
+    }
+    return 0;
+}
 /* CASE 19 and 50: TitleClick, SelectChange, selected nodes and TestPos print as text, so a rig run checks them without a mouse */
 static Object *g_case_nl2, *g_case_nltree;
 static APTR g_nlt_trackmo;
@@ -539,7 +551,7 @@ static int demo_body(int argc, char** argv) {
     int auto_close = argc > 1 && argv[1] != NULL && strcmp(argv[1], "AUTO") == 0;
     int i, ok = 0, ticks = 0;
     int tier = demo_tier();
-    int mode = argc > 2 && argv[1] != NULL && strcmp(argv[1], "CASE") == 0 ? atoi(argv[2]) : 0; /* RIGCHECK: 1 menustrip, 2 imagedisplay, 3 textarea, 4 Popasl/Popscreen/Popobject, 5 Framedisplay/Popimage/Popframe/Imageadjust/Frameadjust, 6 Pendisplay/Poppen/Penadjust, 7 Dirlist, 8 Volumelist, 9 Scrmodelist, 10 Floattext, 11 Image ByteRun1 body + Amiga+K menu (557), 12 bare Cycle (716), 13 Popobject ObjStrHook (516), 14 Bitmap/Bodychunk/Dtpic/Pixmap/Rawimage (MUI gap B1), 15 Scrollbutton/Coloradjust/Lamp/Crawling (MUI gaps B2 + B4), 16 Register + Title (gap B3), 17 Flexgroup/Qrcode/Graph/Iconimage + Field BetterString options (gap B5), 18 UP-Window + UP-Application (gap B6), 19 Listtree/NList/Thebar (gap B5 rest), 20 Qrcode ECC L/M/Q/H + version 40, 21 Field NoNotify/StayActive/SelectOnActive/InactiveContents + DoAction keys, 22 Flexgroup height-for-width, 23 TextEditor (stub), 24 Field String attrs, 25 List drag reorder, 49 NListview/NBalance/NFloattext, 50 NListtree columns + notifies, 51 Aboutbox, 52 Calendar/Clock/Colorring/Imagebrowser, 53 Popmenu/Menudisplay/Menubar/Aboutpage, 61 Textinput/Textinputscroll/Argstring/Calltips, 54 Backgroundadjust/Frimagedisplay/Popfrimage/Imagespace/Screenspace */
+    int mode = argc > 2 && argv[1] != NULL && strcmp(argv[1], "CASE") == 0 ? atoi(argv[2]) : 0; /* RIGCHECK: 1 menustrip, 2 imagedisplay, 3 textarea, 4 Popasl/Popscreen/Popobject, 5 Framedisplay/Popimage/Popframe/Imageadjust/Frameadjust, 6 Pendisplay/Poppen/Penadjust, 7 Dirlist, 8 Volumelist, 9 Scrmodelist, 10 Floattext, 11 Image ByteRun1 body + Amiga+K menu (557), 12 bare Cycle (716), 13 Popobject ObjStrHook (516), 14 Bitmap/Bodychunk/Dtpic/Pixmap/Rawimage (MUI gap B1), 15 Scrollbutton/Coloradjust/Lamp/Crawling (MUI gaps B2 + B4), 16 Register + Title (gap B3), 17 Flexgroup/Qrcode/Graph/Iconimage + Field BetterString options (gap B5), 18 UP-Window + UP-Application (gap B6), 19 Listtree/NList/Thebar (gap B5 rest), 20 Qrcode ECC L/M/Q/H + version 40, 21 Field NoNotify/StayActive/SelectOnActive/InactiveContents + DoAction keys, 22 Flexgroup height-for-width, 23 TextEditor (stub), 24 Field String attrs, 25 List drag reorder, 49 NListview/NBalance/NFloattext, 50 NListtree columns + notifies, 51 Aboutbox, 52 Calendar/Clock/Colorring/Imagebrowser, 53 Popmenu/Menudisplay/Menubar/Aboutpage, 61 Textinput/Textinputscroll/Argstring/Calltips, 54 Backgroundadjust/Frimagedisplay/Popfrimage/Imagespace/Screenspace, 55 Pubscreen/Pubscreenadjust/Pubscreenlist/Pubscreenpanel/Screenmodepanel */
 
     memset(obj, 0, sizeof obj);
     MUIMasterBase = OpenLibrary((CONST_STRPTR) "muimaster.library", 19);
@@ -944,6 +956,46 @@ static int demo_body(int argc, char** argv) {
                     if (e != NULL) printf("[SCREENSPACE] ok\n");
                     printf("[GAPB5] backgroundadjust %s frimagedisplay %s popfrimage %s imagespace %s screenspace %s\n", a != NULL ? "ok" : "missing",
                            b != NULL ? "ok" : "missing", c != NULL ? "ok" : "missing", d != NULL ? "ok" : "missing", e != NULL ? "ok" : "missing");
+                } else if (mode == 55) { /* Pubscreen family and Screenmodepanel; set and notify lines print */
+                    Object* ps;
+                    STRPTR s = NULL;
+                    ULONG v = 0;
+                    g_gapb4_note.h_Entry = (__typeof__(g_gapb4_note.h_Entry))(void (*)(void))HookEntry;
+                    g_gapb4_note.h_SubEntry = (__typeof__(g_gapb4_note.h_SubEntry))(void (*)(void))demo_gapb4_note;
+                    ps = MUI_NewObject((char*)MUIC_UP_Pubscreen, UPA_Pubscreen_Name, (ULONG) "Workbench", TAG_DONE);
+                    a = MUI_NewObject((char*)MUIC_UP_Pubscreenadjust, UPA_Pubscreen_Name, (ULONG) "DEMO", TAG_DONE);
+                    b = MUI_NewObject((char*)MUIC_UP_Pubscreenlist, TAG_DONE);
+                    c = MUI_NewObject((char*)MUIC_UP_Pubscreenpanel, TAG_DONE);
+                    d = MUI_NewObject((char*)MUIC_UP_Screenmodepanel, TAG_DONE);
+                    if (ps != NULL) {
+                        DoMethod(ps, MUIM_Notify, UPA_Pubscreen_ModeID, MUIV_EveryTime, MUIV_Notify_Self, 4, MUIM_CallHook, (ULONG)&g_gapb4_note, 0UL, MUIV_TriggerValue);
+                        SetAttrs(ps, UPA_Pubscreen_ModeID, 0x8000UL, TAG_DONE);
+                        GetAttr(UPA_Pubscreen_Open, ps, &v);
+                        printf("[PUBSCREEN] Workbench open %ld (expect 1)\n", (long)v);
+                        MUI_DisposeObject(ps);
+                    }
+                    if (a != NULL) {
+                        DoMethod(a, MUIM_Notify, UPA_Pubscreen_Title, MUIV_EveryTime, MUIV_Notify_Self, 4, MUIM_CallHook, (ULONG)&g_gapb4_note, 1UL, MUIV_TriggerValue);
+                        SetAttrs(a, UPA_Pubscreen_Title, (ULONG) "Demo Screen", TAG_DONE);
+                        GetAttr(UPA_Pubscreen_Name, a, (ULONG*)&s);
+                        printf("[PUBSCREENADJUST] name %s (expect DEMO)\n", s != NULL ? (const char*)s : "(none)");
+                    }
+                    if (b != NULL) {
+                        DoMethod(b, MUIM_Notify, MUIA_List_Active, MUIV_EveryTime, MUIV_Notify_Self, 4, MUIM_CallHook, (ULONG)&g_gapb4_note, 2UL, MUIV_TriggerValue);
+                        SetAttrs(b, MUIA_List_Active, 0UL, TAG_DONE);
+                        s = NULL;
+                        GetAttr(MUIA_Pubscreenlist_Selection, b, (ULONG*)&s);
+                        GetAttr(MUIA_List_Entries, b, &v);
+                        printf("[PUBSCREENLIST] entries %ld selection %s\n", (long)v, s != NULL ? (const char*)s : "(none)");
+                    }
+                    if (c != NULL) {
+                        DoMethod(c, MUIM_Notify, MUIA_Pubscreenlist_Selection, MUIV_EveryTime, MUIV_Notify_Self, 4, MUIM_CallHook, (ULONG)&g_gapb4_note, 3UL, MUIV_TriggerValue);
+                    }
+                    if (d != NULL) {
+                        DoMethod(d, MUIM_Notify, UPA_Scrmodelist_ModeID, MUIV_EveryTime, MUIV_Notify_Self, 4, MUIM_CallHook, (ULONG)&g_gapb4_note, 4UL, MUIV_TriggerValue);
+                    }
+                    printf("[GAPB4] pubscreen %s adjust %s list %s panel %s screenmodepanel %s\n", ps != NULL ? "ok" : "missing", a != NULL ? "ok" : "missing",
+                           b != NULL ? "ok" : "missing", c != NULL ? "ok" : "missing", d != NULL ? "ok" : "missing");
                 } else if (mode == 51) { /* Aboutbox: a second window, opened once the application runs */
                     g_case_about = MUI_NewObject((char*)"UP-Aboutbox.mcc", MUIA_Aboutbox_Credits, (ULONG) "line1\nline2", MUIA_Aboutbox_Build, (ULONG) "7accc7f", TAG_DONE);
                     a = label(g_case_about != NULL ? "UP-Aboutbox: the about window opens beside this one" : "UP-Aboutbox: Aboutbox.mcc missing", UPV_Text_Tone_Normal);

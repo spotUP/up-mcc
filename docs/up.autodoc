@@ -5897,3 +5897,191 @@
 *       <mcc/up.h>
 *
 ******/
+
+/****** UP-Pubscreen.mcc/UP-Pubscreen.mcc ******
+*
+*   NAME
+*       UP-Pubscreen.mcc -- one public screen description
+*
+*   FUNCTION
+*       A Notify data object holding a public screen name, title and
+*       display ID, the drop-in for Pubscreen.mui. It does not open or
+*       close the screen.
+*
+*   TAGS AND METHODS
+*       Ids from <mcc/up.h>:
+*       UPA_Pubscreen_Name, UPA_Pubscreen_Title, UPA_Pubscreen_ModeID (ISG, notify)
+*       UPA_Pubscreen_Open (get: a public screen of that name is open now)
+*
+*   NOTES
+*       Create it with MUI_NewObject("UP-Pubscreen.mcc", ...) or UP_NewPubscreen.
+*
+*   SEE ALSO
+*       <mcc/up.h>
+*
+******/
+
+/****** UP-Pubscreenadjust.mcc/UP-Pubscreenadjust.mcc ******
+*
+*   NAME
+*       UP-Pubscreenadjust.mcc -- edit a public screen description
+*
+*   FUNCTION
+*       A group of Name and Title fields over a UP-Scrmodelist, the drop-in
+*       for Pubscreenadjust.mui. Typing or picking a mode notifies the
+*       matching attribute on the group.
+*
+*   TAGS AND METHODS
+*       Ids from <mcc/up.h>:
+*       UPA_Pubscreen_Name, UPA_Pubscreen_Title, UPA_Pubscreen_ModeID (ISG, notify)
+*
+*   NOTES
+*       Create it with MUI_NewObject("UP-Pubscreenadjust.mcc", ...) or UP_NewPubscreenadjust.
+*
+*   SEE ALSO
+*       <mcc/up.h>
+*
+******/
+
+/****** UP-Pubscreenlist.mcc/UP-Pubscreenlist.mcc ******
+*
+*   NAME
+*       UP-Pubscreenlist.mcc -- list of open public screens
+*
+*   FUNCTION
+*       A UP-Volumelist kind that lists the names of the open public
+*       screens, the drop-in for Pubscreenlist.mui.
+*
+*   TAGS AND METHODS
+*       Ids from <mcc/up.h>:
+*       MUIA_Pubscreenlist_Selection (get: the active name or NULL)
+*       MUIA_List_Active (notify), MUIA_List_Entries, MUIM_List_GetEntry
+*       MUIM_Dirlist_ReRead (read the screen list again)
+*
+*   NOTES
+*       Create it with MUI_NewObject("UP-Pubscreenlist.mcc", ...) or UP_NewPubscreenlist.
+*
+*   SEE ALSO
+*       <mcc/up.h>
+*
+******/
+
+/****** UP-Pubscreenpanel.mcc/UP-Pubscreenpanel.mcc ******
+*
+*   NAME
+*       UP-Pubscreenpanel.mcc -- public screen list with actions
+*
+*   FUNCTION
+*       A UP-Pubscreenlist with Refresh, To Front and Default buttons, the
+*       drop-in for Pubscreenpanel.mui. Default calls SetDefaultPubScreen
+*       on the chosen screen.
+*
+*   TAGS AND METHODS
+*       Ids from <mcc/up.h>:
+*       MUIA_Pubscreenlist_Selection (get, notify on a new pick)
+*       MUIA_List_Active (get)
+*
+*   NOTES
+*       Create it with MUI_NewObject("UP-Pubscreenpanel.mcc", ...) or UP_NewPubscreenpanel.
+*
+*   SEE ALSO
+*       <mcc/up.h>
+*
+******/
+
+/****** UP-Screenmodepanel.mcc/UP-Screenmodepanel.mcc ******
+*
+*   NAME
+*       UP-Screenmodepanel.mcc -- screen mode list with mode details
+*
+*   FUNCTION
+*       A UP-Scrmodelist with the chosen mode's size, colours and display
+*       ID shown under it, the drop-in for Screenmodepanel.mui.
+*
+*   TAGS AND METHODS
+*       Ids from <mcc/up.h>:
+*       UPA_Scrmodelist_ModeID (ISG, notify)
+*
+*   NOTES
+*       Create it with MUI_NewObject("UP-Screenmodepanel.mcc", ...) or UP_NewScreenmodepanel.
+*
+*   SEE ALSO
+*       <mcc/up.h>
+*
+******/
+
+/****** UP-Pubscreen.mcc/UPA_Pubscreen_Name ******
+*
+*   NAME
+*       UPA_Pubscreen_Name -- attribute of UP-Pubscreen.mcc
+*
+*   FUNCTION
+*       STRPTR copied into the object: the public screen name, up to MAXPUBSCREENNAME characters
+*
+*   INPUTS
+*       UPA_Pubscreen_Name - access ISG. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Pubscreen.mcc, UP-Pubscreenadjust.mcc
+*
+******/
+
+/****** UP-Pubscreen.mcc/UPA_Pubscreen_Title ******
+*
+*   NAME
+*       UPA_Pubscreen_Title -- attribute of UP-Pubscreen.mcc
+*
+*   FUNCTION
+*       STRPTR copied into the object: the screen title, up to 79 characters
+*
+*   INPUTS
+*       UPA_Pubscreen_Title - access ISG. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Pubscreen.mcc, UP-Pubscreenadjust.mcc
+*
+******/
+
+/****** UP-Pubscreen.mcc/UPA_Pubscreen_ModeID ******
+*
+*   NAME
+*       UPA_Pubscreen_ModeID -- attribute of UP-Pubscreen.mcc
+*
+*   FUNCTION
+*       ULONG display ID; INVALID_ID means no mode chosen
+*
+*   INPUTS
+*       UPA_Pubscreen_ModeID - access ISG. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Pubscreen.mcc, UP-Pubscreenadjust.mcc
+*
+******/
+
+/****** UP-Pubscreen.mcc/UPA_Pubscreen_Open ******
+*
+*   NAME
+*       UPA_Pubscreen_Open -- attribute of UP-Pubscreen.mcc
+*
+*   FUNCTION
+*       BOOL: TRUE when a public screen with that name is open now
+*
+*   INPUTS
+*       UPA_Pubscreen_Open - access G. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Pubscreen.mcc, UP-Pubscreenadjust.mcc
+*
+******/

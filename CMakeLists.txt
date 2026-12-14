@@ -156,6 +156,13 @@ list(APPEND MCC_CLASS_LIBS "Aboutpage|src/class/mui_aaaboutbox_class.c|aaaboutpa
 list(APPEND MCC_CLASS_LIBS "Backgroundadjust|src/class/mui_aaimageadjust_class.c|aabackgroundadjust_class_desc"
   "Frimagedisplay|src/class/mui_aaimagedisplay_class.c|aafrimagedisplay_class_desc" "Popfrimage|src/class/mui_aaimagedisplay_class.c|aapopfrimage_class_desc"
   "Imagespace|src/class/mui_aarect_class.c|aaimagespace_class_desc" "Screenspace|src/class/mui_aarect_class.c|aascreenspace_class_desc")
+# Pubscreenlist is a fourth kind of the Dirlist group; the other four are groups of UP classes opened by name
+list(APPEND MCC_AMIGA_SOURCES src/class/mui_aapubscreen_class.c)
+list(APPEND MCC_CLASS_LIBS "Pubscreenlist|src/class/mui_aadirlist_class.c|aapubscreenlist_class_desc"
+     "Pubscreen|src/class/mui_aapubscreen_class.c|aapubscreen_class_desc"
+     "Pubscreenadjust|src/class/mui_aapubscreen_class.c|aapubscreenadjust_class_desc"
+     "Pubscreenpanel|src/class/mui_aapubscreen_class.c|aapubscreenpanel_class_desc"
+     "Screenmodepanel|src/class/mui_aapubscreen_class.c|aascreenmodepanel_class_desc")
 set(_mcc_lib_sources "")
 foreach(row ${MCC_CLASS_LIBS})
   string(REPLACE "|" ";" cols "${row}")

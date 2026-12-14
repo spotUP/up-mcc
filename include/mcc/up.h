@@ -2249,6 +2249,40 @@ Object* UP_NewImagespace(const struct TagItem* tags);
 Object* UP_NewScreenspace(const struct TagItem* tags);
 #endif
 
+/* Pubscreen.mui family and Screenmodepanel.mui drop-ins. The MUI 5 SDK names these classes with only one public id,
+ * MUIA_Pubscreenlist_Selection, so the rest are UP ids:
+ * UP-Pubscreenlist: a UP-Volumelist of public screen names; MUIA_List_Active, MUIA_List_Entries, MUIM_List_GetEntry (a STRPTR),
+ *   MUIM_Dirlist_ReRead, and MUIA_Pubscreenlist_Selection (..G STRPTR, the active name or NULL).
+ * UP-Pubscreen: a Notify data object describing one public screen (UPA_Pubscreen_Name, _Title, _ModeID, _Open).
+ * UP-Pubscreenadjust: Name and Title fields plus a UP-Scrmodelist, the same ids as UP-Pubscreen; each notifies on a change.
+ * UP-Pubscreenpanel: UP-Pubscreenlist with Refresh, To Front and Default buttons; MUIA_Pubscreenlist_Selection notifies.
+ * UP-Screenmodepanel: UP-Scrmodelist with the chosen mode's size and colours under it; UPA_Scrmodelist_ModeID ISG, notifies. */
+#define UP_CLS_PUBSCREEN 0x5A /* high index, clear of the gap rows other agents add from 0x49 */
+#define UPA_Pubscreen_Name UP_TAG(UP_CLS_PUBSCREEN, 0x01)   /* ISG STRPTR copied: public screen name (MAXPUBSCREENNAME) */
+#define UPA_Pubscreen_Title UP_TAG(UP_CLS_PUBSCREEN, 0x02)  /* ISG STRPTR copied: screen title (79 characters) */
+#define UPA_Pubscreen_ModeID UP_TAG(UP_CLS_PUBSCREEN, 0x03) /* ISG ULONG: display ID (INVALID_ID = none) */
+#define UPA_Pubscreen_Open UP_TAG(UP_CLS_PUBSCREEN, 0x04)   /* ..G BOOL: a public screen of that name is open now */
+#ifndef MUIA_Pubscreenlist_Selection
+#define MUIC_Pubscreen "Pubscreen.mui"
+#define MUIC_Pubscreenadjust "Pubscreenadjust.mui"
+#define MUIC_Pubscreenlist "Pubscreenlist.mui"
+#define MUIC_Pubscreenpanel "Pubscreenpanel.mui"
+#define MUIC_Screenmodepanel "Screenmodepanel.mui"
+#define MUIA_Pubscreenlist_Selection 0x8042fe58UL /* V20 ..G STRPTR */
+#endif
+#define MUIC_UP_Pubscreen "UP-Pubscreen.mcc"
+#define MUIC_UP_Pubscreenadjust "UP-Pubscreenadjust.mcc"
+#define MUIC_UP_Pubscreenlist "UP-Pubscreenlist.mcc"
+#define MUIC_UP_Pubscreenpanel "UP-Pubscreenpanel.mcc"
+#define MUIC_UP_Screenmodepanel "UP-Screenmodepanel.mcc"
+#if (defined(__amigaos__) || defined(AMIGA)) && (defined(UP_MCC_LIBRARY) || defined(UP_MCC_STATIC_CTORS))
+Object* UP_NewPubscreen(const struct TagItem* tags);
+Object* UP_NewPubscreenadjust(const struct TagItem* tags);
+Object* UP_NewPubscreenlist(const struct TagItem* tags);
+Object* UP_NewPubscreenpanel(const struct TagItem* tags);
+Object* UP_NewScreenmodepanel(const struct TagItem* tags);
+#endif
+
 /* Theme token names (I685d2): UPTOK_<id> equals SEL_GUI_TOKEN_<id> for every token of the SEL_GUI_TOKENS list in
  * selecta/uimodel/tokens.h. The names are generated from that list, so a token added or removed there appears or goes here. */
 #include <selecta/uimodel/tokens.h>
