@@ -39,6 +39,37 @@ static int faces_ok(uint32_t bg, uint32_t text) {
     return 1;
 }
 
+static int dist(uint32_t a, uint32_t b) {
+    int d = lum(a) - lum(b);
+    return d < 0 ? -d : d;
+}
+
+/* Owner, rig 13 after 8687403: placeholders, input text and the Cycle chevrons drew dark on the dark faces. Every text and glyph
+ * token stays off every face it is drawn on: TEXT and TEXT_MUTED by at least 40 per channel, TEXT_DISABLED 20; DIVIDER
+ * (a line on the window) 20 off the window. */
+static int ink_ok(uint32_t bg, uint32_t text) {
+    static const int face[4] = {SEL_GUI_TOKEN_SURFACE, SEL_GUI_TOKEN_SURFACE_RAISED, SEL_GUI_TOKEN_SURFACE_HOVER, SEL_GUI_TOKEN_BACKGROUND};
+    static const int ink[3][2] = {{SEL_GUI_TOKEN_TEXT, 40}, {SEL_GUI_TOKEN_TEXT_MUTED, 40}, {SEL_GUI_TOKEN_TEXT_DISABLED, 20}};
+    uint32_t tok[SEL_GUI_TOKEN_COUNT] = {0};
+    int i, j;
+    tok[SEL_GUI_TOKEN_BACKGROUND] = bg;
+    tok[SEL_GUI_TOKEN_TEXT] = text;
+    mui_aa_follow_faces(tok);
+    for (i = 0; i < 3; i++) {
+        for (j = 0; j < 4; j++) {
+            if (dist(tok[ink[i][0]], tok[face[j]]) < 3 * ink[i][1]) {
+                fprintf(stderr, "ink %d on face %d: %06X on %06X\n", ink[i][0], face[j], (unsigned)tok[ink[i][0]], (unsigned)tok[face[j]]);
+                return 0;
+            }
+        }
+    }
+    if (dist(tok[SEL_GUI_TOKEN_DIVIDER], bg) < 3 * 20) {
+        return 0;
+    }
+    /* muted text and glyphs sit on the text side of every face, never past the window */
+    return dist(tok[SEL_GUI_TOKEN_TEXT_MUTED], text) < dist(tok[SEL_GUI_TOKEN_TEXT_MUTED], bg);
+}
+
 int main(void) {
     int i;
     CHECK(mui_aa_follow_pen(SEL_GUI_TOKEN_BACKGROUND) == 2); /* MPEN_BACKGROUND: the window stays the MUI window colour */
@@ -49,6 +80,9 @@ int main(void) {
     CHECK(mui_aa_follow_pen(SEL_GUI_TOKEN_SURFACE_RAISED) == -1);
     CHECK(mui_aa_follow_pen(SEL_GUI_TOKEN_SURFACE_HOVER) == -1);
     CHECK(mui_aa_follow_pen(SEL_GUI_TOKEN_TRACK) == -1);
+    CHECK(mui_aa_follow_pen(SEL_GUI_TOKEN_TEXT_MUTED) == -1); /* HALFSHADOW: dark on a dark palette */
+    CHECK(mui_aa_follow_pen(SEL_GUI_TOKEN_TEXT_DISABLED) == -1);
+    CHECK(mui_aa_follow_pen(SEL_GUI_TOKEN_DIVIDER) == -1);
     CHECK(mui_aa_follow_pen(SEL_GUI_TOKEN_RADIUS) == -1); /* metrics stay theme values */
     CHECK(mui_aa_follow_pen(SEL_GUI_TOKEN_COUNT) == -1);
     for (i = 0; i < SEL_GUI_TOKEN_COUNT; i++) {
@@ -57,6 +91,9 @@ int main(void) {
     CHECK(faces_ok(0x202024, 0xE0E0E0)); /* dark Workbench palette (rig 13) */
     CHECK(faces_ok(0xAAAAAA, 0x000000)); /* MUI 3.8 default grey, black text */
     CHECK(faces_ok(0xF0F0F0, 0x101010)); /* light palette */
+    CHECK(ink_ok(0x202024, 0xE0E0E0));
+    CHECK(ink_ok(0xAAAAAA, 0x000000));
+    CHECK(ink_ok(0xF0F0F0, 0x101010));
     puts("mui-follow-pens ok");
     return 0;
 }
