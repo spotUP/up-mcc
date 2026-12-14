@@ -1,6 +1,7 @@
 /* I1491a: the loader half of the theme code: file reading, parsing, the font list. Linked into up-mcc.library and the host build only;
  * the class libraries reach it through the library API. The pure half (look_for, readable, pick_pen, counters) is mui_theme_pure.c. */
 #include "mui_theme.h"
+#include "mui_aa.h"
 #include "mui_log.h"
 
 #include <selecta/uimodel/tokens.h>
@@ -36,9 +37,15 @@ static int theme_apply_file(txt_theme* t, const char* path) {
         return 0;
     }
     buf[n] = '\0';
+    work.token[SEL_GUI_TOKEN_FIELD] = 0xFFFFFFFFu; /* out of range, so still set after the parse = the file has no gui.field */
     if (txt_theme_parse(&work, buf, &bad) < 0) {
         aa_log("up-mcc: theme '%s' line %d is not a role or token line in range, ignored\n", path, bad);
         return 0;
+    }
+    /* A theme without gui.field (written before the token existed): derive it from this theme's own colours as the follow-pens
+     * path does, not the built-in dark default, which reads as a dark hole on a light theme. */
+    if (work.token[SEL_GUI_TOKEN_FIELD] == 0xFFFFFFFFu) {
+        work.token[SEL_GUI_TOKEN_FIELD] = mui_aa_field_rgb(work.token[SEL_GUI_TOKEN_BACKGROUND], work.token[SEL_GUI_TOKEN_TEXT]);
     }
     *t = work;
     return 1;

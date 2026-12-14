@@ -103,6 +103,7 @@ mcc_test_exe(mcc_prefs_test)
 mcc_test(mcc-prefs-writer COMMAND mcc_prefs_test writer)
 mcc_test(mcc-prefs-mapping COMMAND mcc_prefs_test mapping)
 mcc_test(mcc-prefs-themes COMMAND mcc_prefs_test themes "${MCC_DIR}/dist/themes")
+mcc_test(mcc-theme-field-fallback COMMAND mcc_prefs_test fieldfb "${CMAKE_CURRENT_BINARY_DIR}/field_fallback.theme")
 mcc_test(mcc-theme-complete COMMAND mcc_prefs_test complete "${MCC_DIR}/dist/themes")
 mcc_test(mcc-prefs-cmake COMMAND mcc_prefs_test cmake "${MCC_DIR}/CMakeLists.txt" "${MCC_PREFS_NAME}")
 

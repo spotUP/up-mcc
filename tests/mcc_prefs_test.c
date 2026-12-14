@@ -7,6 +7,7 @@
  *   complete   every file of dist/themes named *.theme holds exactly the keys of SEL_GUI_TOKENS (none missing, none unknown, each once, in range)
  *   cmake    the CMake build list names UP-MCC.mcp (target up_mcc_prefs) */
 #include "map/up_prefs_map.h"
+#include "map/mui_theme.h"
 
 #include <selecta/uimodel/theme.h>
 #include <selecta/uimodel/tokens.h>
@@ -207,10 +208,28 @@ static int t_cmake(const char* cmake_file, const char* name) {
     return 0;
 }
 
+/* A user theme file without gui.field: FIELD follows that theme's own colours (window colour 10% away from the text), not the
+ * built-in dark 0x0E0E11, so a light theme gets a light field (owner 2026-12-14). */
+static int t_field_fallback(const char* tmp) {
+    txt_theme th;
+    FILE* f = fopen(tmp, "w");
+    uint32_t fld;
+    CHECK(f != NULL, "cannot write %s", tmp);
+    fputs("gui.background = 0xF0F0F0\ngui.text = 0x101010\n", f);
+    fclose(f);
+    txt_theme_default(&th);
+    CHECK(mui_theme_load(&th, tmp, NULL) == 1, "theme %s not loaded", tmp);
+    remove(tmp);
+    fld = th.token[SEL_GUI_TOKEN_FIELD];
+    CHECK((fld >> 16) >= 0xF0u && ((fld >> 8) & 0xFFu) >= 0xF0u && (fld & 0xFFu) >= 0xF0u, "light theme without gui.field got field %06X", (unsigned)fld);
+    return 0;
+}
+
 int main(int argc, char** argv) {
     if (argc >= 3 && strcmp(argv[1], "themes") == 0) return t_themes(argv[2]);
     if (argc >= 3 && strcmp(argv[1], "complete") == 0) return t_complete(argv[2]);
     if (argc >= 4 && strcmp(argv[1], "cmake") == 0) return t_cmake(argv[2], argv[3]);
+    if (argc >= 3 && strcmp(argv[1], "fieldfb") == 0) return t_field_fallback(argv[2]);
     if (argc >= 2 && strcmp(argv[1], "writer") == 0) return t_writer();
     if (argc >= 2 && strcmp(argv[1], "mapping") == 0) return t_mapping();
     fprintf(stderr, "usage: mcc_prefs_test writer|mapping|themes <dir>|complete <dir>|cmake <CMakeLists> <name>\n");

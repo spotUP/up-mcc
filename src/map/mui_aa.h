@@ -27,6 +27,8 @@ int mui_aa_ramp_index(int coverage, int steps);
 uint32_t mui_aa_ramp_rgb(uint32_t fg, uint32_t bg, int steps, int i);
 /* Pressed face derived from the raised face token: darker on a light face, lighter on a dark one (no bevel pens). */
 uint32_t mui_aa_pressed_rgb(uint32_t face);
+/* Input field face: the window colour bg moved 10% further away from text, per channel (FIELD token, owner 2026-12-14). */
+uint32_t mui_aa_field_rgb(uint32_t bg, uint32_t text);
 
 /* I667a (design 2026-10-28-mui-custom-classes.md section 2): shared state, tier and metric tables of every Selecta_AA class.
  * Colours come from the token array (txt_theme.token), never from literals here. */

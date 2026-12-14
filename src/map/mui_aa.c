@@ -83,6 +83,16 @@ uint32_t mui_aa_ramp_rgb(uint32_t fg, uint32_t bg, int steps, int i) {
     return out;
 }
 
+uint32_t mui_aa_field_rgb(uint32_t bg, uint32_t text) {
+    uint32_t out = 0;
+    int sh;
+    for (sh = 0; sh < 24; sh += 8) {
+        int b = (int)((bg >> sh) & 0xFFu), c = b + (b - (int)((text >> sh) & 0xFFu)) / 10;
+        out |= (uint32_t)(c < 0 ? 0 : c > 255 ? 255 : c) << sh;
+    }
+    return out;
+}
+
 uint32_t mui_aa_pressed_rgb(uint32_t face) {
     uint32_t out = 0;
     int sh;
@@ -302,11 +312,7 @@ void mui_aa_follow_faces(uint32_t* tok) {
     }
     /* FIELD: 10% of the way from the window colour away from the text (darker on a dark palette, lighter on grey), so input faces
      * differ from the SURFACE and SURFACE_RAISED cards, which lie toward the text (owner 2026-12-14). */
-    tok[SEL_GUI_TOKEN_FIELD] = 0;
-    for (sh = 0; sh < 24; sh += 8) {
-        int b = (int)((bg >> sh) & 0xFFu), c = b + (b - (int)((text >> sh) & 0xFFu)) / 10;
-        tok[SEL_GUI_TOKEN_FIELD] |= (uint32_t)(c < 0 ? 0 : c > 255 ? 255 : c) << sh;
-    }
+    tok[SEL_GUI_TOKEN_FIELD] = mui_aa_field_rgb(bg, text);
     /* SURFACE_PRESSED arrives as the MUI FILL pen, but selected rows and pressed buttons keep TEXT ink: OpenMUI's dark FILL (7AA2F7)
      * under its TEXT (A9B1D6) was 1.2:1 (clean-install rig 14). Move it toward the window until TEXT reads on it; it keeps FILL's hue. */
     for (i = 100; i > 0 && !mui_theme_readable(tok[SEL_GUI_TOKEN_TEXT], tok[SEL_GUI_TOKEN_SURFACE_PRESSED]); i -= 5) {
