@@ -52,6 +52,33 @@ void up_metrics(int font_px, up_metrics_t* out) {
     up_metrics_aspect(font_px, 256, out);
 }
 
+int up_aa_ttf_px(int box_rows, int aspect_q8) {
+    int a = aspect_q8 < 256 ? 256 : aspect_q8 > 512 ? 512 : aspect_q8;
+    int px = box_rows * a / 256 * 4 / 5; /* the line box of 1.25 px in square pixels, as aa_text_height measured the TTF before */
+    return px < 1 ? 1 : px;
+}
+
+void up_aa_fit_pixmap(const unsigned char* src, int sw, int sh, int aspect_q8, int max_w, int max_h, unsigned char* dst, int* dw, int* dh) {
+    int a = aspect_q8 < 256 ? 256 : aspect_q8 > 512 ? 512 : aspect_q8;
+    int w = sw < max_w ? sw : max_w, h = (sh * 256 + a - 1) / a, r, x, y;
+    h = h < max_h ? h : max_h;
+    w = w < 0 ? 0 : w;
+    h = h < 0 ? 0 : h;
+    for (r = 0; r < h; r++) {
+        int s0 = r * a, s1 = (r + 1) * a < sh * 256 ? (r + 1) * a : sh * 256; /* source rows of dst row r, in 1/256 rows */
+        for (x = 0; x < w; x++) {
+            long acc = 0;
+            for (y = s0 >> 8; y * 256 < s1; y++) {
+                int lo = y * 256 > s0 ? y * 256 : s0, hi = (y + 1) * 256 < s1 ? (y + 1) * 256 : s1;
+                acc += (long)src[(long)y * sw + x] * (hi - lo);
+            }
+            dst[(long)r * w + x] = (unsigned char)(acc / (s1 - s0));
+        }
+    }
+    *dw = w;
+    *dh = h;
+}
+
 static uint32_t g_aspect_calls;
 
 int up_pixel_aspect_q8(int res_x, int res_y) {

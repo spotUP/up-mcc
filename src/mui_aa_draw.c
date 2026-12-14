@@ -105,7 +105,7 @@ static void tte_free_pixmap(struct TTE_Pixmap* pm) {
 static struct {
     int px, refs;
     APTR font;
-    int cap_top, cap_h; /* the font's "H" ink rows in its pixmap, cap_h 0 = not measured yet (cap_box) */
+    int cap_top, cap_h, cap_aspect; /* the font's "H" ink rows in its fitted pixmap at cap_aspect, cap_h 0 = not measured yet (cap_box) */
 } g_fonts[FONT_SLOTS];
 static int g_missing_logged;
 
@@ -287,6 +287,7 @@ static aa_ctx* g_ctx_list;
 /* I1491a2: the copy inside up-mcc.library. Every class library's contexts live in this one list, so the list and the font cache are
  * one per system. Several application tasks call in, so the list is guarded by one semaphore; the registry is attached directly. */
 #include <exec/semaphores.h>
+#include <exec/memory.h>
 #include <proto/exec.h>
 static struct SignalSemaphore g_list_sem;
 #define LIST_LOCK() ObtainSemaphore(&g_list_sem)
@@ -436,7 +437,9 @@ void aa_setup(Object* obj, aa_ctx* c, const uint32_t* rgb, int n) {
     /* The one antialias gate: theme key font.antialias off (the default) means no TTF font, so AA_PLAIN, and every backend and class
      * measures and draws with the bitmap screen font. ctx_tokens above has resolved the theme (lazy load or MUI theme follow). A change
      * takes effect at the object's next MUIM_Setup (ctx_retheme keeps the backend). */
-    c->font = c->font_px > 0 && mui_font_antialias() ? font_get(c->scr, c->font_px) : NULL;
+    /* Owner 2026-12-14: AA on keeps the AA off layout. c->font_px stays the layout tier and every measure reads the bitmap font; the TTF
+     * is sized to fit that font's rows (up_aa_ttf_px, tall pixels too, so 640x256 gets AA) and aa_plain_font refits it to a tone font. */
+    c->font = mui_font_antialias() ? font_get(c->scr, up_aa_ttf_px((int)_font(obj)->tf_YSize, c->aspect_q8)) : NULL;
     if (c->font == NULL) {
         c->backend = AA_PLAIN;
     } else if (depth >= 15) {
@@ -456,15 +459,21 @@ void aa_setup(Object* obj, aa_ctx* c, const uint32_t* rgb, int n) {
 }
 
 void aa_set_font_px(aa_ctx* c, int px) {
+    /* Kept for ABI 2 (UP_DrawFont). It grew the TTF and font_px, so AA on laid text out larger than AA off; the tone size now comes
+     * from aa_plain_font on every backend and the TTF follows that bitmap font. */
+    (void)c, (void)px;
+}
+
+/* The TTF re-opened at the size that fits the bitmap font this context measures with; the old one kept when the open fails. */
+static void ttf_refit(aa_ctx* c, Object* obj) {
     APTR f;
-    if (c->font == NULL || px == c->font_px || px <= 0) {
+    if (c->font == NULL) {
         return;
     }
-    f = font_get(c->scr, px);
+    f = font_get(c->scr, up_aa_ttf_px((int)aa_plain_textfont(c, obj)->tf_YSize, c->aspect_q8));
     if (f != NULL) {
         font_put(c->font);
         c->font = f;
-        c->font_px = px;
     }
 }
 
@@ -472,10 +481,10 @@ void aa_plain_font(aa_ctx* c, Object* obj, int px, int bold) {
     up_screen_font_t sf;
     struct TextAttr ta;
     struct TextFont* f;
-    if (c->backend != AA_PLAIN || px <= 0) {
+    if (px <= 0) {
         return;
     }
-    c->plain_bold = bold;
+    c->plain_bold = bold; /* every backend: the bitmap tone font is what lays the text out, the TTF only draws inside it */
     if (!up_screen_font(px, &sf) || sf.ysize <= (int)_font(obj)->tf_YSize) {
         return; /* no larger stock size than the MUI font: keep it */
     }
@@ -500,6 +509,7 @@ void aa_plain_font(aa_ctx* c, Object* obj, int px, int bold) {
         }
         c->plain = f;
         aa_log("up-mcc: plain tone font opened\n");
+        ttf_refit(c, obj);
     }
 }
 
@@ -695,47 +705,51 @@ static void plain_text_tc(aa_ctx* c, Object* obj, struct RastPort* rp, int x, in
     FreeBitMap(bm);
 }
 
+/* Layout measures read the bitmap font on every backend (owner 2026-12-14: AA on = AA off layout); the TTF draws inside these boxes. */
 int aa_text_width(aa_ctx* c, Object* obj, const char* str) {
-    int w;
-    struct TTE_Pixmap* pm;
-    if (c->backend == AA_PLAIN) {
-        struct RastPort tmp;
-        InitRastPort(&tmp);
-        SetFont(&tmp, aa_plain_textfont(c, obj));
-        if (c->plain_bold) {
-            SetSoftStyle(&tmp, FSF_BOLD, AskSoftStyle(&tmp));
-        }
-        return (int)TextLength(&tmp, (CONST_STRPTR)str, (ULONG)strlen(str)) + (c->plain_bold ? 1 : 0);
+    struct RastPort tmp;
+    InitRastPort(&tmp);
+    SetFont(&tmp, aa_plain_textfont(c, obj));
+    if (c->plain_bold) {
+        SetSoftStyle(&tmp, FSF_BOLD, AskSoftStyle(&tmp));
     }
-    pm = tte_pixmap(c->font, str, (ULONG)strlen(str));
-    w = pm != NULL ? (int)pm->width : 0;
-    if (pm != NULL) {
-        tte_free_pixmap(pm);
-    }
-    return w;
+    return (int)TextLength(&tmp, (CONST_STRPTR)str, (ULONG)strlen(str)) + (c->plain_bold ? 1 : 0);
 }
 
 int aa_text_height(aa_ctx* c, Object* obj) {
-    return c->backend == AA_PLAIN ? (int)aa_plain_textfont(c, obj)->tf_YSize : c->font_px + c->font_px / 4;
+    return (int)aa_plain_textfont(c, obj)->tf_YSize;
+}
+
+/* The TTF coverage of str fitted into a max_w x max_h box (rows squashed on tall pixels, up_aa_fit_pixmap). AllocVec'd: FreeVec. */
+static UBYTE* ttf_fit(aa_ctx* c, const char* str, int len, int max_w, int max_h, int* w, int* h) {
+    struct TTE_Pixmap* pm = tte_pixmap(c->font, str, (ULONG)len);
+    UBYTE* out = pm != NULL && pm->width > 0 && pm->height > 0 ? (UBYTE*)AllocVec(pm->width * pm->height, MEMF_ANY) : NULL;
+    if (out != NULL) {
+        up_aa_fit_pixmap(pm->data, (int)pm->width, (int)pm->height, c->aspect_q8, max_w, max_h, out, w, h);
+    }
+    if (pm != NULL) {
+        tte_free_pixmap(pm);
+    }
+    return out;
 }
 
 /* The TTF's cap ink: first row and height of an "H" in its pixmap at half coverage, measured once per font slot. */
 static int cap_box(aa_ctx* c, int* top) {
-    int i, slot = -1, py, px, t = -1, b = -1;
-    struct TTE_Pixmap* pm;
+    int i, slot = -1, py, px, t = -1, b = -1, pw = 0, ph = 0;
+    UBYTE* pm;
     for (i = 0; i < FONT_SLOTS; i++) {
         if (g_fonts[i].font == c->font) {
             slot = i;
-            if (g_fonts[i].cap_h > 0) {
+            if (g_fonts[i].cap_h > 0 && g_fonts[i].cap_aspect == c->aspect_q8) {
                 *top = g_fonts[i].cap_top;
                 return g_fonts[i].cap_h;
             }
         }
     }
-    pm = tte_pixmap(c->font, "H", 1);
-    for (py = 0; pm != NULL && py < (int)pm->height; py++) {
-        for (px = 0; px < (int)pm->width; px++) {
-            if (pm->data[(size_t)py * pm->width + px] >= 128) {
+    pm = ttf_fit(c, "H", 1, 0x7FFF, 0x7FFF, &pw, &ph);
+    for (py = 0; pm != NULL && py < ph; py++) {
+        for (px = 0; px < pw; px++) {
+            if (pm[(size_t)py * pw + px] >= 128) {
                 t = t < 0 ? py : t;
                 b = py;
                 break;
@@ -743,7 +757,7 @@ static int cap_box(aa_ctx* c, int* top) {
         }
     }
     if (pm != NULL) {
-        tte_free_pixmap(pm);
+        FreeVec(pm);
     }
     if (t < 0) {
         *top = 0;
@@ -752,6 +766,7 @@ static int cap_box(aa_ctx* c, int* top) {
     if (slot >= 0) {
         g_fonts[slot].cap_top = t;
         g_fonts[slot].cap_h = b - t + 1;
+        g_fonts[slot].cap_aspect = c->aspect_q8;
     }
     *top = t;
     return b - t + 1;
@@ -820,28 +835,28 @@ void aa_text(aa_ctx* c, Object* obj, struct RastPort* rp, int x, int y, const ch
         if (c->backend != AA_PLAIN) {
             /* Unreadable theme pair on a pen screen: the TTF that aa_text_width measures, in the MUI text pen, coverage cut at half (no ramp).
              * Drawing _font(obj) here made wrapped and clipped lines disagree with their measured width and cut words off. */
-            struct TTE_Pixmap* pm = tte_pixmap(c->font, str, (ULONG)len);
-            int py, px;
+            int py, px, pw = 0, ph = 0;
+            UBYTE* pm = ttf_fit(c, str, len, aa_text_width(c, obj, str), aa_text_height(c, obj), &pw, &ph);
             if (pm == NULL) {
                 return;
             }
             SetAPen(rp, (LONG)_dri(obj)->dri_Pens[TEXTPEN]);
-            for (py = 0; py < (int)pm->height; py++) {
-                const UBYTE* row = pm->data + (size_t)py * pm->width;
-                for (px = 0; px < (int)pm->width;) {
+            for (py = 0; py < ph; py++) {
+                const UBYTE* row = pm + (size_t)py * pw;
+                for (px = 0; px < pw;) {
                     int run = px + 1;
                     if (row[px] < 128) {
                         px++;
                         continue;
                     }
-                    while (run < (int)pm->width && row[run] >= 128) {
+                    while (run < pw && row[run] >= 128) {
                         run++;
                     }
                     RectFill(rp, x + px, y + py, x + run - 1, y + py);
                     px = run;
                 }
             }
-            tte_free_pixmap(pm);
+            FreeVec(pm);
             return;
         }
         tf = aa_plain_textfont(c, obj);
@@ -857,7 +872,8 @@ void aa_text(aa_ctx* c, Object* obj, struct RastPort* rp, int x, int y, const ch
         /* font.antialias on: the ttengine coverage composited by aa_ink. Truecolour with cybergraphics: one WriteLUTPixelArray of
          * fg over bg (the whole box, coverage 0 in bg). Otherwise pens: one BltTemplate per shade the screen shows closer than fg and bg,
          * the background left as it is. The aa_ink is per call, so aa_ctx keeps its ABI 2 size and tasks share nothing. */
-        struct TTE_Pixmap* pm = tte_pixmap(c->font, str, (ULONG)len);
+        int pw = 0, ph = 0; /* drawn inside the bitmap layout box: a TTF string wider or taller than it is cropped there */
+        UBYTE* pm = ttf_fit(c, str, len, aa_text_width(c, obj, str), aa_text_height(c, obj), &pw, &ph);
         struct ink_bind b;
         aa_ink_ops ops;
         aa_ink a;
@@ -880,12 +896,12 @@ void aa_text(aa_ctx* c, Object* obj, struct RastPort* rp, int x, int y, const ch
         if (cgx == NULL) {
             fg_pen = ink_nearest_pen(&b, fg);
         }
-        if (!aa_ink_draw(&a, rp, cgx, cgx != NULL, (WORD)x, (WORD)y, pm->data, (WORD)pm->width, (WORD)pm->height, fg_pen, fg, 0, bg)) {
-            (void)aa_ink_draw_plain(&a, rp, (WORD)x, (WORD)y, pm->data, (WORD)pm->width, (WORD)pm->height, fg_pen, 0);
+        if (!aa_ink_draw(&a, rp, cgx, cgx != NULL, (WORD)x, (WORD)y, pm, (WORD)pw, (WORD)ph, fg_pen, fg, 0, bg)) {
+            (void)aa_ink_draw_plain(&a, rp, (WORD)x, (WORD)y, pm, (WORD)pw, (WORD)ph, fg_pen, 0);
         }
         aa_ink_free(&a);
         SetDrMd(rp, drmd);
-        tte_free_pixmap(pm);
+        FreeVec(pm);
     }
 }
 

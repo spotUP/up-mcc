@@ -40,6 +40,12 @@ int up_pad_rows(int px, int aspect_q8);
 /* I949a: pixel aspect (height over width, x 256) from DisplayInfo.Resolution (ticks per pixel): hires PAL non-laced 22x44 gives 512,
  * laced and RTG about 1:1 give 256; clamped to 256..512. up_pixel_aspect_calls counts the calls (sentinel for mui_screen_open). */
 int up_pixel_aspect_q8(int res_x, int res_y);
+/* font.antialias: the TrueType size (square pixels) whose line box (px + px / 4) fits box_rows rows of the bitmap font that lays the text
+ * out, once squashed to rows on a screen of aspect_q8 (tall pixels: 640x256 topaz 8 gives 12). Layout never reads it; at least 1. */
+int up_aa_ttf_px(int box_rows, int aspect_q8);
+/* The TrueType coverage (sw x sh bytes, square pixels) drawn inside the bitmap layout box: rows box-averaged down by aspect_q8 (the tall
+ * pixel face; square pixels: unchanged), then cropped to max_w x max_h. dst holds sw * sh bytes; the result is *dw x *dh, stride *dw. */
+void up_aa_fit_pixmap(const unsigned char* src, int sw, int sh, int aspect_q8, int max_w, int max_h, unsigned char* dst, int* dw, int* dh);
 uint32_t up_pixel_aspect_calls(void);
 typedef struct up_scroller_t {
     int width, radius, min_thumb, min_h; /* min_h: smallest track height, so the bar is never a stub (I685w run 5) */
