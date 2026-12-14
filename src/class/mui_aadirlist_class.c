@@ -1,4 +1,4 @@
-/* UP-Dirlist, UP-Volumelist and UP-Scrmodelist. One Group subclass, three dispatchers over the same data: a UP-List (with its
+/* UP-Dirlist, UP-Volumelist, UP-Scrmodelist and UP-Pubscreenlist. One Group subclass, four dispatchers over the same data: a UP-List (with its
  * UP-Scroller) shows an array of AllocVec'd entries through a row hook. The group answers the MUI 3.8 list ids itself (UP-List has
  * its own UPA_List_* ids), so MUI code that reads MUIA_List_Active or calls MUIM_List_GetEntry works unchanged. */
 
@@ -25,12 +25,12 @@
 
 extern struct Library* MUIMasterBase;
 
-enum { AADL_K_DIR, AADL_K_VOL, AADL_K_MODE };
+enum { AADL_K_DIR, AADL_K_VOL, AADL_K_MODE, AADL_K_PUB };
 
 typedef struct aadl_data {
     Object* list;
     int kind;
-    APTR* ent; /* Dirlist: struct FileInfoBlock*; Volumelist: "Name:"; Scrmodelist: UP_Scrmode* */
+    APTR* ent; /* Dirlist: struct FileInfoBlock*; Volumelist: "Name:"; Pubscreenlist: "Name"; Scrmodelist: UP_Scrmode* */
     LONG n, cap, active, dbl;
     struct Hook hook; /* UPA_List_RowHook (Dirlist: UPA_List_CellHook): the entry text (h_Data is this data) */
     /* Dirlist */
@@ -43,7 +43,7 @@ typedef struct aadl_data {
     char size[12], date[2 * LEN_DATSTRING + 1]; /* Dirlist size and date cells */
 } aadl_data;
 
-static struct MUI_CustomClass *g_dirlist_class, *g_volumelist_class, *g_scrmodelist_class;
+static struct MUI_CustomClass *g_dirlist_class, *g_volumelist_class, *g_scrmodelist_class, *g_pubscreenlist_class;
 
 static void aadl_clear(aadl_data* d) {
     LONG i;
@@ -172,6 +172,21 @@ static void aadl_read_vol(aadl_data* d) {
     UnLockDosList(LDF_VOLUMES | LDF_ASSIGNS | LDF_READ);
 }
 
+/* Public screen names, read under the pubscreen list lock like UP-Popscreen. */
+static void aadl_read_pub(aadl_data* d) {
+    struct List* l = LockPubScreenList();
+    struct Node* n;
+    if (l == NULL) {
+        return;
+    }
+    for (n = l->lh_Head; n->ln_Succ != NULL; n = n->ln_Succ) {
+        if (n->ln_Name != NULL) {
+            aadl_add(d, n->ln_Name, strlen(n->ln_Name) + 1);
+        }
+    }
+    UnlockPubScreenList();
+}
+
 static void aadl_read_mode(aadl_data* d) {
     ULONG id = INVALID_ID;
     struct NameInfo ni;
@@ -193,6 +208,8 @@ static void aadl_reread(Object* obj, aadl_data* d) {
         aadl_read_dir(obj, d);
     } else if (d->kind == AADL_K_VOL) {
         aadl_read_vol(d);
+    } else if (d->kind == AADL_K_PUB) {
+        aadl_read_pub(d);
     } else {
         aadl_read_mode(d);
     }
@@ -244,7 +261,7 @@ static const char* aadl_row(struct Hook* hook, Object* obj, UP_ListCell* cell) {
         return "";
     }
     e = d->ent[cell->row];
-    if (d->kind == AADL_K_VOL) {
+    if (d->kind == AADL_K_VOL || d->kind == AADL_K_PUB) {
         return (const char*)e;
     }
     if (d->kind == AADL_K_MODE) {
@@ -377,6 +394,7 @@ static ULONG aadl_get(struct IClass* cl, Object* obj, struct opGet* msg) {
     case MUIA_List_Entries: *s = (ULONG)d->n; return TRUE;
     case MUIA_Listview_DoubleClick: *s = (ULONG)d->dbl; return TRUE;
     case UPA_Scrmodelist_ModeID: *s = d->kind == AADL_K_MODE && d->active >= 0 ? ((UP_Scrmode*)d->ent[d->active])->id : (ULONG)INVALID_ID; return TRUE;
+    case MUIA_Pubscreenlist_Selection: *s = (ULONG)(uintptr_t)(d->kind == AADL_K_PUB && d->active >= 0 ? (STRPTR)d->ent[d->active] : NULL); return TRUE;
     }
     if (d->kind == AADL_K_DIR) {
         switch (msg->opg_AttrID) {
@@ -422,8 +440,8 @@ static ULONG aadl_dispatch_c(struct IClass* cl, Object* obj, Msg msg, int kind) 
         *m->entry = pos >= 0 && pos < d->n ? d->ent[pos] : NULL;
         return (ULONG)(uintptr_t)*m->entry;
     }
-    case MUIM_Dirlist_ReRead:
-        if (kind == AADL_K_DIR) {
+    case MUIM_Dirlist_ReRead: /* Pubscreenlist too: screens come and go */
+        if (kind == AADL_K_DIR || kind == AADL_K_PUB) {
             aadl_reread(obj, INST_DATA(cl, obj));
         }
         return 0;
@@ -440,13 +458,18 @@ static ULONG __attribute__((used)) aavolumelist_dispatch_c(struct IClass* cl, Ob
 static ULONG __attribute__((used)) aascrmodelist_dispatch_c(struct IClass* cl, Object* obj, Msg msg) {
     return aadl_dispatch_c(cl, obj, msg, AADL_K_MODE);
 }
+static ULONG __attribute__((used)) aapubscreenlist_dispatch_c(struct IClass* cl, Object* obj, Msg msg) {
+    return aadl_dispatch_c(cl, obj, msg, AADL_K_PUB);
+}
 
 extern ULONG aadirlist_dispatch(void);
 extern ULONG aavolumelist_dispatch(void);
 extern ULONG aascrmodelist_dispatch(void);
+extern ULONG aapubscreenlist_dispatch(void);
 const struct aa_class_desc aadirlist_class_desc = {MUIC_Group, sizeof(aadl_data), aadirlist_dispatch, &g_dirlist_class};
 const struct aa_class_desc aavolumelist_class_desc = {MUIC_Group, sizeof(aadl_data), aavolumelist_dispatch, &g_volumelist_class};
 const struct aa_class_desc aascrmodelist_class_desc = {MUIC_Group, sizeof(aadl_data), aascrmodelist_dispatch, &g_scrmodelist_class};
+const struct aa_class_desc aapubscreenlist_class_desc = {MUIC_Group, sizeof(aadl_data), aapubscreenlist_dispatch, &g_pubscreenlist_class};
 __asm__(".section .text._aadirlist_dispatch,\"ax\"\n.even\n.globl _aadirlist_dispatch\n_aadirlist_dispatch:\n"
         "\tmove.l a1,-(sp)\n\tmove.l a2,-(sp)\n\tmove.l a0,-(sp)\n"
         "\tjbsr _aadirlist_dispatch_c\n\tlea 12(sp),sp\n\trts\n.text\n"
@@ -455,7 +478,10 @@ __asm__(".section .text._aadirlist_dispatch,\"ax\"\n.even\n.globl _aadirlist_dis
         "\tjbsr _aavolumelist_dispatch_c\n\tlea 12(sp),sp\n\trts\n.text\n"
         ".section .text._aascrmodelist_dispatch,\"ax\"\n.even\n.globl _aascrmodelist_dispatch\n_aascrmodelist_dispatch:\n"
         "\tmove.l a1,-(sp)\n\tmove.l a2,-(sp)\n\tmove.l a0,-(sp)\n"
-        "\tjbsr _aascrmodelist_dispatch_c\n\tlea 12(sp),sp\n\trts\n.text\n");
+        "\tjbsr _aascrmodelist_dispatch_c\n\tlea 12(sp),sp\n\trts\n.text\n"
+        ".section .text._aapubscreenlist_dispatch,\"ax\"\n.even\n.globl _aapubscreenlist_dispatch\n_aapubscreenlist_dispatch:\n"
+        "\tmove.l a1,-(sp)\n\tmove.l a2,-(sp)\n\tmove.l a0,-(sp)\n"
+        "\tjbsr _aapubscreenlist_dispatch_c\n\tlea 12(sp),sp\n\trts\n.text\n");
 
 static Object* aadl_make(struct MUI_CustomClass** slot, const struct aa_class_desc* desc, const struct TagItem* tags) {
     if (*slot == NULL) {
@@ -479,10 +505,14 @@ Object* UP_NewScrmodelist(const struct TagItem* tags) {
     return aadl_make(&g_scrmodelist_class, &aascrmodelist_class_desc, tags);
 }
 
+Object* UP_NewPubscreenlist(const struct TagItem* tags) {
+    return aadl_make(&g_pubscreenlist_class, &aapubscreenlist_class_desc, tags);
+}
+
 void mui_aadirlist_class_free(void) {
-    struct MUI_CustomClass** slot[3] = {&g_dirlist_class, &g_volumelist_class, &g_scrmodelist_class};
+    struct MUI_CustomClass** slot[4] = {&g_dirlist_class, &g_volumelist_class, &g_scrmodelist_class, &g_pubscreenlist_class};
     int i;
-    for (i = 0; i < 3; i++) {
+    for (i = 0; i < 4; i++) {
         if (*slot[i] != NULL) {
             MUI_DeleteCustomClass(*slot[i]);
             *slot[i] = NULL;
