@@ -680,7 +680,7 @@ static int demo_body(int argc, char** argv) {
                             DoMethod(m[4], MUIM_Notify, MUIA_Selected, FALSE, (ULONG)c, 3, MUIM_Set, MUIA_TheBar_RemoveSpacers, 0UL);
                         }
                         /* Enable Paste (ID 13) while Grid disables bar d: Paste stays grey, turns on when Grid goes off */
-                        if (m[5] != NULL) DoMethod(m[5], MUIM_Notify, MUIA_Pressed, FALSE, (ULONG)d, 4, MUIM_TheBar_SetAttr, 13UL, MUIA_Disabled, FALSE);
+                        if (m[5] != NULL) DoMethod(m[5], MUIM_Notify, MUIA_Pressed, FALSE, (ULONG)d, 4, MUIM_TheBar_SetAttr, 13UL, MUIV_TheBar_Attr_Disabled, FALSE);
                         f = box(FALSE, box(TRUE, m[0], m[1], m[2], NULL, NULL, NULL), box(TRUE, m[3], m[4], m[5], NULL, NULL, NULL), NULL, NULL, NULL, NULL); /* two rows: six in one passed 800 wide */
                     }
                     /* Two rows: the tree and the lists above, the bars and their buttons below. In one row with the bars the minimum widths
