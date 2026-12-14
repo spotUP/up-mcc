@@ -3,6 +3,7 @@
 ## Unreleased
 
 - New classes UP-Calendar.mcc (month grid, MUIA_Calendar_* ids), UP-Clock.mcc (digital clock, MUIA_Clock_* ids and MUIM_Clock_OffsetFromTime), UP-Colorring.mcc (hue ring that takes the MUIA_Coloradjust_* ids) and UP-Imagebrowser.mcc (drawer list beside an image preview). The package now holds seventy-seven classes. UP-Demo mode 52 creates all four and prints a line on each key notify.
+- New classes UP-Textinput.mcc and UP-Textinputscroll.mcc (MUIA_Textinput_* ids over UP-Field and UP-Textarea), UP-Argstring.mcc (UP-Field alias) and UP-Calltips.mcc (borderless tip window with MUIM_Calltips_SetRectangle, ParentShow and ParentHide). The package now holds eighty-five classes. UP-Demo CASE 61 creates all four and prints the contents notifies and the tip state.
 
 ## v5.0.0 - 2026-12-14
 
