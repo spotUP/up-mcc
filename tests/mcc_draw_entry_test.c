@@ -37,6 +37,10 @@ void aa_log(const char* fmt, ...) {
     (void)fmt;
     g_logs++;
 }
+const uint32_t* up_theme_obj_tokens(void* obj) {
+    (void)obj;
+    return NULL;
+}
 void aa_setup(Object* obj, aa_ctx* c, const uint32_t* rgb, int n) {
     rec(F_SETUP, c);
     g_rec.obj = obj;
