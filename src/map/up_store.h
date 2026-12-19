@@ -18,7 +18,9 @@ int up_registry_attach(void* key, void* obj, void* app, void* hook);
 int up_registry_detach(void* key); /* 0, or -1 when key is not attached */
 uint32_t up_registry_count(void);
 typedef void (*up_registry_visit)(void* user, void* key, void* obj, void* app, void* hook);
-/* Calls fn for every node with the registry locked; fn must not attach or detach. */
+/* Calls fn for every node, oldest first, with the registry locked; fn must not attach or detach. The order is part of the contract:
+ * children attach before their parents, so a parent is recoloured last and what it paints over its children (the size grip of a root
+ * UP-Panel) stays on top. */
 void up_registry_each(up_registry_visit fn, void* user);
 void up_registry_init(void); /* library open: sets up the lock */
 /* Library open (lib/support_lib.c): up_registry_init plus arming the lazy theme load. NO file I/O here (LibInit runs inside

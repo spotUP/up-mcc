@@ -101,7 +101,7 @@ void up_store_lazy_cancel(void) {
 }
 
 int up_registry_attach(void* key, void* obj, void* app, void* hook) {
-    up_node* n;
+    up_node *n, **p;
     if (key == NULL || hook == NULL) {
         return -1;
     }
@@ -114,8 +114,11 @@ int up_registry_attach(void* key, void* obj, void* app, void* hook) {
     n->app = app;
     n->hook = hook;
     lock();
-    n->next = g_nodes;
-    g_nodes = n;
+    /* at the tail: a group attaches after its children, and a recolour must reach it after them too (up_registry_each) */
+    for (p = &g_nodes; *p != NULL; p = &(*p)->next) {
+    }
+    n->next = NULL;
+    *p = n;
     g_node_count++;
     unlock();
     return 0;

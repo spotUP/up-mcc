@@ -418,6 +418,7 @@ static void ctx_tokens(aa_ctx* c) {
 }
 
 void aa_setup(Object* obj, aa_ctx* c, const uint32_t* rgb, int n) {
+    aa_ctx** p;
     int i, depth;
     if (c->linked) {
         ctx_unlink(c);
@@ -425,8 +426,11 @@ void aa_setup(Object* obj, aa_ctx* c, const uint32_t* rgb, int n) {
     memset(c, 0, sizeof *c);
     c->obj = obj;
     LIST_LOCK();
-    c->next = g_ctx_list;
-    g_ctx_list = c;
+    /* at the tail, children before parents: aa_retheme_all redraws in this order (as up_registry_each does) */
+    for (p = &g_ctx_list; *p != NULL; p = &(*p)->next) {
+    }
+    c->next = NULL;
+    *p = c;
     c->linked = 1;
     LIST_UNLOCK();
 #if defined(UP_CLASS_LIBRARY) || defined(UP_DRAW_LIBRARY)

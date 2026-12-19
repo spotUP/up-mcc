@@ -46,8 +46,8 @@ void aa_redraw(Object* obj, ULONG flags) {
         GetAttr(MUIA_Window_RootObject, _win(obj), &root);
     }
     if (!aa_live(obj) || (Object*)(uintptr_t)root == obj) {
-        /* a window root has no parent to stick out of, and a root UP-Panel also paints the window margin around its box: clipped to
-         * the box, a recolour lost the size grip, which lies in that margin */
+        /* a window root has no parent to stick out of, and a root UP-Panel places its size grip by the window's edge, not by its
+         * own box: a clip to the box could cut it */
         MUI_Redraw(obj, flags);
         return;
     }

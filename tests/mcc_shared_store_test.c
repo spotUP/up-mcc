@@ -36,6 +36,15 @@ static int h_detach(void* key) {
 }
 static const up_store_ops g_lib_ops = {h_tokens, h_set, h_attach, h_detach, NULL, NULL};
 
+/* the registry walk: the order in which the keys were attached */
+static void note_key(void* user, void* key, void* obj, void* app, void* hook) {
+    void*** at = (void***)user;
+    (void)obj;
+    (void)app;
+    (void)hook;
+    *(*at)++ = key;
+}
+
 int main(void) {
     up_store_client a, b;
     uint32_t known[SEL_GUI_TOKEN_COUNT];
@@ -56,6 +65,11 @@ int main(void) {
     CHECK(up_store_client_attach(&a, &obj_a, &obj_a, &app, &hook) == 0, "attach from A refused");
     CHECK(up_store_client_attach(&b, &obj_b, &obj_b, &app, &hook) == 0, "attach from B refused");
     CHECK(UP_ThemeObjects() == base + 2, "registry count %lu, wanted %lu", (unsigned long)UP_ThemeObjects(), (unsigned long)(base + 2));
+    /* children attach before their parents and must be recoloured before them (size grip of a root UP-Panel) */
+    void *seen[8] = {NULL}, **at = seen;
+    CHECK(base + 2 <= 8, "registry not empty at the start");
+    up_registry_each(note_key, &at);
+    CHECK(seen[base] == &obj_a && seen[base + 1] == &obj_b, "registry walk is not oldest first");
     CHECK(up_store_client_detach(&a, &obj_a) == 0, "detach A refused");
     CHECK(UP_ThemeObjects() == base + 1, "registry count after detach %lu", (unsigned long)UP_ThemeObjects());
     CHECK(up_store_client_detach(&b, &obj_b) == 0, "detach B refused");
