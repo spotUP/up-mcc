@@ -33,6 +33,13 @@ int main(void) {
     CHECK(mui_theme_distinct_pen(pal, 16, 4, 0x3E3E4A, NULL, 0, 0xa9b1d6) == 4, "nothing to avoid: the pen itself");
     CHECK(mui_theme_distinct_pen(pal, 16, 16, 0x3E3E4A, rest, 3, 0xa9b1d6) == -1, "pen out of range: -1");
     CHECK(mui_theme_distinct_pen(NULL, 16, 4, 0x3E3E4A, rest, 3, 0xa9b1d6) == -1, "no palette: -1");
+    {
+        static const uint32_t light[3] = {0xF9F9FB, 0xDCDCE2, 0xEDEDF0};
+        uint32_t rgb = mui_theme_distinct_rgb(0xD8D8E0, light, 3, 0x1E1E24);
+        CHECK(rgb == 0xD4D4DC, "Light: PRESSED moves one step towards the text, away from the hover face");
+        CHECK(mui_theme_distinct_rgb(0x3E3E4A, near_rest, 0, 0xa9b1d6) == 0x3E3E4A, "nothing to avoid: the wanted colour");
+        CHECK(mui_theme_distinct_rgb(0x3d4052, near_rest, 1, 0x3d4052) == 0x3d4052, "text on its own colour: ends, wanted colour");
+    }
     if (fails == 0) {
         printf("mui_statepen_test: OK\n");
     }

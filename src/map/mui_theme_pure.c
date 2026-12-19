@@ -181,6 +181,20 @@ int mui_theme_distinct_pen(const uint32_t* pen_rgb, uint32_t n, int pen, uint32_
     return best;
 }
 
+uint32_t mui_theme_distinct_rgb(uint32_t want_rgb, const uint32_t* avoid_rgb, uint32_t n_avoid, uint32_t text_rgb) {
+    uint32_t rgb = want_rgb;
+    while (!face_apart(rgb, avoid_rgb, n_avoid) && rgb != text_rgb) {
+        uint32_t next = 0;
+        for (int sh = 0; sh <= 16; sh += 8) {
+            uint32_t x = (rgb >> sh) & 0xFFu, t = (text_rgb >> sh) & 0xFFu;
+            x = x > t ? (x - t > 4 ? x - 4 : t) : (t - x > 4 ? x + 4 : t);
+            next |= x << sh;
+        }
+        rgb = next;
+    }
+    return mui_theme_readable(text_rgb, rgb) ? rgb : want_rgb;
+}
+
 uint32_t mui_theme_applied(void) {
     uint32_t n = 0;
     for (int i = 0; i < MUI_TH_COUNT; i++) {

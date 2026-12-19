@@ -302,14 +302,16 @@ static void aapanel_show(aapanel_data* d, Object* obj, int show) {
     d->hooked = show;
 }
 
+static uint32_t aapanel_theme_face(const aapanel_data* d, const uint32_t* tok) {
+    return tok != NULL ? mui_aa_panel_rgb(tok, d->role) : 0;
+}
+
 static ULONG aapanel_setup(struct IClass* cl, Object* obj, Msg msg) {
     aapanel_data* d = INST_DATA(cl, obj);
     /* ledger 1786: the role colour of this app's theme as the group background (no theme: MUI's). Set before the super setup so
-     * MUI resolves it with the rest. shortcut: a live switch to a non-Up-Rough theme keeps the last theme background. */
+     * MUI resolves it with the rest; UPM_Theme_Face renews it while the panel is open. */
     const uint32_t* tok = mui_theme_obj_tokens(obj);
-    if (tok != NULL) {
-        aa_theme_bg(obj, &d->bg, mui_aa_panel_rgb(tok, d->role));
-    }
+    aa_theme_bg(obj, &d->bg, tok, aapanel_theme_face(d, tok));
     if (!DoSuperMethodA(cl, obj, msg)) {
         return FALSE;
     }
@@ -626,6 +628,14 @@ static ULONG __attribute__((used)) aapanel_dispatch_c(struct IClass* cl, Object*
             SetAttrs(d->inner, MUIA_Group_ActivePage, ap->ti_Data, TAG_DONE);
         }
         break;
+    }
+    case UPM_Theme_Face: {
+        aapanel_data* d = INST_DATA(cl, obj);
+        const uint32_t* tok = mui_theme_obj_tokens(obj);
+        if (aa_bg_next(&d->bg, tok, aapanel_theme_face(d, tok))) {
+            aa_bg_set(obj, &d->bg);
+        }
+        return 0;
     }
     case MUIM_Setup:
         return aapanel_setup(cl, obj, msg);

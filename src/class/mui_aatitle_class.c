@@ -36,11 +36,9 @@ static ULONG aatitle_setup(struct IClass* cl, Object* obj, Msg msg) {
     aatitle_data* d = INST_DATA(cl, obj);
     /* OpenMUI's Group paints the gaps between the captions with the object's background whatever MUIA_FillArea says, so the
      * background is the SURFACE paper of this app's theme (ledger 1786: set here, where the object knows its app; no theme: MUI's).
-     * shortcut: a live switch to a non-Up-Rough theme keeps the last theme background; upgrade if MUI's default can be restored. */
+     * UPM_Theme_Face renews it while the row is open. */
     const uint32_t* tok = mui_theme_obj_tokens(obj);
-    if (tok != NULL) {
-        aa_theme_bg(obj, &d->bg, tok[SEL_GUI_TOKEN_SURFACE]);
-    }
+    aa_theme_bg(obj, &d->bg, tok, tok != NULL ? tok[SEL_GUI_TOKEN_SURFACE] : 0);
     if (!DoSuperMethodA(cl, obj, msg)) {
         return FALSE;
     }
@@ -121,6 +119,14 @@ static ULONG __attribute__((used)) aatitle_dispatch_c(struct IClass* cl, Object*
         return aatitle_setup(cl, obj, msg);
     case MUIM_Cleanup:
         return aatitle_cleanup(cl, obj, msg);
+    case UPM_Theme_Face: {
+        aatitle_data* d = INST_DATA(cl, obj);
+        const uint32_t* tok = mui_theme_obj_tokens(obj);
+        if (aa_bg_next(&d->bg, tok, tok != NULL ? tok[SEL_GUI_TOKEN_SURFACE] : 0)) {
+            aa_bg_set(obj, &d->bg);
+        }
+        return 0;
+    }
     case OM_GET: { /* the captions (UP-Text) erase in the role colour of the panel above them: this row is a SURFACE panel to them */
         struct opGet* og = (struct opGet*)msg;
         if (og->opg_AttrID == UPA_Panel_Role) {

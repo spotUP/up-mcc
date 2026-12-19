@@ -4,6 +4,9 @@
 
 - The UP-MCC page in MUI's and OpenMUI's preferences undoes your changes on Cancel. Before, MUI 5 kept them, because it saved the theme as soon as the page was left.
 - Test on that page shows the colours and the corner radius in every open UP- program without saving them; Cancel brings the saved look back. The antialiased text checkbox shows its effect after Use or Save.
+- A theme change while a program is open also recolours the panel, title row and window faces, and turning the theme off gives them MUI's window background back. Before, they kept the old colours until the window was opened again.
+- On screens with up to 256 colours a theme change in an open program no longer gives hovered and pressed faces a foreign colour (purple or dark blue was seen) or another grey than a fresh start gives.
+- up-mcc.library reports version 5.1 when it is loaded. It reported 5.0 before.
 - The page is narrower, so its own controls fit a 640 pixel wide screen. MUI 5's preferences window can still be wider than such a screen.
 - UP-Demo: the CASE windows are no longer blank or cut off at the bottom on MUI 5. They have no title bar now.
 - `UP_ThemeSetTokens(NULL, 0)` makes the UP- objects follow the MUI palette until the next `UP_ThemeReload`.

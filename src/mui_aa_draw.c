@@ -225,24 +225,46 @@ static LONG aa_pen(aa_ctx* c, uint32_t rgb);
  * (mui_theme_distinct_pen). */
 static LONG aa_state_pen(aa_ctx* c, uint32_t rgb, LONG pen) {
     static const int rest[4] = {SEL_GUI_TOKEN_SURFACE, SEL_GUI_TOKEN_SURFACE_RAISED, SEL_GUI_TOKEN_SURFACE_HOVER, SEL_GUI_TOKEN_FIELD};
-    uint32_t pal[256], avoid[4], text = c->tok[SEL_GUI_TOKEN_TEXT];
+    uint32_t pal[256], avoid[4], near_rgb, text = c->tok[SEL_GUI_TOKEN_TEXT];
     ULONG v[3];
     LONG p;
     int n = c->cm->Count < 256 ? (int)c->cm->Count : 256, i, na = 0, pick;
     if (pen < 0 || pen >= n) {
         return pen;
     }
+    /* The resting faces and the text take their pens first: a new pen changes the colour of its palette entry. Read before that, the
+     * entry still held the colour of its last owner, and a Cancel of the prefs page gave PRESSED a purple pen. */
+    for (i = 0; i < 4; i++) {
+        if (c->tok[rest[i]] != rgb) { /* a token equal to rgb would recurse for ever */
+            (void)aa_pen(c, c->tok[rest[i]]);
+        }
+    }
+    if (text != rgb) {
+        (void)aa_pen(c, text);
+    }
     for (i = 0; i < n; i++) {
         GetRGB32(c->cm, (ULONG)i, 1, v);
         pal[i] = ((v[0] >> 8) & 0xFF0000u) | ((v[1] >> 16) & 0xFF00u) | (v[2] >> 24);
     }
     for (i = 0; i < 4; i++) {
-        if (c->tok[rest[i]] != rgb && (p = aa_pen(c, c->tok[rest[i]])) >= 0 && p < n) { /* a token equal to rgb would recurse for ever */
+        if (c->tok[rest[i]] != rgb && (p = aa_pen(c, c->tok[rest[i]])) >= 0 && p < n) {
             avoid[na++] = pal[p];
         }
     }
     if (text != rgb && (p = aa_pen(c, text)) >= 0 && p < n) {
         text = pal[p]; /* the colour the text really gets */
+    }
+    near_rgb = mui_theme_distinct_rgb(rgb, avoid, (uint32_t)na, text);
+    if (near_rgb != rgb && (p = obtain(c->cm, near_rgb)) >= 0) {
+        if (p < n) {
+            GetRGB32(c->cm, (ULONG)p, 1, v);
+            pal[p] = ((v[0] >> 8) & 0xFF0000u) | ((v[1] >> 16) & 0xFF00u) | (v[2] >> 24);
+            if (mui_theme_readable(text, pal[p]) && mui_theme_distinct_pen(pal, (uint32_t)n, (int)p, rgb, avoid, (uint32_t)na, text) == (int)p) {
+                ReleasePen(c->cm, (ULONG)pen);
+                return p;
+            }
+        }
+        ReleasePen(c->cm, (ULONG)p);
     }
     pick = mui_theme_distinct_pen(pal, (uint32_t)n, (int)pen, rgb, avoid, (uint32_t)na, text);
     if (pick < 0 || pal[pick] == pal[pen] || (p = obtain(c->cm, pal[pick])) < 0) {
@@ -941,11 +963,32 @@ static void ctx_release_pens(aa_ctx* c) {
     c->npens = 0;
 }
 
+/* A recolour reaches the objects of a program one by one. On a screen with few free pens the first ones then found the pens still
+ * held by the others in the old colours, and Cancel brought the theme back in other greys. So the first one releases the old pens of
+ * all objects of its program. The others hold none when their turn comes, so the list is walked once per recolour. Called with the
+ * list locked (retheme_hook_fn); other programs release theirs on their own task. */
+static void ctx_release_app_pens(const aa_ctx* c) {
+    aa_ctx* o;
+    for (o = g_ctx_list; o != NULL; o = o->next) {
+        if (o != c && o->npens > 0 && o->cm == c->cm && _app(o->obj) == _app(c->obj) && memcmp(o->tok, c->tok, sizeof o->tok) != 0) {
+            ctx_release_pens(o);
+        }
+    }
+}
+
 static void ctx_retheme(aa_ctx* c) {
+    int had = c->npens;
     ctx_release_pens(c);
     ctx_tokens(c);
+    if (had > 0) {
+        ctx_release_app_pens(c);
+    }
     c->bg_rgb = ctx_bg(c);
     if (aa_live(c->obj)) {
+        /* the faces MUI paints (MUIA_Background of UP-Panel, UP-Title, the window root) belong to the classes; others ignore the method */
+        DoMethod(_app(c->obj), UPM_Theme_Face);
+        DoMethod(_win(c->obj), UPM_Theme_Face);
+        DoMethod(c->obj, UPM_Theme_Face);
         aa_redraw(c->obj, MADF_DRAWOBJECT);
     }
 }

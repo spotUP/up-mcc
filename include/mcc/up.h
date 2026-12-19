@@ -806,6 +806,7 @@ enum { UPV_Panel_Role_Panel, UPV_Panel_Role_Surface, UPV_Panel_Role_Raised, UPV_
 #define UPV_Panel_KeepSpacing 0x55505331UL
 
 /* Shared: tooltip (private to the package) */
+#define UPM_Theme_Face UP_TAG(UP_CLS_SHARED, 0x34) /* method: the theme changed, renew the MUIA_Background the class set. Internal, sent to an open object, its window and its application */
 #define UPM_Shared_Fire UP_TAG(UP_CLS_SHARED, 0x31) /* private method the timer node sends to the owner */
 #define UPA_Shared_Side UP_TAG(UP_CLS_SHARED, 0x32) /* I/S: preferred side, MUI_AA_TIP_* */
 /* UPA_Shared_Origin

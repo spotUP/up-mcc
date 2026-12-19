@@ -62,6 +62,10 @@ int mui_theme_pick_pen(const uint32_t* pen_rgb, uint32_t n, const uint32_t* toke
  * pen_rgb: the n screen pen colours, index = pen number. */
 #define MUI_THEME_FACE_STEP 16 /* sum of the R, G, B differences; half the designed SURFACE_HOVER to SURFACE_PRESSED step (32) */
 int mui_theme_distinct_pen(const uint32_t* pen_rgb, uint32_t n, int pen, uint32_t want_rgb, const uint32_t* avoid_rgb, uint32_t n_avoid, uint32_t text_rgb);
+/* The colour to ask the screen for when want_rgb is no visible step away from the avoid colours: want_rgb moved towards text_rgb until
+ * it is. It depends on the theme only, not on what other programs left in the palette. want_rgb itself when text_rgb would not be
+ * readable on the result. */
+uint32_t mui_theme_distinct_rgb(uint32_t want_rgb, const uint32_t* avoid_rgb, uint32_t n_avoid, uint32_t text_rgb);
 /* I676: the desktop theme file format (txt_theme_parse, the one parser) read over *t once at window open. env_path (Amiga
  * ENV:Selecta/theme, written by Amarchy) is applied first, then arg_path (--theme <file>) over it, so --theme wins token by
  * token. A NULL, missing, unreadable or malformed file leaves *t exactly as it was (no error dialog; a note on stderr for a

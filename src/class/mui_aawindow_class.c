@@ -2,7 +2,9 @@
  * UP-Window gives its root object the theme window background (MUI_TH_WINDOW: SEL_GUI_TOKEN_BACKGROUND) at OM_NEW and when
  * MUIA_Window_RootObject is set. UP-Application does the same for every window it gets (MUIA_Application_Window at OM_NEW,
  * OM_ADDMEMBER later). UPA_Window_Themed / UPA_Application_Themed FALSE turn it off. Every other attribute is MUI's own.
- * shortcut: no live retheme of a background already set and no check for a background the application gave the root itself;
+ * A recolour while a window is open comes as UPM_Theme_Face from the UP- objects in it (mui_aa_draw.c ctx_retheme), so a window
+ * with no UP- object in it keeps its face until it opens again.
+ * shortcut: no check for a background the application gave the root itself;
  * upgrade when an app mixes its own root backgrounds with UP-Window. */
 #include <mcc/up.h>
 #include "mui_aa_class.h"
@@ -30,11 +32,24 @@ static struct MUI_CustomClass* g_application_class;
 /* the theme window background on a window's root object. Ledger 1786: the tokens come from the window's own app
  * (mui_theme_obj_tokens): before the window is in an application only the user theme is known, so an UP-Window themes its root
  * again when it opens, when its app's OpenMUI theme is readable. */
+static uint32_t aawindow_face(const uint32_t* tok) {
+    return tok != NULL ? tok[SEL_GUI_TOKEN_BACKGROUND] : 0; /* MUI_TH_WINDOW's face */
+}
+
 static void aawindow_theme_root(Object* root, const uint32_t* tok, aa_bg* bg) {
-    if (root == NULL || tok == NULL) { /* no theme: MUI's window background */
-        return;
+    if (root != NULL) {
+        aa_theme_bg(root, bg, tok, aawindow_face(tok));
     }
-    aa_theme_bg(root, bg, tok[SEL_GUI_TOKEN_BACKGROUND]); /* MUI_TH_WINDOW's face */
+}
+
+/* UPM_Theme_Face: bg has moved on, the open window's root follows. A root UP-Panel or UP-Title renews its own face. */
+static void aawindow_renew(Object* win, const aa_bg* bg) {
+    Object* root = NULL;
+    ULONG self = 0;
+    GetAttr(MUIA_Window_RootObject, win, (ULONG*)&root);
+    if (root != NULL && !(GetAttr(UPA_Panel_Self, root, &self) && (Object*)(uintptr_t)self == root)) {
+        aa_bg_set(root, bg);
+    }
 }
 
 static void aawindow_theme_window(Object* win, aa_bg* bg) {
@@ -100,6 +115,14 @@ static ULONG __attribute__((used)) aawindow_dispatch_c(struct IClass* cl, Object
         return aawindow_set(cl, obj, (struct opSet*)msg);
     case OM_GET:
         return aawindow_get(cl, obj, (struct opGet*)msg);
+    case UPM_Theme_Face: {
+        aawindow_data* d = INST_DATA(cl, obj);
+        const uint32_t* tok = mui_theme_obj_tokens(obj);
+        if (d->themed && aa_bg_next(&d->bg, tok, aawindow_face(tok))) {
+            aawindow_renew(obj, &d->bg);
+        }
+        return 0;
+    }
     }
     return DoSuperMethodA(cl, obj, msg);
 }
@@ -156,6 +179,20 @@ static ULONG __attribute__((used)) aaapplication_dispatch_c(struct IClass* cl, O
             aawindow_theme_window(((struct opMember*)msg)->opam_Object, &((aawindow_data*)INST_DATA(cl, obj))->bg);
         }
         return rc;
+    case UPM_Theme_Face: {
+        const uint32_t* tok = mui_theme_obj_tokens(obj);
+        d = INST_DATA(cl, obj);
+        if (d->themed && aa_bg_next(&d->bg, tok, aawindow_face(tok))) { /* one face for all its windows: renew them together */
+            struct List* list = NULL;
+            Object *state, *win;
+            GetAttr(MUIA_Application_WindowList, obj, (ULONG*)&list);
+            state = list != NULL ? (Object*)list->lh_Head : NULL;
+            while (state != NULL && (win = NextObject(&state)) != NULL) {
+                aawindow_renew(win, &d->bg);
+            }
+        }
+        return 0;
+    }
     }
     return DoSuperMethodA(cl, obj, msg);
 }

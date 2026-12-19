@@ -115,22 +115,21 @@ static inline int aa_grow(void** arr, LONG* cap, LONG need, ULONG size) {
 #include <string.h>
 #include <clib/alib_protos.h> /* DoMethod: no IntuitionBase here, classheader.c declares its own */
 
-typedef struct aa_bg {
-    char spec[2][40];
-    UBYTE cur; /* 0: never set; 1 or 2: spec[cur - 1] is the one MUI holds */
-} aa_bg;
+#include "mui_aa_bg.h"
 
-void mui_theme_bg_spec(uint32_t rgb, char* out, size_t cap);
-
-static inline void aa_theme_bg(Object* obj, aa_bg* b, uint32_t rgb) {
-    char spec[40];
-    mui_theme_bg_spec(rgb, spec, sizeof spec);
-    if (b->cur == 0 || strcmp(spec, b->spec[b->cur - 1]) != 0) {
-        b->cur = b->cur == 1 ? 2 : 1;
-        strcpy(b->spec[b->cur - 1], spec);
-    }
-    struct TagItem t[] = {{MUIA_Background, (ULONG)(uintptr_t)b->spec[b->cur - 1]}, {TAG_DONE, 0}};
+/* Gives obj the face b is at. shortcut: without a theme that is MUI's window background, which an object with no MUIA_Background of its
+ * own inherits in a plain window; a panel inside an app's own register or group background gets the window's instead. */
+static inline void aa_bg_set(Object* obj, const aa_bg* b) {
+    struct TagItem t[] = {{MUIA_Background, b->cur != 0 ? (ULONG)(uintptr_t)b->spec[b->cur - 1] : (ULONG)MUII_WindowBack}, {TAG_DONE, 0}};
     DoMethod(obj, OM_SET, (ULONG)(uintptr_t)t, 0UL);
+}
+
+/* Before the object is set up. An object that never had a theme face keeps the background it has. A recolour while it is open comes
+ * as UPM_Theme_Face and sets the face only when aa_bg_next says it changed. */
+static inline void aa_theme_bg(Object* obj, aa_bg* b, const uint32_t* tok, uint32_t rgb) {
+    if (aa_bg_next(b, tok, rgb) || b->cur != 0) {
+        aa_bg_set(obj, b);
+    }
 }
 
 #endif

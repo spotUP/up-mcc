@@ -1345,6 +1345,26 @@
 *
 ******/
 
+/****** UP-Shared.mcc/UPM_Theme_Face ******
+*
+*   NAME
+*       UPM_Theme_Face -- method of UP-Shared.mcc
+*
+*   FUNCTION
+*       The theme changed: renew the MUIA_Background the class set. Internal, the package sends it to an open object,
+*       its window and its application. Programs do not send it.
+*
+*   INPUTS
+*       UPM_Theme_Face - method id. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       0.
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Shared.mcc
+*
+******/
+
 /****** UP-Shared.mcc/UPM_Shared_Fire ******
 *
 *   NAME
