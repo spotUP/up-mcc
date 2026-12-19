@@ -76,7 +76,7 @@ static Object* label(const char* text) {
 static long prefs_theme_read(const char* path, char* buf, size_t cap);
 
 static ULONG prefs_new(struct IClass* cl, Object* obj, struct opSet* msg) {
-    Object *follow, *file, *pop, *accent, *surface, *text, *background, *radius, *antialias, *reset, *page;
+    Object *follow, *file, *pop, *accent, *surface, *text, *background, *radius, *antialias, *reset, *page, *row;
     struct TagItem tags[3];
     prefs_data* d;
     mui_theme_set_reader(prefs_theme_read);
@@ -91,7 +91,9 @@ static ULONG prefs_new(struct IClass* cl, Object* obj, struct opSet* msg) {
     follow = (Object*)MUI_MakeObject(MUIO_Checkmark, (ULONG) "Follow MUI palette");
     antialias = (Object*)MUI_MakeObject(MUIO_Checkmark, (ULONG) "Antialiased text");
     reset = (Object*)MUI_MakeObject(MUIO_Button, (ULONG) "Reset to defaults");
-    page = MUI_NewObject((char*)MUIC_Group, MUIA_Group_Columns, 2UL, MUIA_Group_Child, (ULONG)label("Follow MUI palette"),
+    /* Weight 0: the page keeps its minimum width at the left edge. MUI 5 lays a page out wider than its window on a low resolution
+     * screen and scrolls it, so a page that fills the width puts its control column outside the window. */
+    page = MUI_NewObject((char*)MUIC_Group, MUIA_HorizWeight, 0UL, MUIA_Group_Columns, 2UL, MUIA_Group_Child, (ULONG)label("Follow MUI palette"),
                          MUIA_Group_Child, (ULONG)follow, MUIA_Group_Child, (ULONG)label("Theme file"), MUIA_Group_Child,
                          (ULONG)pop, MUIA_Group_Child, (ULONG)label("Accent colour"), MUIA_Group_Child, (ULONG)accent, MUIA_Group_Child,
                          (ULONG)label("Surface colour"), MUIA_Group_Child, (ULONG)surface, MUIA_Group_Child, (ULONG)label("Text colour"),
@@ -102,8 +104,13 @@ static ULONG prefs_new(struct IClass* cl, Object* obj, struct opSet* msg) {
     if (page == NULL) {
         return 0;
     }
+    row = MUI_NewObject((char*)MUIC_Group, MUIA_Group_Horiz, TRUE, MUIA_Group_Child, (ULONG)page, MUIA_Group_Child,
+                        (ULONG)MUI_NewObject((char*)MUIC_Rectangle, TAG_DONE), TAG_DONE);
+    if (row == NULL) {
+        return 0; /* MUI disposed page */
+    }
     tags[0].ti_Tag = MUIA_Group_Child;
-    tags[0].ti_Data = (ULONG)page;
+    tags[0].ti_Data = (ULONG)row;
     tags[1].ti_Tag = TAG_MORE;
     tags[1].ti_Data = (ULONG)msg->ops_AttrList;
     tags[2].ti_Tag = TAG_DONE;
