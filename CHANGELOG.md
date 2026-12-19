@@ -1,6 +1,6 @@
 # Changelog
 
-## v5.1.2 - 2026-12-19
+## v5.1.2 - 2026-12-20
 
 - The UP-MCC page in MUI's and OpenMUI's preferences undoes your changes on Cancel. Before, MUI 5 kept them, because it saved the theme as soon as the page was left.
 - Test on that page shows the colours and the corner radius in every open UP- program without saving them; Cancel brings the saved look back. The antialiased text checkbox shows its effect after Use or Save.
