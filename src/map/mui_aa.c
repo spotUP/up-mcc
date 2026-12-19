@@ -190,6 +190,10 @@ int mui_aa_ramp_pens(int kind, const uint32_t* token, uint32_t fg, uint32_t bg, 
     return 0;
 }
 
+int mui_aa_shades_enough(int depth, int got, int want) {
+    return depth >= 15 || (depth > 4 && got * 4 >= want * 3);
+}
+
 int mui_aa_ramp_slot(int kind, int coverage) {
     if (coverage < 0) {
         coverage = 0;

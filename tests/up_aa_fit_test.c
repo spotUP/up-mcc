@@ -22,11 +22,28 @@ int main(void) {
         }
     }
 
+    /* antialiased text needs its shades: none on 16 colours whatever the palette gives, always on truecolour */
+    CHECK(!mui_aa_shades_enough(1, 4, 4) && !mui_aa_shades_enough(4, 4, 4));
+    CHECK(mui_aa_shades_enough(8, 4, 4) && mui_aa_shades_enough(8, 3, 4));
+    CHECK(!mui_aa_shades_enough(8, 2, 4) && !mui_aa_shades_enough(8, 0, 4));
+    CHECK(mui_aa_shades_enough(15, 0, 8) && mui_aa_shades_enough(24, 0, 8));
+
     /* drawn pixmap never exceeds the bitmap box (layout identical AA on and off) */
     for (i = 0; i < (int)sizeof src; i++) src[i] = (unsigned char)(i * 7);
+    up_aa_fit_pixmap(src, 40, 32, 256, 40, 10, dst, &w, &h);
+    CHECK(w == 40 && h == 10 && memcmp(dst, src, 400) == 0); /* it fits in width, square pixels: copied */
     up_aa_fit_pixmap(src, 40, 32, 256, 30, 10, dst, &w, &h);
     CHECK(w == 30 && h == 10);
-    CHECK(memcmp(dst, src, 30) == 0 && memcmp(dst + 30, src + 40, 30) == 0); /* square pixels: plain crop */
+
+    /* a string wider than its box is squeezed, not cut: its last column still shows */
+    memset(src, 0, sizeof src);
+    src[39] = 255;
+    up_aa_fit_pixmap(src, 40, 32, 256, 20, 10, dst, &w, &h);
+    CHECK(w == 20 && dst[18] == 0 && dst[19] >= 126 && dst[19] <= 128);
+    up_aa_fit_pixmap(src, 40, 32, 256, 30, 10, dst, &w, &h);
+    CHECK(w == 30 && dst[28] == 0 && dst[29] >= 188 && dst[29] <= 192);
+    up_aa_fit_pixmap(src, 40, 32, 256, 0, 10, dst, &w, &h);
+    CHECK(w == 0);
 
     /* tall pixels: rows halved, box-averaged */
     memset(src, 0, sizeof src);

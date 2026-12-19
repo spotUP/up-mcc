@@ -1,8 +1,8 @@
 /* mui_aa_draw (I667a, design 2026-10-28-mui-custom-classes.md section 2): the Amiga half shared by every Selecta_AA class.
  * Pen handling, rounded fills, and antialiased text with three backends picked once per object in aa_setup:
  *   AA_TC    screen depth 15 or more: ttengine TT_Text blends with RGB foreground/background;
- *   AA_PAL   palette screen: TT_GetPixmap coverage drawn as runs through ObtainBestPen ramp pens (AGA: four token pens);
- *   AA_PLAIN no ttengine or no Inter font: graphics Text() in the DrawInfo text pen.
+ *   AA_PAL   palette screen: TT_GetPixmap coverage drawn through ObtainBestPen shade pens, only when the screen shows them (mui_aa_shades_enough);
+ *   AA_PLAIN antialiasing off, too few pens, no ttengine or no Inter font: graphics Text() in the DrawInfo text pen.
  * The pure maths (states, ramps, metrics) live in map/mui_aa.c and are host tested. */
 #ifndef MUI_AA_DRAW_H
 #define MUI_AA_DRAW_H

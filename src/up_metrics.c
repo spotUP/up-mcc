@@ -67,12 +67,18 @@ void up_aa_fit_pixmap(const unsigned char* src, int sw, int sh, int aspect_q8, i
     for (r = 0; r < h; r++) {
         int s0 = r * a, s1 = (r + 1) * a < sh * 256 ? (r + 1) * a : sh * 256; /* source rows of dst row r, in 1/256 rows */
         for (x = 0; x < w; x++) {
-            long acc = 0;
+            long c0 = (long)x * sw, c1 = c0 + sw, col; /* source columns of dst column x, in 1/w columns: one column unless sw > max_w */
+            unsigned long acc = 0;
             for (y = s0 >> 8; y * 256 < s1; y++) {
                 int lo = y * 256 > s0 ? y * 256 : s0, hi = (y + 1) * 256 < s1 ? (y + 1) * 256 : s1;
-                acc += (long)src[(long)y * sw + x] * (hi - lo);
+                unsigned long line = 0;
+                for (col = c0 / w; col * w < c1; col++) {
+                    long l = col * w > c0 ? col * w : c0, e = (col + 1) * w < c1 ? (col + 1) * w : c1;
+                    line += (unsigned long)src[(long)y * sw + col] * (unsigned long)(e - l);
+                }
+                acc += line / (unsigned long)sw * (unsigned long)(hi - lo);
             }
-            dst[(long)r * w + x] = (unsigned char)(acc / (s1 - s0));
+            dst[(long)r * w + x] = (unsigned char)(acc / (unsigned long)(s1 - s0));
         }
     }
     *dw = w;

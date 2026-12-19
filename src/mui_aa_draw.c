@@ -417,17 +417,114 @@ static void ctx_tokens(aa_ctx* c) {
 #endif
 }
 
+/* aa_ink's screen hooks for one aa_text call: pens from the context's cache, colours from the screen's colour map. */
+struct ink_bind {
+    aa_ctx* c;
+    struct RastPort* rp;
+};
+static ULONG ink_pen_rgb(void* u, UBYTE pen) {
+    ULONG v[3];
+    GetRGB32(((struct ink_bind*)u)->c->cm, pen, 1, v);
+    return ((v[0] >> 8) & 0xFF0000UL) | ((v[1] >> 16) & 0xFF00UL) | (v[2] >> 24);
+}
+static long ink_dist(ULONG want, ULONG c) {
+    pm_target t; /* as UP-Term amiga_render.c aa_dist */
+    pm_aim(want, &t);
+    return pm_dist(&t, c);
+}
+
+/* Can this pen screen show antialiased text? Takes the pens of the theme's text on its background and on its card face, then those of
+ * the shades between them, counts the shades aa_ink would use (its accept rule, one pen per shade) and gives every pen back. */
+static int shades_shown(aa_ctx* c, int depth) {
+    static const int face[2] = {SEL_GUI_TOKEN_BACKGROUND, SEL_GUI_TOKEN_SURFACE};
+    struct ink_bind b;
+    struct ColorMap* cm = c->cm;
+    const uint32_t* tok = c->tok;
+    LONG held[3 + 2 * AA_INK_MAX_SHADES];
+    uint32_t fg = tok[SEL_GUI_TOKEN_TEXT];
+    int n = aa_ink_shades_for_depth(depth), nheld = 0, least = n, f, i, j;
+    b.c = c;
+    b.rp = NULL;
+    held[nheld++] = obtain(cm, fg);
+    held[nheld++] = obtain(cm, tok[face[0]]);
+    held[nheld++] = obtain(cm, tok[face[1]]);
+    for (f = 0; f < 2; f++) {
+        uint32_t bg = tok[face[f]];
+        int first = nheld, got = 0;
+        for (i = 0; i < n; i++) {
+            ULONG want = ce_mix(fg, bg, aa_ink_level(i + 1, n)), rgb;
+            LONG pen = obtain(cm, want);
+            held[nheld++] = pen;
+            if (pen < 0) {
+                continue;
+            }
+            rgb = ink_pen_rgb(&b, (UBYTE)pen);
+            for (j = first; j < nheld - 1 && held[j] != pen; j++) {
+            }
+            got += j == nheld - 1 && aa_ink_shade_accept(ink_dist(want, rgb), ink_dist(want, fg), ink_dist(want, bg));
+        }
+        least = got < least ? got : least;
+    }
+    for (i = 0; i < nheld; i++) {
+        if (held[i] >= 0) {
+            ReleasePen(cm, (ULONG)held[i]);
+        }
+    }
+    return mui_aa_shades_enough(depth, least, n);
+}
+
+/* The answer of shades_shown for one screen and one set of colours, kept while any object is set up on that screen: the objects of a
+ * window take pens one after the other, and a fresh answer for each would mix two fonts in one window. */
+static struct {
+    struct Screen* scr; /* NULL = no answer held */
+    uint32_t rgb[3];
+    int ok;
+} g_shades;
+
+static int screen_antialias(aa_ctx* c, int depth) {
+    uint32_t rgb[3];
+    int ok = -1;
+    if (depth <= 4 || depth >= 15) {
+        return mui_aa_shades_enough(depth, 0, 1);
+    }
+    rgb[0] = c->tok[SEL_GUI_TOKEN_TEXT];
+    rgb[1] = c->tok[SEL_GUI_TOKEN_BACKGROUND];
+    rgb[2] = c->tok[SEL_GUI_TOKEN_SURFACE];
+    LIST_LOCK();
+    if (g_shades.scr == c->scr && memcmp(g_shades.rgb, rgb, sizeof rgb) == 0) {
+        ok = g_shades.ok;
+    }
+    LIST_UNLOCK();
+    if (ok < 0) {
+        ok = shades_shown(c, depth);
+        LIST_LOCK();
+        g_shades.scr = c->scr;
+        memcpy(g_shades.rgb, rgb, sizeof rgb);
+        g_shades.ok = ok;
+        LIST_UNLOCK();
+        if (!ok) {
+            aa_log("up-mcc: too few free pens for antialiased text, plain text\n");
+        }
+    }
+    return ok;
+}
+
 void aa_setup(Object* obj, aa_ctx* c, const uint32_t* rgb, int n) {
     aa_ctx** p;
-    int i, depth;
+    int i, depth, shared = 0;
     if (c->linked) {
         ctx_unlink(c);
     }
     memset(c, 0, sizeof *c);
     c->obj = obj;
+    c->scr = _screen(obj);
     LIST_LOCK();
     /* at the tail, children before parents: aa_retheme_all redraws in this order (as up_registry_each does) */
     for (p = &g_ctx_list; *p != NULL; p = &(*p)->next) {
+        shared |= (*p)->scr == c->scr;
+    }
+    if (!shared && g_shades.scr == c->scr) {
+        g_shades.scr = NULL; /* the first object on this screen: the pens, or the screen at this address, may be others by now */
     }
     c->next = NULL;
     *p = c;
@@ -438,7 +535,6 @@ void aa_setup(Object* obj, aa_ctx* c, const uint32_t* rgb, int n) {
     retheme_hook_init();
     (void)REG_ATTACH(c, obj, (void*)_app(obj), &g_retheme_hook);
 #endif
-    c->scr = _screen(obj);
     c->cm = c->scr->ViewPort.ColorMap;
     ctx_tokens(c);
     depth = (int)GetBitMapAttr(c->scr->RastPort.BitMap, BMA_DEPTH);
@@ -465,10 +561,12 @@ void aa_setup(Object* obj, aa_ctx* c, const uint32_t* rgb, int n) {
     c->font_px = up_font_px(c->scr->Height, c->scr->Width);
     /* The one antialias gate: theme key font.antialias off (the default) means no TTF font, so AA_PLAIN, and every backend and class
      * measures and draws with the bitmap screen font. ctx_tokens above has resolved the theme (lazy load or MUI theme follow). A change
-     * takes effect at the object's next MUIM_Setup (ctx_retheme keeps the backend). */
+     * takes effect at the object's next MUIM_Setup (ctx_retheme keeps the backend).
+     * Owner 2026-12-19: also no TTF on a screen that cannot show the shades (16 colours or fewer, or too few free pens): without
+     * them the letters got hard edges in the text colour, worse than the bitmap font. */
     /* Owner 2026-12-14: AA on keeps the AA off layout. c->font_px stays the layout tier and every measure reads the bitmap font; the TTF
      * is sized to fit that font's rows (up_aa_ttf_px, tall pixels too, so 640x256 gets AA) and aa_plain_font refits it to a tone font. */
-    c->font = mui_font_antialias() ? font_get(c->scr, up_aa_ttf_px((int)_font(obj)->tf_YSize, c->aspect_q8)) : NULL;
+    c->font = mui_font_antialias() && screen_antialias(c, depth) ? font_get(c->scr, up_aa_ttf_px((int)_font(obj)->tf_YSize, c->aspect_q8)) : NULL;
     if (c->font == NULL) {
         c->backend = AA_PLAIN;
     } else if (depth >= 15) {
@@ -480,7 +578,7 @@ void aa_setup(Object* obj, aa_ctx* c, const uint32_t* rgb, int n) {
         }
     } else {
         c->backend = AA_PAL;
-        c->kind = depth <= 4 ? MUI_AA_RAMP_AGA : MUI_AA_RAMP_RTG;
+        c->kind = MUI_AA_RAMP_RTG;
     }
     for (i = 0; i < n && !c->tc; i++) {
         aa_pen(c, rgb[i]);
@@ -760,7 +858,7 @@ int aa_text_height(aa_ctx* c, Object* obj) {
     return (int)aa_plain_textfont(c, obj)->tf_YSize;
 }
 
-/* The TTF coverage of str fitted into a max_w x max_h box (rows squashed on tall pixels, up_aa_fit_pixmap). AllocVec'd: FreeVec. */
+/* The TTF coverage of str fitted into a max_w x max_h box (rows squashed on tall pixels, columns when it is too wide, up_aa_fit_pixmap). AllocVec'd: FreeVec. */
 static UBYTE* ttf_fit(aa_ctx* c, const char* str, int len, int max_w, int max_h, int* w, int* h) {
     struct TTE_Pixmap* pm = tte_pixmap(c->font, str, (ULONG)len);
     UBYTE* out = pm != NULL && pm->width > 0 && pm->height > 0 ? (UBYTE*)AllocVec(pm->width * pm->height, MEMF_ANY) : NULL;
@@ -816,11 +914,14 @@ static int cap_box(aa_ctx* c, int* top) {
  * box: every caller centres that box in its face, and the box carries the descender room (and on the TTF the 1.25 line factor)
  * under the baseline, which drew captions high (rig 3, 800x600 TC, UP-Button "Back": 4 rows over the ink, 9 under it on a
  * 24 row face). asc is the TTF baseline row under y (TTE_FontAscender), -1 = the pixmap paths, whose ink rows are cap_box's own. */
+static int plain_cap_dy(aa_ctx* c, Object* obj) {
+    struct TextFont* f = aa_plain_textfont(c, obj);
+    return ((int)f->tf_YSize - (int)f->tf_Baseline - 1) / 2; /* caps fill rows 0..tf_Baseline of a bitmap font */
+}
 static int cap_dy(aa_ctx* c, Object* obj, int asc) {
     int top, h;
     if (c->backend == AA_PLAIN) {
-        struct TextFont* f = aa_plain_textfont(c, obj);
-        return ((int)f->tf_YSize - (int)f->tf_Baseline - 1) / 2; /* caps fill rows 0..tf_Baseline of a bitmap font */
+        return plain_cap_dy(c, obj);
     }
     h = cap_box(c, &top);
     if (h <= 0) {
@@ -829,11 +930,6 @@ static int cap_dy(aa_ctx* c, Object* obj, int asc) {
     return (aa_text_height(c, obj) - h) / 2 - (asc >= 0 ? asc - h : top);
 }
 
-/* aa_ink's screen hooks for one aa_text call: pens from the context's cache, colours from the screen's colour map. */
-struct ink_bind {
-    aa_ctx* c;
-    struct RastPort* rp;
-};
 static ULONG ink_truecolor(void* u, ULONG rgb) {
     (void)u;
     return rgb; /* never asked: truecolour is only passed with cybergraphics, which takes the LUT path */
@@ -846,16 +942,6 @@ static UBYTE ink_nearest_pen(void* u, ULONG rgb) {
     }
     return (UBYTE)pen;
 }
-static ULONG ink_pen_rgb(void* u, UBYTE pen) {
-    ULONG v[3];
-    GetRGB32(((struct ink_bind*)u)->c->cm, pen, 1, v);
-    return ((v[0] >> 8) & 0xFF0000UL) | ((v[1] >> 16) & 0xFF00UL) | (v[2] >> 24);
-}
-static long ink_dist(ULONG want, ULONG c) {
-    pm_target t; /* as UP-Term amiga_render.c aa_dist */
-    pm_aim(want, &t);
-    return pm_dist(&t, c);
-}
 static void ink_set_pen(void* u, ULONG ink) {
     SetAPen(((struct ink_bind*)u)->rp, (LONG)ink);
 }
@@ -863,57 +949,33 @@ static void ink_fill(void* u, WORD x0, WORD y0, WORD x1, WORD y1, ULONG ink) {
     (void)u, (void)x0, (void)y0, (void)x1, (void)y1, (void)ink; /* the text lies on the background the class already drew */
 }
 
+/* One line in the bitmap font at the row a class gave aa_text, in a pen. */
+static void plain_text(aa_ctx* c, Object* obj, struct RastPort* rp, int x, int y, const char* str, LONG pen) {
+    struct TextFont* tf = aa_plain_textfont(c, obj);
+    SetFont(rp, tf);
+    SetSoftStyle(rp, c->plain_bold ? FSF_BOLD : FS_NORMAL, AskSoftStyle(rp));
+    SetAPen(rp, pen);
+    SetDrMd(rp, JAM1);
+    Move(rp, x, y + plain_cap_dy(c, obj) + tf->tf_Baseline);
+    Text(rp, (CONST_STRPTR)str, (ULONG)strlen(str));
+}
+
 void aa_text(aa_ctx* c, Object* obj, struct RastPort* rp, int x, int y, const char* str, uint32_t fg, uint32_t bg) {
-    int len = (int)strlen(str);
-    y += cap_dy(c, obj, -1); /* every path draws cap_box's rows (the bitmap font or the ttengine pixmap) */
     if (c->backend == AA_PLAIN && c->tc) {
-        plain_text_tc(c, obj, rp, x, y, str, fg);
+        plain_text_tc(c, obj, rp, x, y + plain_cap_dy(c, obj), str, fg);
         return;
     }
     if (!mui_theme_text_uses_token(c->backend == AA_TC, c->backend == AA_PLAIN, fg, bg)) {
-        struct TextFont* tf;
-        if (c->backend != AA_PLAIN) {
-            /* Unreadable theme pair on a pen screen: the TTF that aa_text_width measures, in the MUI text pen, coverage cut at half (no ramp).
-             * Drawing _font(obj) here made wrapped and clipped lines disagree with their measured width and cut words off. */
-            int py, px, pw = 0, ph = 0;
-            UBYTE* pm = ttf_fit(c, str, len, aa_text_width(c, obj, str), aa_text_height(c, obj), &pw, &ph);
-            if (pm == NULL) {
-                return;
-            }
-            SetAPen(rp, (LONG)_dri(obj)->dri_Pens[TEXTPEN]);
-            for (py = 0; py < ph; py++) {
-                const UBYTE* row = pm + (size_t)py * pw;
-                for (px = 0; px < pw;) {
-                    int run = px + 1;
-                    if (row[px] < 128) {
-                        px++;
-                        continue;
-                    }
-                    while (run < pw && row[run] >= 128) {
-                        run++;
-                    }
-                    RectFill(rp, x + px, y + py, x + run - 1, y + py);
-                    px = run;
-                }
-            }
-            FreeVec(pm);
-            return;
-        }
-        tf = aa_plain_textfont(c, obj);
-        SetFont(rp, tf);
-        SetSoftStyle(rp, c->plain_bold ? FSF_BOLD : FS_NORMAL, AskSoftStyle(rp));
-        SetAPen(rp, aa_pen(c, fg));
-        SetDrMd(rp, JAM1);
-        Move(rp, x, y + tf->tf_Baseline);
-        Text(rp, (CONST_STRPTR)str, (ULONG)len);
+        /* an unreadable theme pair on an antialiased pen screen takes the MUI text pen; the layout is the bitmap font's on every backend */
+        plain_text(c, obj, rp, x, y, str, c->backend != AA_PLAIN ? (LONG)_dri(obj)->dri_Pens[TEXTPEN] : aa_pen(c, fg));
         return;
     }
     {
         /* font.antialias on: the ttengine coverage composited by aa_ink. Truecolour with cybergraphics: one WriteLUTPixelArray of
          * fg over bg (the whole box, coverage 0 in bg). Otherwise pens: one BltTemplate per shade the screen shows closer than fg and bg,
          * the background left as it is. The aa_ink is per call, so aa_ctx keeps its ABI 2 size and tasks share nothing. */
-        int pw = 0, ph = 0; /* drawn inside the bitmap layout box: a TTF string wider or taller than it is cropped there */
-        UBYTE* pm = ttf_fit(c, str, len, aa_text_width(c, obj, str), aa_text_height(c, obj), &pw, &ph);
+        int pw = 0, ph = 0, shaded; /* drawn inside the bitmap layout box: a wider TTF string is squeezed into it, a taller one cropped */
+        UBYTE* pm = ttf_fit(c, str, (int)strlen(str), aa_text_width(c, obj, str), aa_text_height(c, obj), &pw, &ph);
         struct ink_bind b;
         aa_ink_ops ops;
         aa_ink a;
@@ -936,10 +998,11 @@ void aa_text(aa_ctx* c, Object* obj, struct RastPort* rp, int x, int y, const ch
         if (cgx == NULL) {
             fg_pen = ink_nearest_pen(&b, fg);
         }
-        if (!aa_ink_draw(&a, rp, cgx, cgx != NULL, (WORD)x, (WORD)y, pm, (WORD)pw, (WORD)ph, fg_pen, fg, 0, bg)) {
-            (void)aa_ink_draw_plain(&a, rp, (WORD)x, (WORD)y, pm, (WORD)pw, (WORD)ph, fg_pen, 0);
-        }
+        shaded = aa_ink_draw(&a, rp, cgx, cgx != NULL, (WORD)x, (WORD)(y + cap_dy(c, obj, -1)), pm, (WORD)pw, (WORD)ph, fg_pen, fg, 0, bg);
         aa_ink_free(&a);
+        if (!shaded) { /* no pen near any shade of this pair: the bitmap font, not the TTF with hard edges */
+            plain_text(c, obj, rp, x, y, str, (LONG)fg_pen);
+        }
         SetDrMd(rp, drmd);
         FreeVec(pm);
     }

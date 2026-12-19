@@ -67,6 +67,9 @@ uint32_t mui_aa_state_calls(void);
 int mui_aa_ramp_pens(int kind, const uint32_t* token, uint32_t fg, uint32_t bg, uint32_t* out);
 /* Slot of an 8-bit coverage in a ramp kind (AGA quarters, RTG eight steps, TC always the top slot). */
 int mui_aa_ramp_slot(int kind, int coverage);
+/* Antialiased text only where it looks right: true on 15 bits or more, never on 16 colours or fewer, and between them when the screen
+ * shows at least three quarters of the wanted shades between text and face (got of want). Else the bitmap font is drawn. */
+int mui_aa_shades_enough(int depth, int got, int want);
 int mui_aa_tier(int screen_rows);
 
 /* I667d (design 3.7, AAText): text tones, alignment and the ellipsis cut. Pure maths, tested on the host. */

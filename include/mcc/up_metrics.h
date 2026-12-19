@@ -44,7 +44,8 @@ int up_pixel_aspect_q8(int res_x, int res_y);
  * out, once squashed to rows on a screen of aspect_q8 (tall pixels: 640x256 topaz 8 gives 12). Layout never reads it; at least 1. */
 int up_aa_ttf_px(int box_rows, int aspect_q8);
 /* The TrueType coverage (sw x sh bytes, square pixels) drawn inside the bitmap layout box: rows box-averaged down by aspect_q8 (the tall
- * pixel face; square pixels: unchanged), then cropped to max_w x max_h. dst holds sw * sh bytes; the result is *dw x *dh, stride *dw. */
+ * pixel face; square pixels: unchanged), columns box-averaged down to max_w when sw is more, rows cropped to
+ * max_h. dst holds sw * sh bytes; the result is *dw x *dh, stride *dw. */
 void up_aa_fit_pixmap(const unsigned char* src, int sw, int sh, int aspect_q8, int max_w, int max_h, unsigned char* dst, int* dw, int* dh);
 uint32_t up_pixel_aspect_calls(void);
 typedef struct up_scroller_t {
