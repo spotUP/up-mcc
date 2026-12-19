@@ -1131,8 +1131,9 @@ static int demo_body(int argc, char** argv) {
             root = MUI_NewObject((char*)"UP-Panel.mcc", UPA_Panel_Role, (ULONG)UPV_Panel_Role_Surface, UPA_Panel_Popup, (ULONG)TRUE, UPA_Panel_SizeGrip, (ULONG)TRUE,
                                  MUIA_Group_Child, (ULONG)content, TAG_DONE);
         }
+        /* no MUIA_Window_Title: MUI 5 gives a titled borderless window a title bar, leaves it out of the window height and then draws no content */
         win = root == NULL ? NULL
-                           : MUI_NewObject((char*)(mode == 18 ? "UP-Window.mcc" : MUIC_Window), MUIA_Window_Title, (ULONG) "UP-Demo", MUIA_Window_ID, 0x55504431, MUIA_Window_Borderless, (ULONG)TRUE,
+                           : MUI_NewObject((char*)(mode == 18 ? "UP-Window.mcc" : MUIC_Window), MUIA_Window_ID, 0x55504431, MUIA_Window_Borderless, (ULONG)TRUE,
                                            MUIA_Window_DragBar, (ULONG)FALSE, MUIA_Window_CloseGadget, (ULONG)FALSE, MUIA_Window_SizeGadget, (ULONG)FALSE,
                                            MUIA_Window_DepthGadget, (ULONG)FALSE, MUIA_Window_Width, (ULONG)MUIV_Window_Width_Screen(70),
                                            /* not the whole screen: a borderless window that covered Workbench looked like a screen of its own */
