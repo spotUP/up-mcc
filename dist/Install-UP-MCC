@@ -54,7 +54,9 @@
     "Penadjust, Imagedisplay, Framedisplay, Popimage, Popframe, Imageadjust, Frameadjust, Dirlist, Volumelist, Scrmodelist, "
     "Menustrip, Bitmap, Bodychunk, Dtpic, Pixmap, Rawimage, NBitmap, Scrollbutton, Coloradjust, Lamp, Crawling, Register, "
     "Title, Window, Application, Flexgroup, Iconimage, Qrcode, Graph, Listtree, NList, NListtree, Thebar, Busy, Hyperlink, "
-    "HotkeyString, NFloattext, NBalance, NListview, Aboutbox, Calendar, Clock, Colorring, Imagebrowser, Aboutpage, Popmenu, Menudisplay, Menubar, Textinput, Textinputscroll, Argstring, Calltips, Backgroundadjust, Frimagedisplay, Popfrimage, Imagespace, Screenspace, Pubscreen, Pubscreenadjust, Pubscreenlist, Pubscreenpanel, Screenmodepanel, Rootgrp, Winborder, Slave, Audiomixer, Audiocontrols, Applist, Cclist). UP-MCC.mcp is the preferences class."
+    "HotkeyString, NFloattext, NBalance, NListview, Aboutbox, Calendar, Clock, Colorring, Imagebrowser, Aboutpage, Popmenu, Menudisplay, Menubar, Textinput, Textinputscroll, "
+    "Argstring, Calltips, Backgroundadjust, Frimagedisplay, Popfrimage, Imagespace, Screenspace, Pubscreen, Pubscreenadjust, Pubscreenlist, "
+    "Pubscreenpanel, Screenmodepanel, Rootgrp, Winborder, Slave, Audiomixer, Audiocontrols, Applist, Cclist). UP-MCC.mcp is the preferences class."
   )
   (source (tackon #src "Libs/mui"))
   (dest #classdest)
