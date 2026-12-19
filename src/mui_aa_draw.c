@@ -523,7 +523,7 @@ void aa_plain_font(aa_ctx* c, Object* obj, int px, int bold) {
     if (DiskfontBase == NULL) {
         return;
     }
-    /* I1349: one family on every class: the tone font is the MUI font's own family (bold for title and heading), never a second family */
+    /* I1349: the tone font is the MUI font's own family (bold for title and heading) when that family has the size as a drawn font */
     ta.ta_Name = (STRPTR)_font(obj)->tf_Message.mn_Node.ln_Name;
     if (ta.ta_Name == NULL) {
         return;
@@ -532,6 +532,17 @@ void aa_plain_font(aa_ctx* c, Object* obj, int px, int bold) {
     ta.ta_Style = FS_NORMAL;
     ta.ta_Flags = 0;
     f = OpenDiskFont(&ta);
+    if (f != NULL && !(f->tf_Flags & FPF_DESIGNED) && (_font(obj)->tf_Flags & FPF_DESIGNED)) {
+        /* The family has no such size (topaz stops at 11), so diskfont stretched a smaller one: doubled rows, fused letters. The stock
+         * helvetica has every size of the table. An outline family is never FPF_DESIGNED, in either size, and stays. */
+        CloseFont(f);
+        ta.ta_Name = (STRPTR)sf.name;
+        f = OpenDiskFont(&ta);
+        if (f != NULL && !(f->tf_Flags & FPF_DESIGNED)) {
+            CloseFont(f); /* no real one either: the MUI font stays, bold */
+            f = NULL;
+        }
+    }
     if (f != NULL) {
         if (c->plain != NULL) {
             CloseFont(c->plain);
