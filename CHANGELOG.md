@@ -1,5 +1,14 @@
 # Changelog
 
+## v5.1.2 - 2026-12-19
+
+- The UP-MCC page in MUI's and OpenMUI's preferences undoes your changes on Cancel. Before, MUI 5 kept them, because it saved the theme as soon as the page was left.
+- Test on that page shows the colours and the corner radius in every open UP- program without saving them; Cancel brings the saved look back. The antialiased text checkbox shows its effect after Use or Save.
+- The page is narrower, so its own controls fit a 640 pixel wide screen. MUI 5's preferences window can still be wider than such a screen.
+- UP-Demo: the CASE windows are no longer blank or cut off at the bottom on MUI 5. They have no title bar now.
+- `UP_ThemeSetTokens(NULL, 0)` makes the UP- objects follow the MUI palette until the next `UP_ThemeReload`.
+- Install-UP-MCC: long text strings are split into shorter ones.
+
 ## v5.1.1 - 2026-12-14
 
 - UP-Text.mcc without MUIA_Text_SetMax measures the text it holds when the window opens, so a text set after creation but before the window opens is no longer 0 pixels wide. UP-Aboutbox.mcc and UP-Aboutpage.mcc no longer show MUI's "?" placeholder for unset fields and hide empty lines. UP-Demo CASE 51 sets its own version, copyright, author and description.
