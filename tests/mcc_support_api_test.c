@@ -46,6 +46,17 @@ int main(void) {
     got = UP_ThemeTokens();
     CHECK(got[0] == 0xAABBCCu && got[1] == 0x112233u && got[2] == known[2], "short overlay wrong");
     CHECK(UP_ThemeSetTokens(NULL, 3) != 0, "NULL array accepted");
+    CHECK(UP_ThemeSetTokens(two, 0) != 0, "zero count accepted");
+    /* NULL, 0: no user theme, built-in tokens in the store; a set after it is a user theme again */
+    {
+        txt_theme def;
+        txt_theme_default(&def);
+        CHECK(UP_ThemeActive() == 1, "set tokens are not a user theme");
+        CHECK(UP_ThemeSetTokens(NULL, 0) == 0, "follow MUI refused");
+        CHECK(UP_ThemeActive() == 0, "follow MUI left a user theme");
+        CHECK(memcmp(UP_ThemeTokens(), def.token, sizeof def.token) == 0, "follow MUI tokens are not the built-in ones");
+        CHECK(UP_ThemeSetTokens(known, SEL_GUI_TOKEN_COUNT) == 0 && UP_ThemeActive() == 1, "set after follow MUI");
+    }
     /* icons */
     CHECK(mui_icon_index("play") >= 0, "play missing from the baked set");
     CHECK(UP_IconFind((STRPTR) "play") == mui_icon_index("play"), "icon index differs");

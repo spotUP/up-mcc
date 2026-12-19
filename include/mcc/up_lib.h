@@ -9,7 +9,8 @@ LONG UP_ThemeLoad(STRPTR path);
 /* UP_ThemeReload(): resolve the theme again (built-in, ENV file, last accepted path) and apply it. Returns 0. */
 LONG UP_ThemeReload(void);
 /* UP_ThemeSetTokens(rgb, count): store count 0xRRGGBB tokens (UPTOK_* order) over the front of the token array, then recolour
- * every UP- object. Extra entries are ignored. Returns 0, or -1 for a NULL array or zero count. */
+ * every UP- object. Extra entries are ignored. NULL with count 0 (5.1.2): no user theme, the objects follow the MUI palette. No file
+ * is written: the next UP_ThemeReload brings the saved theme back. Returns 0, or -1 when only one of rgb and count is zero. */
 LONG UP_ThemeSetTokens(const ULONG* rgb, ULONG count);
 /* UP_ThemeTokens(): the token array in force, UPTOK_END_ entries; valid until the next set or reload. */
 const ULONG* UP_ThemeTokens(void);

@@ -91,6 +91,17 @@ int main(int argc, char** argv) {
         ut.actime = ut.modtime = 2000;
         utime(path, &ut);
         CHECK(up_theme_env_check() == 1, "live: changed file not noticed");
+        /* the prefs page's Test: tokens in memory survive a window open, and a reload brings the file's theme back */
+        {
+            uint32_t file_tok[SEL_GUI_TOKEN_COUNT];
+            const ULONG preview[1] = {0x123456u};
+            memcpy(file_tok, UP_ThemeTokens(), sizeof file_tok);
+            CHECK(UP_ThemeSetTokens(preview, 1) == 0 && up_theme_env_check() == 0 && UP_ThemeTokens()[0] == 0x123456u,
+                  "preview: lost at the next window open");
+            CHECK(UP_ThemeSetTokens(NULL, 0) == 0 && up_theme_env_check() == 0 && up_theme_user() == 0, "preview: follow MUI lost");
+            CHECK(UP_ThemeReload() == 0 && up_theme_user() == 1 && memcmp(file_tok, UP_ThemeTokens(), sizeof file_tok) == 0,
+                  "preview: reload did not restore the file's theme");
+        }
         CHECK(memcmp(UP_ThemeTokens(), def.token, sizeof def.token) == 0, "live: changed file not in the store");
         CHECK(up_theme_user() == 1, "live: a file equal to the defaults is no user theme");
         CHECK(up_theme_env_check() == 0, "live: reload did not record the new stamp");

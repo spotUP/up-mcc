@@ -216,11 +216,19 @@ LONG UP_ThemeLoad(STRPTR path) {
 
 LONG UP_ThemeSetTokens(const ULONG* rgb, ULONG count) {
     uint32_t tokens[SEL_GUI_TOKEN_COUNT];
-    if (rgb == NULL || count == 0) {
+    if ((rgb == NULL) != (count == 0)) {
         return -1;
     }
-    lazy_load();
+    lazy_load(); /* also records the ENV file's stamp, so up_theme_env_check keeps these tokens until the file changes */
     up_store_lazy_cancel();
+    if (rgb == NULL) {
+        txt_theme th;
+        txt_theme_default(&th);
+        g_theme_user = 0;
+        mui_theme_tokens_set(th.token);
+        retheme();
+        return 0;
+    }
     memcpy(tokens, mui_theme_tokens(), sizeof tokens);
     for (ULONG i = 0; i < count && i < SEL_GUI_TOKEN_COUNT; i++) {
         tokens[i] = (uint32_t)rgb[i];

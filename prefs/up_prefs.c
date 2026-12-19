@@ -6,7 +6,10 @@
  * GadgetsToConfig writes no file: it puts a unique receipt in configdata and keeps the edit pending. MUI 5 and OpenMUI write
  * their own prefs files before they dispose the page, so at OM_DISPOSE the place of the receipt gives the answer: in ENVARC: the user
  * saved, in ENV: only the user chose Use, in neither the user cancelled (up_prefs_commit_targets). Only an edited page changes the
- * files (up_prefs_save_action). Only "Follow MUI palette" deletes them (no user theme, the classes follow MUI pens); it
+ * files (up_prefs_save_action). A pending edit is previewed (prefs_preview) in up-mcc.library's shared store, in memory only, so Test
+ * recolours every open UP- object; UP_ThemeReload brings the saved theme back when the page closes or the edit is dropped.
+ * shortcut: the store has no antialias setter, so the antialiased text checkbox shows only after Use or Save; add one to preview it.
+ * Only "Follow MUI palette" deletes them (no user theme, the classes follow MUI pens); it
  * starts checked when no theme file exists and disables the theme gadgets. With it off any colours are written, the built-in ones
  * (Dark) included, so Dark chosen here looks like Dark installed by the Installer.
  * OpenMUI's global.prefs is never written here: the OpenMUI look is chosen in the OpenMUI preferences (System page, Theme). */
@@ -57,6 +60,7 @@ typedef struct prefs_data {
     uint8_t saved_antialias;             /* font.antialias at the same moments */
     uint8_t saved_follow;                /* "Follow MUI palette" at the same moments: 1 = no theme file */
     uint8_t unsaved;                     /* the theme in use comes from an earlier Use and is not in ENVARC: yet */
+    uint8_t previewed;                   /* the library's store holds the pending edit, not the saved theme */
     uint8_t pending;                     /* up_prefs_save: what OM_DISPOSE does with the theme files (th is the theme) */
     ULONG receipt[4];                    /* identifies the pending edit in the host's prefs files */
 } prefs_data;
@@ -279,6 +283,18 @@ static int receipt_in_envarc(const ULONG* receipt) {
     return receipt_in_files("ENVARC:mui/#?.prefs", receipt) || receipt_in_files("ENVARC:OpenMUI/#?.prefs", receipt);
 }
 
+/* Shows act (the pending edit, d->th) in every open UP- object without writing a file; UP_PREFS_SAVE_NONE: the saved theme again. */
+static void prefs_preview(prefs_data* d, up_prefs_save act) {
+    if (act == UP_PREFS_SAVE_WRITE) {
+        d->previewed = UP_ThemeSetTokens((const ULONG*)(const void*)d->th.token, SEL_GUI_TOKEN_COUNT) == 0;
+    } else if (act == UP_PREFS_SAVE_DELETE) {
+        d->previewed = UP_ThemeSetTokens(NULL, 0) == 0;
+    } else if (d->previewed) {
+        (void)UP_ThemeReload();
+        d->previewed = 0;
+    }
+}
+
 static ULONG prefs_config_to_gadgets(struct IClass* cl, Object* obj, struct MUIP_Settingsgroup_ConfigToGadgets* msg) {
     prefs_data* d = INST_DATA(cl, obj);
     const ULONG* r = (const ULONG*)DoMethod(msg->configdata, MUIM_Dataspace_Find, UPCFG_Prefs_Receipt);
@@ -286,6 +302,7 @@ static ULONG prefs_config_to_gadgets(struct IClass* cl, Object* obj, struct MUIP
         return 0; /* the page is shown again with its own edit still pending */
     }
     d->pending = UP_PREFS_SAVE_NONE;
+    prefs_preview(d, UP_PREFS_SAVE_NONE);
     d->unsaved = r != NULL && !receipt_in_envarc(r) && receipt_in_env(r);
     /* bit 0: ENV:UP-MCC/theme was read; no file is the follow-MUI state */
     d->saved_follow = (mui_theme_resolve(&d->th, PREFS_ENV_FILE, NULL) & 1) == 0;
@@ -325,6 +342,7 @@ static ULONG prefs_gadgets_to_config(struct IClass* cl, Object* obj, struct MUIP
         d->th = out;
     }
     d->pending = (uint8_t)act;
+    prefs_preview(d, act);
     return 0;
 }
 
@@ -356,8 +374,7 @@ static void prefs_commit(prefs_data* d) {
             write_theme_file(PREFS_ENVARC_DIR, PREFS_ENVARC_FILE, text, (size_t)n);
         }
     }
-    /* The library's store, shared by every process: UP_ThemeReload reads the file just written and recolours all registered objects. */
-    (void)UP_ThemeReload();
+    d->previewed = 1; /* the store must read the files again, also when the preview call failed */
 }
 
 static ULONG prefs_load(struct IClass* cl, Object* obj) {
@@ -400,6 +417,7 @@ static ULONG __attribute__((used)) up_prefs_dispatch_c(struct IClass* cl, Object
         return prefs_follow(INST_DATA(cl, obj));
     case OM_DISPOSE:
         prefs_commit(INST_DATA(cl, obj));
+        prefs_preview(INST_DATA(cl, obj), UP_PREFS_SAVE_NONE); /* reads the files just written, or undoes the preview (Cancel) */
         break;
     default:
         break;

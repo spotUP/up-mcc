@@ -1447,12 +1447,14 @@
 *
 *   FUNCTION
 *       Store count 0xRRGGBB tokens (UPTOK_ order) over the front of the token array, then recolour every UP- object. Extra entries are ignored.
+*       NULL with count 0 (5.1.2) means no user theme: the objects follow the MUI palette. Older libraries return -1 for it.
+*       No file is written. UP_ThemeReload brings the saved theme back.
 *
 *   INPUTS
 *       See the prototype in <mcc/up_lib.h>.
 *
 *   RESULT
-*       0, or -1 for a NULL array or zero count.
+*       0, or -1 when only one of rgb and count is zero.
 *
 *   SEE ALSO
 *       <mcc/up_lib.h>, dist/sfd/up-mcc_lib.sfd
