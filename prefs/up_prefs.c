@@ -1,10 +1,12 @@
 /* UP-MCC.mcp prefs class (I685j, design 2026-11-06-mui-mcc-package.md section 5). Subclass of Mccprefs.mui: the shared page for
  * the package, not one per class, because the settings are the theme tokens. The page shows the "Follow MUI palette" checkmark, the
- * theme file, four colours, the corner radius, the antialiased text checkbox and a reset button. Configuration to gadgets reads the theme in force (built-in, then ENV:UP-MCC/theme); gadgets to
- * configuration writes ENV:UP-MCC/theme and ENVARC:UP-MCC/theme through txt_theme_write (the one writer, beside the one parser) and
- * calls UP_ThemeReload. The gadget/token mapping is src/map/up_prefs_map.c, host-tested (ctest mcc-prefs-*).
- * MUI calls GadgetsToConfig for both Use and Save and the page cannot tell them apart, so both files are written together: only when
- * the page was edited (up_prefs_save_action). Only "Follow MUI palette" deletes them (no user theme, the classes follow MUI pens); it
+ * theme file, four colours, the corner radius, the antialiased text checkbox and a reset button. Configuration to gadgets reads the theme in force (built-in, then ENV:UP-MCC/theme); OM_DISPOSE
+ * writes ENV:UP-MCC/theme and ENVARC:UP-MCC/theme through txt_theme_write (the one writer, beside the one parser) and calls UP_ThemeReload. The gadget/token mapping is src/map/up_prefs_map.c, host-tested (ctest mcc-prefs-*).
+ * MUI calls GadgetsToConfig when the page is left as well as for Test, Use and Save, and tells the page nothing about Cancel. So
+ * GadgetsToConfig writes no file: it puts a unique receipt in configdata and keeps the edit pending. MUI 5 and OpenMUI write
+ * their own prefs files before they dispose the page, so at OM_DISPOSE the place of the receipt gives the answer: in ENVARC: the user
+ * saved, in ENV: only the user chose Use, in neither the user cancelled (up_prefs_commit_targets). Only an edited page changes the
+ * files (up_prefs_save_action). Only "Follow MUI palette" deletes them (no user theme, the classes follow MUI pens); it
  * starts checked when no theme file exists and disables the theme gadgets. With it off any colours are written, the built-in ones
  * (Dark) included, so Dark chosen here looks like Dark installed by the Installer.
  * OpenMUI's global.prefs is never written here: the OpenMUI look is chosen in the OpenMUI preferences (System page, Theme). */
@@ -22,6 +24,7 @@
 
 #include <clib/alib_protos.h>
 #include <clib/muimaster_protos.h>
+#include <dos/dosasl.h>
 #include <libraries/asl.h>
 #include <proto/dos.h>
 #include <proto/exec.h>
@@ -41,6 +44,8 @@ extern struct Library* UPMCCBase;
 #define UPM_Prefs_Reset UP_TAG(UP_CLS_PREFS, 0x02) /* "Reset to defaults" */
 #define UPM_Prefs_Follow UP_TAG(UP_CLS_PREFS, 0x03) /* "Follow MUI palette" toggled: (en|dis)able the theme gadgets */
 
+#define UPCFG_Prefs_Receipt UP_TAG(UP_CLS_PREFS, 0x40) /* configdata item: prefs_data.receipt, see the top of this file */
+
 #define PREFS_ENV_DIR "ENV:UP-MCC"
 #define PREFS_ENV_FILE "ENV:UP-MCC/theme"
 #define PREFS_ENVARC_DIR "ENVARC:UP-MCC"
@@ -48,9 +53,12 @@ extern struct Library* UPMCCBase;
 typedef struct prefs_data {
     Object *follow, *pop, *file, *accent, *surface, *text, *background, *radius, *antialias, *reset;
     txt_theme th; /* the full token set the page edits; the five gadgets overlay it */
-    uint32_t saved[SEL_GUI_TOKEN_COUNT]; /* the tokens in the theme file (or built-in) at ConfigToGadgets and after a write */
+    uint32_t saved[SEL_GUI_TOKEN_COUNT]; /* the tokens in the theme file (or built-in) at ConfigToGadgets */
     uint8_t saved_antialias;             /* font.antialias at the same moments */
     uint8_t saved_follow;                /* "Follow MUI palette" at the same moments: 1 = no theme file */
+    uint8_t unsaved;                     /* the theme in use comes from an earlier Use and is not in ENVARC: yet */
+    uint8_t pending;                     /* up_prefs_save: what OM_DISPOSE does with the theme files (th is the theme) */
+    ULONG receipt[4];                    /* identifies the pending edit in the host's prefs files */
 } prefs_data;
 
 static struct MUI_CustomClass* g_class;
@@ -192,17 +200,6 @@ static ULONG prefs_follow(prefs_data* d) {
     return 0;
 }
 
-static ULONG prefs_config_to_gadgets(struct IClass* cl, Object* obj) {
-    prefs_data* d = INST_DATA(cl, obj);
-    /* bit 0: ENV:UP-MCC/theme was read; no file is the follow-MUI state */
-    d->saved_follow = (mui_theme_resolve(&d->th, PREFS_ENV_FILE, NULL) & 1) == 0;
-    memcpy(d->saved, d->th.token, sizeof d->saved);
-    d->saved_antialias = d->th.font_antialias;
-    tokens_to_page(d);
-    set(d->follow, MUIA_Selected, (ULONG)d->saved_follow);
-    return prefs_follow(d);
-}
-
 static void write_theme_file(const char* dir, const char* path, const char* text, size_t len) {
     BPTR lock = Lock((CONST_STRPTR)dir, ACCESS_READ);
     BPTR fh;
@@ -219,6 +216,19 @@ static void write_theme_file(const char* dir, const char* path, const char* text
         (void)Write(fh, (APTR)text, (LONG)len);
         Close(fh);
     }
+}
+
+/* Deletes ENV:UP-MCC/theme by its name relative to the directory. ENV: is a link to ENVARC: on AmigaOS 3.2, and a file deleted by
+ * its full path comes back from ENVARC: at the next Open. */
+static void delete_env_theme(void) {
+    BPTR dir = Lock((CONST_STRPTR)PREFS_ENV_DIR, ACCESS_READ), old;
+    if (dir == 0) {
+        return;
+    }
+    old = CurrentDir(dir);
+    (void)DeleteFile((CONST_STRPTR)FilePart((CONST_STRPTR)PREFS_ENV_FILE));
+    CurrentDir(old);
+    UnLock(dir);
 }
 
 /* Reads the whole file into buf. Returns its length, or -1 when it is missing, unreadable or does not fit. */
@@ -238,11 +248,58 @@ static long prefs_theme_read(const char* path, char* buf, size_t cap) {
     return read_small_file(path, buf, (LONG)cap);
 }
 
-static ULONG prefs_gadgets_to_config(struct IClass* cl, Object* obj) {
+/* 1 when one of the prefs files that match pattern holds the receipt. */
+static int receipt_in_files(const char* pattern, const ULONG* receipt) {
+    struct AnchorPath* ap = AllocVec(sizeof *ap + 256, MEMF_PUBLIC | MEMF_CLEAR);
+    int found = 0;
+    LONG err;
+    if (ap == NULL) {
+        return 0;
+    }
+    ap->ap_Strlen = 256;
+    for (err = MatchFirst((CONST_STRPTR)pattern, ap); err == 0 && !found; err = MatchNext(ap)) {
+        LONG cap = ap->ap_Info.fib_Size + 1, n;
+        char* buf = ap->ap_Info.fib_DirEntryType < 0 ? AllocVec((ULONG)cap, MEMF_PUBLIC) : NULL;
+        if (buf != NULL) {
+            n = read_small_file((const char*)ap->ap_Buf, buf, cap);
+            found = n > 0 && up_prefs_has_bytes(buf, (size_t)n, receipt, 4 * sizeof *receipt);
+            FreeVec(buf);
+        }
+    }
+    MatchEnd(ap);
+    FreeVec(ap);
+    return found;
+}
+
+static int receipt_in_env(const ULONG* receipt) {
+    return receipt_in_files("ENV:mui/#?.prefs", receipt) || receipt_in_files("ENV:OpenMUI/#?.prefs", receipt);
+}
+
+static int receipt_in_envarc(const ULONG* receipt) {
+    return receipt_in_files("ENVARC:mui/#?.prefs", receipt) || receipt_in_files("ENVARC:OpenMUI/#?.prefs", receipt);
+}
+
+static ULONG prefs_config_to_gadgets(struct IClass* cl, Object* obj, struct MUIP_Settingsgroup_ConfigToGadgets* msg) {
+    prefs_data* d = INST_DATA(cl, obj);
+    const ULONG* r = (const ULONG*)DoMethod(msg->configdata, MUIM_Dataspace_Find, UPCFG_Prefs_Receipt);
+    if (d->pending != UP_PREFS_SAVE_NONE && r != NULL && memcmp(r, d->receipt, sizeof d->receipt) == 0) {
+        return 0; /* the page is shown again with its own edit still pending */
+    }
+    d->pending = UP_PREFS_SAVE_NONE;
+    d->unsaved = r != NULL && !receipt_in_envarc(r) && receipt_in_env(r);
+    /* bit 0: ENV:UP-MCC/theme was read; no file is the follow-MUI state */
+    d->saved_follow = (mui_theme_resolve(&d->th, PREFS_ENV_FILE, NULL) & 1) == 0;
+    memcpy(d->saved, d->th.token, sizeof d->saved);
+    d->saved_antialias = d->th.font_antialias;
+    tokens_to_page(d);
+    set(d->follow, MUIA_Selected, (ULONG)d->saved_follow);
+    return prefs_follow(d);
+}
+
+static ULONG prefs_gadgets_to_config(struct IClass* cl, Object* obj, struct MUIP_Settingsgroup_GadgetsToConfig* msg) {
     prefs_data* d = INST_DATA(cl, obj);
     txt_theme out = d->th;
-    char text[4096];
-    int n;
+    struct DateStamp now;
     ULONG aa = 0, follow = 0;
     up_prefs_save act;
     get(d->follow, MUIA_Selected, &follow);
@@ -252,28 +309,55 @@ static ULONG prefs_gadgets_to_config(struct IClass* cl, Object* obj) {
     get(d->antialias, MUIA_Selected, &aa);
     out.font_antialias = aa != 0;
     act = up_prefs_save_action(follow != 0, d->saved_follow,
-                               memcmp(out.token, d->saved, sizeof d->saved) != 0 || out.font_antialias != d->saved_antialias);
+                               memcmp(out.token, d->saved, sizeof d->saved) != 0 || out.font_antialias != d->saved_antialias, d->unsaved);
     if (act == UP_PREFS_SAVE_NONE) {
-        return 0; /* page not edited since it was loaded (OpenMUI Prefs saves every opened page): the files stay as they are */
-    }
-    if (act == UP_PREFS_SAVE_DELETE) {
-        (void)DeleteFile((CONST_STRPTR)PREFS_ENV_FILE);
-        (void)DeleteFile((CONST_STRPTR)PREFS_ENVARC_FILE);
-    } else {
-        n = txt_theme_write(&out, text, sizeof text);
-        if (n < 0) {
-            return 0;
+        /* page not edited since it was loaded (OpenMUI Prefs saves every page), or edited back: the files stay as they are */
+        if (d->pending != UP_PREFS_SAVE_NONE) {
+            DoMethod(msg->configdata, MUIM_Dataspace_Remove, UPCFG_Prefs_Receipt);
         }
-        write_theme_file(PREFS_ENV_DIR, PREFS_ENV_FILE, text, (size_t)n);
-        write_theme_file(PREFS_ENVARC_DIR, PREFS_ENVARC_FILE, text, (size_t)n);
+    } else {
+        DateStamp(&now);
+        d->receipt[0] = UPCFG_Prefs_Receipt;
+        d->receipt[1] = (ULONG)now.ds_Days;
+        d->receipt[2] = ((ULONG)now.ds_Minute << 16) | (ULONG)now.ds_Tick;
+        d->receipt[3] = (ULONG)obj;
+        DoMethod(msg->configdata, MUIM_Dataspace_Add, d->receipt, sizeof d->receipt, UPCFG_Prefs_Receipt);
+        d->th = out;
     }
-    d->th = out;
-    memcpy(d->saved, out.token, sizeof d->saved);
-    d->saved_antialias = out.font_antialias;
-    d->saved_follow = follow != 0;
+    d->pending = (uint8_t)act;
+    return 0;
+}
+
+/* Applies the pending edit to the theme files, as far as the host's own prefs files show that the user kept it. */
+static void prefs_commit(prefs_data* d) {
+    char text[4096];
+    int n = 0, targets;
+    if (d->pending == UP_PREFS_SAVE_NONE) {
+        return;
+    }
+    targets = up_prefs_commit_targets(receipt_in_env(d->receipt), receipt_in_envarc(d->receipt));
+    if (targets == 0) {
+        return;
+    }
+    if (d->pending == UP_PREFS_SAVE_WRITE) {
+        n = txt_theme_write(&d->th, text, sizeof text);
+        if (n < 0) {
+            return;
+        }
+    }
+    if (d->pending == UP_PREFS_SAVE_DELETE) {
+        if (targets & UP_PREFS_TO_ENVARC) {
+            (void)DeleteFile((CONST_STRPTR)PREFS_ENVARC_FILE);
+        }
+        delete_env_theme();
+    } else {
+        write_theme_file(PREFS_ENV_DIR, PREFS_ENV_FILE, text, (size_t)n);
+        if (targets & UP_PREFS_TO_ENVARC) {
+            write_theme_file(PREFS_ENVARC_DIR, PREFS_ENVARC_FILE, text, (size_t)n);
+        }
+    }
     /* The library's store, shared by every process: UP_ThemeReload reads the file just written and recolours all registered objects. */
     (void)UP_ThemeReload();
-    return 0;
 }
 
 static ULONG prefs_load(struct IClass* cl, Object* obj) {
@@ -305,15 +389,18 @@ static ULONG __attribute__((used)) up_prefs_dispatch_c(struct IClass* cl, Object
     case OM_NEW:
         return prefs_new(cl, obj, (struct opSet*)msg);
     case MUIM_Settingsgroup_ConfigToGadgets:
-        return prefs_config_to_gadgets(cl, obj);
+        return prefs_config_to_gadgets(cl, obj, (struct MUIP_Settingsgroup_ConfigToGadgets*)msg);
     case MUIM_Settingsgroup_GadgetsToConfig:
-        return prefs_gadgets_to_config(cl, obj);
+        return prefs_gadgets_to_config(cl, obj, (struct MUIP_Settingsgroup_GadgetsToConfig*)msg);
     case UPM_Prefs_Load:
         return prefs_load(cl, obj);
     case UPM_Prefs_Reset:
         return prefs_reset(cl, obj);
     case UPM_Prefs_Follow:
         return prefs_follow(INST_DATA(cl, obj));
+    case OM_DISPOSE:
+        prefs_commit(INST_DATA(cl, obj));
+        break;
     default:
         break;
     }
