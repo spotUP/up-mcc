@@ -624,8 +624,16 @@ static ULONG __attribute__((used)) aapanel_dispatch_c(struct IClass* cl, Object*
     case OM_SET: { /* B3: a page switch goes to the inner group; the super still sees the tag so notifies on the panel fire */
         aapanel_data* d = INST_DATA(cl, obj);
         struct TagItem* ap = FindTagItem(MUIA_Group_ActivePage, ((struct opSet*)msg)->ops_AttrList);
+        struct TagItem* bg = FindTagItem(MUIA_Background, ((struct opSet*)msg)->ops_AttrList);
         if (ap != NULL && d->inner != NULL) {
             SetAttrs(d->inner, MUIA_Group_ActivePage, ap->ti_Data, TAG_DONE);
+        }
+        if (bg != NULL && aa_bg_foreign(&d->bg, bg->ti_Data)) { /* forwarded by the group around it: keep the own face, here and below */
+            ULONG rc;
+            bg->ti_Tag = TAG_IGNORE;
+            rc = DoSuperMethodA(cl, obj, msg);
+            bg->ti_Tag = MUIA_Background;
+            return rc;
         }
         break;
     }

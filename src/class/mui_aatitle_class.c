@@ -127,6 +127,18 @@ static ULONG __attribute__((used)) aatitle_dispatch_c(struct IClass* cl, Object*
         }
         return 0;
     }
+    case OM_SET: {
+        aatitle_data* d = INST_DATA(cl, obj);
+        struct TagItem* bg = FindTagItem(MUIA_Background, ((struct opSet*)msg)->ops_AttrList);
+        if (bg != NULL && aa_bg_foreign(&d->bg, bg->ti_Data)) { /* forwarded by the group around it: keep the own face, here and below */
+            ULONG rc;
+            bg->ti_Tag = TAG_IGNORE;
+            rc = DoSuperMethodA(cl, obj, msg);
+            bg->ti_Tag = MUIA_Background;
+            return rc;
+        }
+        break;
+    }
     case OM_GET: { /* the captions (UP-Text) erase in the role colour of the panel above them: this row is a SURFACE panel to them */
         struct opGet* og = (struct opGet*)msg;
         if (og->opg_AttrID == UPA_Panel_Role) {

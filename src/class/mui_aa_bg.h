@@ -30,4 +30,10 @@ static inline int aa_bg_next(aa_bg* b, const uint32_t* tok, uint32_t rgb) {
     return 1;
 }
 
+/* 1 when an OM_SET gives a themed object a MUIA_Background that is not its own face. MUI groups forward OM_SET to their children, so a
+ * panel that takes its new face would paint over the faces of the panels inside it, and over those that did not change. */
+static inline int aa_bg_foreign(const aa_bg* b, uintptr_t background) {
+    return b->cur != 0 && background != (uintptr_t)b->spec[b->cur - 1];
+}
+
 #endif
