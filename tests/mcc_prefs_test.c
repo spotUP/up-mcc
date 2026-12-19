@@ -228,12 +228,27 @@ static int t_field_fallback(const char* tmp) {
 /* Use/Save decision of the prefs page: only "Follow MUI palette" deletes the theme files, with it off the built-in (Dark) colours are
  * written like any others, and an opened but untouched page changes nothing. */
 static int t_save(void) {
-    CHECK(up_prefs_save_action(1, 1, 0) == UP_PREFS_SAVE_NONE, "new user, untouched page wrote or deleted");
-    CHECK(up_prefs_save_action(1, 0, 0) == UP_PREFS_SAVE_DELETE, "follow checked over a theme file did not delete");
-    CHECK(up_prefs_save_action(1, 0, 1) == UP_PREFS_SAVE_DELETE, "follow checked with edits did not delete");
-    CHECK(up_prefs_save_action(0, 1, 0) == UP_PREFS_SAVE_WRITE, "follow unchecked with built-in colours did not write");
-    CHECK(up_prefs_save_action(0, 0, 1) == UP_PREFS_SAVE_WRITE, "edited colours not written");
-    CHECK(up_prefs_save_action(0, 0, 0) == UP_PREFS_SAVE_NONE, "untouched page with a theme file rewrote it");
+    CHECK(up_prefs_save_action(1, 1, 0, 0) == UP_PREFS_SAVE_NONE, "new user, untouched page wrote or deleted");
+    CHECK(up_prefs_save_action(1, 0, 0, 0) == UP_PREFS_SAVE_DELETE, "follow checked over a theme file did not delete");
+    CHECK(up_prefs_save_action(1, 0, 1, 0) == UP_PREFS_SAVE_DELETE, "follow checked with edits did not delete");
+    CHECK(up_prefs_save_action(0, 1, 0, 0) == UP_PREFS_SAVE_WRITE, "follow unchecked with built-in colours did not write");
+    CHECK(up_prefs_save_action(0, 0, 1, 0) == UP_PREFS_SAVE_WRITE, "edited colours not written");
+    CHECK(up_prefs_save_action(0, 0, 0, 0) == UP_PREFS_SAVE_NONE, "untouched page with a theme file rewrote it");
+    CHECK(up_prefs_save_action(0, 0, 0, 1) == UP_PREFS_SAVE_WRITE, "Save after an earlier Use did not keep the theme");
+    CHECK(up_prefs_save_action(1, 1, 0, 1) == UP_PREFS_SAVE_DELETE, "Save after an earlier Use did not keep follow");
+    return 0;
+}
+
+/* Cancel must leave both theme files alone, Use must not reach ENVARC:. The receipt is found at any offset of the host's file. */
+static int t_commit(void) {
+    const char file[] = "FORMxxPREFabcRECEIPT";
+    CHECK(up_prefs_commit_targets(0, 0) == 0, "Cancel changed a theme file");
+    CHECK(up_prefs_commit_targets(1, 0) == UP_PREFS_TO_ENV, "Use did not change ENV: only");
+    CHECK(up_prefs_commit_targets(1, 1) == (UP_PREFS_TO_ENV | UP_PREFS_TO_ENVARC), "Save did not change both files");
+    CHECK(up_prefs_has_bytes(file, 20, "RECEIPT", 7) == 1, "receipt at the end not found");
+    CHECK(up_prefs_has_bytes(file, 20, "FORM", 4) == 1, "receipt at the start not found");
+    CHECK(up_prefs_has_bytes(file, 19, "RECEIPT", 7) == 0, "cut receipt found");
+    CHECK(up_prefs_has_bytes(file, 3, "RECEIPT", 7) == 0, "receipt found in a shorter file");
     return 0;
 }
 
@@ -245,6 +260,7 @@ int main(int argc, char** argv) {
     if (argc >= 2 && strcmp(argv[1], "writer") == 0) return t_writer();
     if (argc >= 2 && strcmp(argv[1], "mapping") == 0) return t_mapping();
     if (argc >= 2 && strcmp(argv[1], "save") == 0) return t_save();
-    fprintf(stderr, "usage: mcc_prefs_test writer|mapping|themes <dir>|complete <dir>|cmake <CMakeLists> <name>\n");
+    if (argc >= 2 && strcmp(argv[1], "commit") == 0) return t_commit();
+    fprintf(stderr, "usage: mcc_prefs_test writer|mapping|save|commit|themes <dir>|complete <dir>|cmake <CMakeLists> <name>\n");
     return 2;
 }

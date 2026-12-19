@@ -67,9 +67,27 @@ int up_prefs_gadgets_to_tokens(const up_prefs_gadgets* g, uint32_t* tokens) {
     return 0;
 }
 
-up_prefs_save up_prefs_save_action(int follow, int saved_follow, int edited) {
+up_prefs_save up_prefs_save_action(int follow, int saved_follow, int edited, int unsaved) {
     if (follow) {
-        return saved_follow ? UP_PREFS_SAVE_NONE : UP_PREFS_SAVE_DELETE;
+        return (saved_follow && !unsaved) ? UP_PREFS_SAVE_NONE : UP_PREFS_SAVE_DELETE;
     }
-    return (saved_follow || edited) ? UP_PREFS_SAVE_WRITE : UP_PREFS_SAVE_NONE;
+    return (saved_follow || edited || unsaved) ? UP_PREFS_SAVE_WRITE : UP_PREFS_SAVE_NONE;
+}
+
+int up_prefs_commit_targets(int receipt_in_env, int receipt_in_envarc) {
+    if (receipt_in_envarc) {
+        return UP_PREFS_TO_ENV | UP_PREFS_TO_ENVARC;
+    }
+    return receipt_in_env ? UP_PREFS_TO_ENV : 0;
+}
+
+int up_prefs_has_bytes(const void* buf, size_t len, const void* key, size_t key_len) {
+    const char* p = buf;
+    size_t i;
+    for (i = 0; i + key_len <= len; i++) {
+        if (memcmp(p + i, key, key_len) == 0) {
+            return 1;
+        }
+    }
+    return 0;
 }
