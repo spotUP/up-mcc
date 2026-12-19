@@ -76,8 +76,8 @@ static Object* label(const char* text) {
 static long prefs_theme_read(const char* path, char* buf, size_t cap);
 
 static ULONG prefs_new(struct IClass* cl, Object* obj, struct opSet* msg) {
-    Object *follow, *file, *pop, *accent, *surface, *text, *background, *radius, *antialias, *reset, *page, *row;
-    struct TagItem tags[3];
+    Object *follow, *file, *pop, *accent, *surface, *text, *background, *radius, *antialias, *reset, *hint, *page, *row;
+    struct TagItem tags[4];
     prefs_data* d;
     mui_theme_set_reader(prefs_theme_read);
     file = MUI_NewObject((char*)MUIC_String, MUIA_Frame, (ULONG)MUIV_Frame_String, MUIA_String_MaxLen, 255UL, TAG_DONE);
@@ -109,11 +109,19 @@ static ULONG prefs_new(struct IClass* cl, Object* obj, struct opSet* msg) {
     if (row == NULL) {
         return 0; /* MUI disposed page */
     }
+    /* Two lines, so the text is never wider than the gadgets. */
+    hint = MUI_NewObject((char*)MUIC_Text, MUIA_Text_Contents, (ULONG) "Untick Follow MUI palette\nto set your own colours.", TAG_DONE);
+    if (hint == NULL) {
+        MUI_DisposeObject(row);
+        return 0;
+    }
     tags[0].ti_Tag = MUIA_Group_Child;
-    tags[0].ti_Data = (ULONG)row;
-    tags[1].ti_Tag = TAG_MORE;
-    tags[1].ti_Data = (ULONG)msg->ops_AttrList;
-    tags[2].ti_Tag = TAG_DONE;
+    tags[0].ti_Data = (ULONG)hint;
+    tags[1].ti_Tag = MUIA_Group_Child;
+    tags[1].ti_Data = (ULONG)row;
+    tags[2].ti_Tag = TAG_MORE;
+    tags[2].ti_Data = (ULONG)msg->ops_AttrList;
+    tags[3].ti_Tag = TAG_DONE;
     msg->ops_AttrList = tags;
     obj = (Object*)DoSuperMethodA(cl, obj, (Msg)msg);
     if (obj == NULL) {
