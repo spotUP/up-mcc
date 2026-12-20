@@ -1036,7 +1036,8 @@ static ULONG aafield_handle(struct IClass* cl, Object* obj, struct MUIP_HandleEv
         }
         return MUI_EventHandlerRC_Eat;
     }
-    /* Esc (vanilla 0x1B or raw 0x45): announced; with UPA_Field_EscClose it closes the window. Eaten either way, as the String did. */
+    /* Esc (vanilla 0x1B or raw 0x45): announced; with UPA_Field_EscClose it closes the window. Eaten either way, as the String did;
+     * MUI's own Window Close key (Esc by default) acts before this handler. */
     aafield_key(obj, d, 0x45);
     if (d->esc_close) {
         set(_win(obj), MUIA_Window_CloseRequest, TRUE); /* the dialog's mui_close_on_request notify closes it */

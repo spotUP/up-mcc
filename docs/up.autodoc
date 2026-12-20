@@ -1215,8 +1215,10 @@
 *
 *   FUNCTION
 *       BOOL: Esc in the active field sets MUIA_Window_CloseRequest on its
-*       window. The field eats Esc either way, so the window never sees it;
-*       a dialog with a field sets this to close on Esc (I1360).
+*       window; a dialog with a field sets this to close on Esc (I1360).
+*       FALSE does not keep the window open: Esc is the Window Close key
+*       of MUI by default, and MUI acts on it before the field sees it. Use
+*       MUIA_Window_DisableKeys to keep Esc for the field.
 *
 *   INPUTS
 *       UPA_Field_EscClose - access IS. Tag value from <mcc/up.h>.
