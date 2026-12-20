@@ -1253,6 +1253,7 @@ static ULONG ta_handle(struct IClass* cl, Object* obj, struct MUIP_HandleEvent* 
             return 0;
         }
         if (code == TA_WHEEL_UP || code == TA_WHEEL_DOWN || code == TA_WHEEL_LEFT || code == TA_WHEEL_RIGHT) {
+            int top = d->top, left = d->left;
             if (!in) {
                 return 0;
             }
@@ -1267,7 +1268,11 @@ static ULONG ta_handle(struct IClass* cl, Object* obj, struct MUIP_HandleEvent* 
                 d->left = d->left > wide - g.w + 2 ? wide - g.w + 2 : d->left;
                 d->left = d->left < 0 ? 0 : d->left;
             } else if (code == TA_WHEEL_UP || code == TA_WHEEL_DOWN) {
-                d->top += code == TA_WHEEL_UP ? -TA_WHEEL_STEP : TA_WHEEL_STEP; /* ta_ensure clamps it */
+                d->top += code == TA_WHEEL_UP ? -TA_WHEEL_STEP : TA_WHEEL_STEP;
+                ta_ensure(obj, d, &g); /* clamps it */
+            }
+            if (d->top == top && d->left == left) {
+                return 0; /* as aalist */
             }
             ta_redraw(obj);
             ta_notify(obj, d);

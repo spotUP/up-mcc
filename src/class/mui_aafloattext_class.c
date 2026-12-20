@@ -299,10 +299,15 @@ static ULONG ft_draw(struct IClass* cl, Object* obj, struct MUIP_Draw* msg) {
 static ULONG ft_handle(struct IClass* cl, Object* obj, struct MUIP_HandleEvent* msg) {
     ft_data* d = INST_DATA(cl, obj);
     struct IntuiMessage* im = msg->imsg;
+    int first;
     if (im == NULL || im->Class != IDCMP_RAWKEY || (im->Code != FT_WHEEL_UP && im->Code != FT_WHEEL_DOWN) || !aa_inside(d->shown, obj, im)) {
         return 0;
     }
-    set(obj, UPA_Floattext_First, (ULONG)(d->first + (im->Code == FT_WHEEL_UP ? -FT_WHEEL_STEP : FT_WHEEL_STEP)));
+    first = ft_clamp(obj, d, d->first + (im->Code == FT_WHEEL_UP ? -FT_WHEEL_STEP : FT_WHEEL_STEP));
+    if (first == d->first) {
+        return 0; /* as aalist */
+    }
+    set(obj, UPA_Floattext_First, (ULONG)first);
     return MUI_EventHandlerRC_Eat;
 }
 

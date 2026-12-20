@@ -524,7 +524,11 @@ static ULONG aalist_handle(struct IClass* cl, Object* obj, struct MUIP_HandleEve
     if (im->Code == AAL_WHEEL_UP || im->Code == AAL_WHEEL_DOWN) {
         if (in) {
             long nf = d->first + (im->Code == AAL_WHEEL_UP ? -AAL_WHEEL_STEP : AAL_WHEEL_STEP);
-            set(obj, UPA_List_First, (ULONG)mui_aa_list_clamp_first(nf, vis, d->count));
+            nf = mui_aa_list_clamp_first(nf, vis, d->count);
+            if (nf == d->first) {
+                return 0; /* at the end of its way: the scroll group around it may have the wheel */
+            }
+            set(obj, UPA_List_First, (ULONG)nf);
             return MUI_EventHandlerRC_Eat;
         }
         return 0;
