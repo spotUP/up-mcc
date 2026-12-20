@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Headings keep their shape on screens with tall pixels (640x256, 1280x512). They used the stock helvetica, which is drawn for square pixels and looked narrow there. They now stay in the MUI font, in bold, unless that font has a larger size that is also wider. Screens with square pixels (640x512 interlaced, graphics cards) show the same headings as before.
+
 ## v5.1.2 - 2026-12-20
 
 - The UP-MCC page in MUI's and OpenMUI's preferences undoes your changes on Cancel. Before, MUI 5 kept them, because it saved the theme as soon as the page was left.

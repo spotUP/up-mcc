@@ -83,8 +83,16 @@ enum { MUI_AA_ALIGN_LEFT = UPV_Text_Align_Left, MUI_AA_ALIGN_CENTRE = UPV_Text_A
 #define MUI_AA_PANEL_PAD_UNITS 3
 /* SEL_GUI_TOKEN_* a tone draws in: normal and title TEXT, muted TEXT_MUTED. */
 int mui_aa_tone_token(int tone);
-/* Font pixel size of a tone for the screen base size from up_font_px: title = base + 4, others = base; the bitmap tier (0) stays 0. */
-int mui_aa_tone_font_px(int tone, int base_px);
+/* Font size in rows of a tone over a base font of base_px rows, on a screen of pixel aspect aspect_q8: heading = twice the base, title =
+ * base + 4 square pixels counted in rows (2 rows on tall pixels), others = base; the bitmap tier (0) stays 0. */
+int mui_aa_tone_font_px(int tone, int base_px, int aspect_q8);
+/* Pixels at least this much taller than wide (x 256, 1.5 to 1) count as tall for the choice of a bitmap font. NTSC interlaced (1.2) is
+ * square enough; 640x256 and 1280x512 (2) are tall. */
+#define MUI_AA_TALL_FONT_Q8 384
+/* May a larger bitmap font stand in for the MUI font in a title or heading? base_w and font_w are the nominal widths (tf_XSize), own is 1
+ * for the MUI font's family and 0 for the stock helvetica. Square pixels: always. Tall pixels: helvetica is drawn for square pixels and
+ * looks half as wide as it should, so never; the own family only when it also grows in width (topaz 11 is topaz 8 stretched upwards). */
+int mui_aa_tone_font_fits(int aspect_q8, int own, int base_w, int font_w);
 /* Left edge of content of width cw in a box of width w for an alignment (never left of 0). */
 int mui_aa_align_x(int align, int w, int cw);
 /* I667b4: left edge of a button's icon+caption content of width cw in a button of width w: the alignment inside the box inset by

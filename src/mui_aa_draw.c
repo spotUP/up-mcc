@@ -634,12 +634,18 @@ void aa_plain_font(aa_ctx* c, Object* obj, int px, int bold) {
         /* The family has no such size (topaz stops at 11), so diskfont stretched a smaller one: doubled rows, fused letters. The stock
          * helvetica has every size of the table. An outline family is never FPF_DESIGNED, in either size, and stays. */
         CloseFont(f);
-        ta.ta_Name = (STRPTR)sf.name;
-        f = OpenDiskFont(&ta);
+        f = NULL;
+        if (mui_aa_tone_font_fits(c->aspect_q8, 0, 0, 0)) {
+            ta.ta_Name = (STRPTR)sf.name;
+            f = OpenDiskFont(&ta);
+        }
         if (f != NULL && !(f->tf_Flags & FPF_DESIGNED)) {
             CloseFont(f); /* no real one either: the MUI font stays, bold */
             f = NULL;
         }
+    } else if (f != NULL && !mui_aa_tone_font_fits(c->aspect_q8, 1, (int)_font(obj)->tf_XSize, (int)f->tf_XSize)) {
+        CloseFont(f); /* taller but no wider, on pixels that are tall already: the MUI font stays, bold */
+        f = NULL;
     }
     if (f != NULL) {
         if (c->plain != NULL) {
