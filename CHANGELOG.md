@@ -5,6 +5,7 @@
 - Icons in buttons and list rows follow the size of the font. They followed the height of the screen alone, so a small font on a large screen stood next to icons twice its size. The height of the controls is the same.
 - Text on blue buttons is white. It was almost black in the Dark theme, because its off-white did not stand out enough. An accent colour too light for white text keeps dark text.
 - A checked UP-Button with the Toggle role shows its checkmark. Without an icon from the program it was a plain blue box.
+- A disabled UP-Button with the Toggle role still shows that it is checked: a grey box with the checkmark or icon, as UP-Checkmark does. It looked the same as an unchecked one.
 
 ## v5.1.4 - 2026-12-20
 
