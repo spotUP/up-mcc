@@ -17,6 +17,7 @@
 
 #include "map/mui_aasel.h"
 #include "mui_aa_draw.h"
+#include "mui_aa_tick.h"
 
 extern struct Library* MUIMasterBase;
 
@@ -99,10 +100,9 @@ static ULONG aacheckmark_draw(struct IClass* cl, Object* obj, struct MUIP_Draw* 
     aacheckmark_data* d = INST_DATA(cl, obj);
     struct RastPort* rp;
     mui_aa_check_op_t ops[MUI_AASEL_OPS];
-    mui_aa_tick_t cols[64];
     ULONG sel = 0, active = 0;
     uint32_t tick;
-    int l, t, h, bx, by, cp = d->m.check_px, ch = d->m.check_h, asp = d->m.aspect_q8, n, k, state, th, thick;
+    int l, t, h, bx, by, cp = d->m.check_px, ch = d->m.check_h, asp = d->m.aspect_q8, n, k, state, th;
     DoSuperMethodA(cl, obj, (Msg)msg);
     if (!(msg->flags & (MADF_DRAWOBJECT | MADF_DRAWUPDATE))) {
         return 0;
@@ -124,12 +124,7 @@ static ULONG aacheckmark_draw(struct IClass* cl, Object* obj, struct MUIP_Draw* 
         aa_round_fill(&d->aa, rp, bx + ops[k].inset, by + iv, cp - 2 * ops[k].inset, ch - 2 * iv, ops[k].radius, ops[k].rgb);
     }
     if (sel) {
-        thick = cp >= 16 ? 2 : 1;
-        n = mui_aa_tick_cols(cp - 4, ch - 2 * up_rows(2, asp), up_rows(thick, asp), cols);
-        for (k = 0; k < n; k++) {
-            aa_rect(&d->aa, rp, bx + 2 + cols[k].x, by + up_rows(2, asp) + cols[k].y, bx + 2 + cols[k].x,
-                    by + up_rows(2, asp) + cols[k].y + up_rows(thick, asp) - 1, tick);
-        }
+        aa_tick(&d->aa, rp, &d->m, bx, by, tick);
     }
     if (d->label != NULL && d->label[0] != '\0') {
         th = aa_text_height(&d->aa, obj);
