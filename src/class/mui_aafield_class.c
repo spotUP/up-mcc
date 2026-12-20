@@ -437,7 +437,7 @@ static ULONG aafield_setup(struct IClass* cl, Object* obj, Msg msg) {
     d->ehn.ehn_Flags = 0;
     d->ehn.ehn_Object = obj;
     d->ehn.ehn_Class = cl;
-    d->ehn.ehn_Events = IDCMP_MOUSEMOVE | IDCMP_MOUSEBUTTONS | IDCMP_RAWKEY | IDCMP_VANILLAKEY;
+    d->ehn.ehn_Events = IDCMP_MOUSEMOVE | IDCMP_MOUSEBUTTONS | IDCMP_RAWKEY; /* never IDCMP_VANILLAKEY: see aaedit_map_key */
     DoMethod(_win(obj), MUIM_Window_AddEventHandler, (ULONG)&d->ehn);
     return TRUE;
 }
@@ -823,7 +823,7 @@ static int aafield_cat(char* out, int n, int cap, const char* word) {
 }
 
 /* UP-HotkeyString: the commodities description (ParseIX words) of the key in im, e.g. "lshift control f1"; 0 for a qualifier key
- * alone or a key with no name. Under OpenMUI character keys come as RAWKEY; Tab and the like may come as VANILLAKEY. */
+ * alone or a key with no name. Keys come as RAWKEY, or as VANILLAKEY when another object of the window asks for that class. */
 static int aafield_hotkey_text(const struct IntuiMessage* im, char* out, int cap) {
     static const char* const quals[] = {"lshift", "rshift", "capslock", "control", "lalt", "ralt", "lcommand", "rcommand"};
     static const char* const raws[] = {"space", "backspace", "tab", "enter", "return", "esc", "del"}; /* raw 0x40..0x46 */
@@ -973,7 +973,7 @@ static ULONG aafield_handle(struct IClass* cl, Object* obj, struct MUIP_HandleEv
         case 0x71: /* End */
             aafield_moved(obj, d, d->len, shift);
             return MUI_EventHandlerRC_Eat;
-        default: /* a character key: under OpenMUI it never comes as VANILLAKEY (aaedit_map_key), so map it and go the vanilla way */
+        default: /* a character key (aaedit_map_key): map it and go the vanilla way */
             if ((code = aaedit_map_key(im)) < 0) {
                 return 0;
             }
@@ -1022,8 +1022,8 @@ static ULONG aafield_handle(struct IClass* cl, Object* obj, struct MUIP_HandleEv
                 aafield_ack(cl, obj, d);
             }
         } else if (code == 0x09) {
-            /* Asking for VANILLAKEY makes Intuition deliver Tab only as vanilla 0x09, so MUI's forward cycle never sees it: announce
-             * it as the raw Tab (UPA_Field_Key 0x42) and cycle here. Shift+Tab has no vanilla code and arrives as RAWKEY 0x42. */
+            /* Only when another object of the window asks for VANILLAKEY: Intuition then delivers Tab only as vanilla 0x09 and MUI's
+             * forward cycle never sees it, so announce it as the raw Tab (UPA_Field_Key 0x42) and cycle here. */
             aafield_key(obj, d, 0x42);
             set(_win(obj), MUIA_Window_ActiveObject, (ULONG)MUIV_Window_ActiveObject_Next);
         } else if (aafield_filter(d, &c, 1) == 1) {

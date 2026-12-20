@@ -1,8 +1,8 @@
 /* UP-TextArea: the TextEditor.mcc replacement. Area subclass; the look is UP-Field's (face, outline, placeholder, tooltip from
  * map/mui_aa.c and mui_aatip.c). The document (text plus one attribute word per byte, undo, search, import / export hooks,
  * keybindings, ARexx) is map/te_core.c; wrapping and caret maths is mui_text_lines.c (mtl_*). This file is glue between those, the
- * aa_* draw calls and the MUI events. Keys: RAWKEY and VANILLAKEY codes go through the te_core keybinding table (vanilla codes as
- * code + 500); under OpenMUI characters only come as RAWKEY and are mapped by aaedit_map_key. Selection is anchor..caret (empty when
+ * aa_* draw calls and the MUI events. Keys: RAWKEY codes go through the te_core keybinding table, then the character they map to
+ * (aaedit_map_key) as code + 500; VANILLAKEY codes only come when another object asks for them. Selection is anchor..caret (empty when
  * equal); the clipboard is clipboard.device unit 0 holding FORM FTXT (mui_aaedit.c). Every MUIA/MUIM TextEditor id is handled:
  * see the shortcut lines in include/mcc/up.h for what is plain where TextEditor does more. */
 #include "mui_aatextarea_class.h"
@@ -853,7 +853,7 @@ static ULONG ta_setup(struct IClass* cl, Object* obj, Msg msg) {
     d->ehn.ehn_Flags = 0;
     d->ehn.ehn_Object = obj;
     d->ehn.ehn_Class = cl;
-    d->ehn.ehn_Events = IDCMP_MOUSEMOVE | IDCMP_MOUSEBUTTONS | IDCMP_RAWKEY | IDCMP_VANILLAKEY;
+    d->ehn.ehn_Events = IDCMP_MOUSEMOVE | IDCMP_MOUSEBUTTONS | IDCMP_RAWKEY; /* never IDCMP_VANILLAKEY: see aaedit_map_key */
     DoMethod(_win(obj), MUIM_Window_AddEventHandler, (ULONG)&d->ehn);
     d->dirty = d->reveal = 1;
     return TRUE;
@@ -1281,7 +1281,7 @@ static ULONG ta_handle(struct IClass* cl, Object* obj, struct MUIP_HandleEvent* 
         if (!ta_focus(obj)) {
             return 0;
         }
-        vanilla = aaedit_map_key(im); /* a character key: under OpenMUI it never comes as VANILLAKEY */
+        vanilla = aaedit_map_key(im);
         act = ta_key_action(d, (unsigned)code, im->Qualifier, -1, &extend);
         if (act < 0 && vanilla >= 0) {
             act = ta_key_action(d, (unsigned)vanilla + 500, im->Qualifier, vanilla, &extend);

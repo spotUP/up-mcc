@@ -7,6 +7,7 @@
 - `CASE 20` of UP-Demo opens on screens with 256 lines. Its codes are in a scroll group there.
 - An UP-List without a scroller of its own can be scrolled away from its active row. It went back to that row every time it was drawn, so the wheel did nothing.
 - UP-Floattext and UP-NFloattext stop at their last line when scrolled past the end. They jumped back to the first line, because the compiler left out a test; the Amiga build now turns that optimisation off.
+- Esc closes a borderless window, and Tab moves on, when the window holds an UP-Field or an UP-Textarea that is not active. On MUI 5 the field changed how the whole window gets its keys, active or not, so the others never saw Esc. An active UP-Field still keeps Esc.
 - `CASE 63` of UP-Demo shows a long UP-Floattext, a long UP-Textarea and a second scroll group in a scroll group.
 - UP-Demo fits its window on a 640 pixel wide screen with square pixels when MUI uses a wide font. Library and Playback are on top of each other there, and the window is 80 % of the screen wide.
 
