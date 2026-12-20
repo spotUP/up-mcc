@@ -568,7 +568,7 @@ static int demo_body(int argc, char** argv) {
     int i, ok = 0, ticks = 0;
     int scr_w;
     int tier = demo_screen_tier(&scr_w);
-    int mode = argc > 2 && argv[1] != NULL && strcmp(argv[1], "CASE") == 0 ? atoi(argv[2]) : 0; /* RIGCHECK: 1 menustrip, 2 imagedisplay, 3 textarea, 4 Popasl/Popscreen/Popobject, 5 Framedisplay/Popimage/Popframe/Imageadjust/Frameadjust, 6 Pendisplay/Poppen/Penadjust, 7 Dirlist, 8 Volumelist, 9 Scrmodelist, 10 Floattext, 11 Image ByteRun1 body + Amiga+K menu (557), 12 bare Cycle (716), 13 Popobject ObjStrHook (516), 14 Bitmap/Bodychunk/Dtpic/Pixmap/Rawimage (MUI gap B1), 15 Scrollbutton/Coloradjust/Lamp/Crawling (MUI gaps B2 + B4), 16 Register + Title (gap B3), 17 Flexgroup/Qrcode/Graph/Iconimage + Field BetterString options (gap B5), 18 UP-Window + UP-Application (gap B6), 19 Listtree/NList/Thebar (gap B5 rest), 20 Qrcode ECC L/M/Q/H + version 40, 21 Field NoNotify/StayActive/SelectOnActive/InactiveContents + DoAction keys, 22 Flexgroup height-for-width, 23 TextEditor (stub), 24 Field String attrs, 25 List drag reorder, 49 NListview/NBalance/NFloattext, 50 NListtree columns + notifies, 51 Aboutbox, 52 Calendar/Clock/Colorring/Imagebrowser, 53 Popmenu/Menudisplay/Menubar/Aboutpage, 61 Textinput/Textinputscroll/Argstring/Calltips, 54 Backgroundadjust/Frimagedisplay/Popfrimage/Imagespace/Screenspace, 55 Pubscreen/Pubscreenadjust/Pubscreenlist/Pubscreenpanel/Screenmodepanel, 62 Rootgrp/Winborder/Slave/Audiomixer/Audiocontrols/Applist/Cclist */
+    int mode = argc > 2 && argv[1] != NULL && strcmp(argv[1], "CASE") == 0 ? atoi(argv[2]) : 0; /* RIGCHECK: 1 menustrip, 2 imagedisplay, 3 textarea, 4 Popasl/Popscreen/Popobject, 5 Framedisplay/Popimage/Popframe/Imageadjust/Frameadjust, 6 Pendisplay/Poppen/Penadjust, 7 Dirlist, 8 Volumelist, 9 Scrmodelist, 10 Floattext, 11 Image ByteRun1 body + Amiga+K menu (557), 12 bare Cycle (716), 13 Popobject ObjStrHook (516), 14 Bitmap/Bodychunk/Dtpic/Pixmap/Rawimage (MUI gap B1), 15 Scrollbutton/Coloradjust/Lamp/Crawling (MUI gaps B2 + B4), 16 Register + Title (gap B3), 17 Flexgroup/Qrcode/Graph/Iconimage + Field BetterString options (gap B5), 18 UP-Window + UP-Application (gap B6), 19 Listtree/NList/Thebar (gap B5 rest), 20 Qrcode ECC L/M/Q/H + version 40, 21 Field NoNotify/StayActive/SelectOnActive/InactiveContents + DoAction keys, 22 Flexgroup height-for-width, 23 TextEditor (stub), 24 Field String attrs, 25 List drag reorder, 49 NListview/NBalance/NFloattext, 50 NListtree columns + notifies, 51 Aboutbox, 52 Calendar/Clock/Colorring/Imagebrowser, 53 Popmenu/Menudisplay/Menubar/Aboutpage, 61 Textinput/Textinputscroll/Argstring/Calltips, 54 Backgroundadjust/Frimagedisplay/Popfrimage/Imagespace/Screenspace, 55 Pubscreen/Pubscreenadjust/Pubscreenlist/Pubscreenpanel/Screenmodepanel, 62 Rootgrp/Winborder/Slave/Audiomixer/Audiocontrols/Applist/Cclist, 63 wheel over Floattext and Textarea in a scroll group */
 
     memset(obj, 0, sizeof obj);
     MUIMasterBase = OpenLibrary((CONST_STRPTR) "muimaster.library", 19);
@@ -1086,6 +1086,20 @@ static int demo_body(int argc, char** argv) {
                     }
                     a = box(TRUE, g_case_g6[0], g_case_g6[1], g_case_g6[2], NULL, NULL, NULL);
                     b = g_case_g6[3], c = g_case_g6[4], d = g_case_g6[5], e = g_case_g6[6];
+                } else if (mode == 63) { /* mouse wheel: a text and an editor with more lines than they show, in a scroll group higher than the window */
+                    static char lines[40 * 12];
+                    int k;
+                    for (k = 0; k < 40; k++) {
+                        snprintf(lines + strlen(lines), sizeof lines - strlen(lines), k < 39 ? "Line %d\n" : "Line %d", k + 1);
+                    }
+                    a = MUI_NewObject((char*)MUIC_Group, MUIA_FixHeight, 80UL, MUIA_Group_Child,
+                                      (ULONG)MUI_NewObject((char*)"UP-Floattext.mcc", MUIA_Floattext_Text, (ULONG)lines, TAG_DONE), TAG_DONE);
+                    b = MUI_NewObject((char*)MUIC_Group, MUIA_FixHeight, 80UL, MUIA_Group_Child,
+                                      (ULONG)MUI_NewObject((char*)"UP-Textarea.mcc", UPA_TextArea_Text, (ULONG)lines, TAG_DONE), TAG_DONE);
+                    c = MUI_NewObject((char*)MUIC_Rectangle, MUIA_FixHeight, 600UL, TAG_DONE);
+                    a = MUI_NewObject((char*)MUIC_UP_Scrollgroup, MUIA_Group_Child,
+                                      (ULONG)box(FALSE, label("Floattext", UPV_Text_Tone_Muted), a, label("Textarea", UPV_Text_Tone_Muted), b, c, label("End", UPV_Text_Tone_Muted)), TAG_DONE);
+                    b = c = NULL;
                 } else if (mode == 18) { /* gap B6: this window and the application are UP-Window.mcc and UP-Application.mcc */
                     a = label("UP-Window + UP-Application: themed window background", UPV_Text_Tone_Normal);
                 } else {
