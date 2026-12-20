@@ -42,6 +42,7 @@ struct Library* DataTypesBase;
 
 #define AATB_SPACER ((ULONG)-2)
 #define AATB_Pick UP_TAG(UP_CLS_THEBAR, 0x01) /* private: button ID turned selected, apply its exclude mask */
+#define AATB_Page UP_TAG(UP_CLS_THEBAR, 0x02) /* private: button object turned selected or disabled, show the picture of its state */
 
 typedef struct aatb_ent {
     Object* o;   /* the group member */
@@ -53,6 +54,7 @@ typedef struct aatb_ent {
     ULONG spc;   /* a spacer's kind, MUIV_TheBar_BarSpacer or MUIV_TheBar_ButtonSpacer, for a later RemoveSpacers */
     ULONG excl;
     ULONG dis; /* the button's own disabled state, put back when the bar is enabled */
+    ULONG psel, pdis; /* pages of img with the selected and the disabled picture; 0 without one */
     STRPTR path[3];                 /* owned picture paths, the Dtpic keeps the pointer */
     struct MUI_RawimageData* raw[3]; /* owned pixels, the Rawimage keeps the pointer */
 } aatb_ent;
@@ -258,10 +260,19 @@ static void aatb_layout(const aatb_data* d, aatb_ent* e, int live) {
     if (live) DoMethod(e->grp, MUIM_Group_ExitChange);
 }
 
+/* Shows the picture of the button's state. Disabled goes before selected, and the normal picture stands in for a missing one. */
+static void aatb_page(const aatb_ent* e) {
+    ULONG sel = FALSE, dis = FALSE;
+    if (e->psel == 0 && e->pdis == 0) return;
+    GetAttr(MUIA_Selected, e->btn, &sel);
+    GetAttr(MUIA_Disabled, e->btn, &dis);
+    SetAttrs(e->img, MUIA_Group_ActivePage, dis && e->pdis != 0 ? e->pdis : sel ? e->psel : 0, TAG_DONE);
+}
+
 static Object* aatb_button(const aatb_data* d, const struct MUIS_TheBar_Button* b, aatb_ent* e) {
     ULONG fl = b->flags, mode = MUIV_InputMode_RelVerify;
     Object* st[3] = {NULL, NULL, NULL};
-    int s, pg;
+    int s;
     if (b->img == MUIV_TheBar_BarSpacer || b->img == MUIV_TheBar_ButtonSpacer) {
         return e->btn = MUI_NewObject((char*)MUIC_Rectangle, MUIA_InnerLeft, 4, MUIA_InnerRight, 4, MUIA_Weight, 0, TAG_DONE);
     }
@@ -323,16 +334,8 @@ static Object* aatb_button(const aatb_data* d, const struct MUIS_TheBar_Button* 
     }
     DoMethod(e->o, OM_ADDMEMBER, (ULONG)e->grp); /* not as a creation tag: a failed panel may or may not have taken the child */
     e->btn = e->o;
-    pg = 1;
-    if (st[1] != NULL) {
-        DoMethod(e->o, MUIM_Notify, MUIA_Selected, TRUE, (ULONG)e->img, 3, MUIM_Set, MUIA_Group_ActivePage, pg);
-        DoMethod(e->o, MUIM_Notify, MUIA_Selected, FALSE, (ULONG)e->img, 3, MUIM_Set, MUIA_Group_ActivePage, 0);
-        pg++;
-    }
-    if (st[2] != NULL) {
-        DoMethod(e->o, MUIM_Notify, MUIA_Disabled, TRUE, (ULONG)e->img, 3, MUIM_Set, MUIA_Group_ActivePage, pg);
-        DoMethod(e->o, MUIM_Notify, MUIA_Disabled, FALSE, (ULONG)e->img, 3, MUIM_Set, MUIA_Group_ActivePage, 0);
-    }
+    e->psel = st[1] != NULL ? 1 : 0;
+    e->pdis = st[2] != NULL ? e->psel + 1 : 0;
     aatb_layout(d, e, 0);
     SetAttrs(e->o, MUIA_Disabled, (fl & MUIV_TheBar_ButtonFlag_Disabled) ? TRUE : FALSE, MUIA_Selected,
              (fl & MUIV_TheBar_ButtonFlag_Selected) ? TRUE : FALSE, MUIA_ShowMe,
@@ -361,6 +364,11 @@ static int aatb_add(Object* obj, aatb_data* d, struct MUIS_TheBar_Button* b, int
     if (live) DoMethod(obj, MUIM_Group_InitChange);
     DoMethod(obj, OM_ADDMEMBER, (ULONG)o);
     if (live) DoMethod(obj, MUIM_Group_ExitChange);
+    aatb_page(&e); /* here, as a disabled bar disables a new member without notify */
+    if (e.psel != 0 || e.pdis != 0) {
+        DoMethod(e.btn, MUIM_Notify, MUIA_Selected, MUIV_EveryTime, (ULONG)obj, 2, AATB_Page, (ULONG)e.btn);
+        DoMethod(e.btn, MUIM_Notify, MUIA_Disabled, MUIV_EveryTime, (ULONG)obj, 2, AATB_Page, (ULONG)e.btn);
+    }
     if (e.excl != 0 && e.id != AATB_SPACER) {
         DoMethod(e.btn, MUIM_Notify, MUIA_Selected, TRUE, (ULONG)obj, 2, AATB_Pick, e.id);
     }
@@ -397,7 +405,10 @@ static void aatb_pick(aatb_data* d, ULONG id) {
     LONG i = aatb_index(d, id), k;
     ULONG m = i >= 0 ? d->e[i].excl : 0;
     for (k = 0; m != 0 && k < d->n; k++) {
-        if (k != i && d->e[k].id < 32 && (m & (1UL << d->e[k].id))) SetAttrs(d->e[k].btn, MUIA_NoNotify, TRUE, MUIA_Selected, FALSE, TAG_DONE);
+        if (k != i && d->e[k].id < 32 && (m & (1UL << d->e[k].id))) {
+            SetAttrs(d->e[k].btn, MUIA_NoNotify, TRUE, MUIA_Selected, FALSE, TAG_DONE);
+            aatb_page(&d->e[k]); /* NoNotify skips AATB_Page */
+        }
     }
 }
 
@@ -511,6 +522,7 @@ static ULONG aatb_new(struct IClass* cl, Object* obj, struct opSet* msg) {
     ULONG cols = GetTagData(MUIA_TheBar_Columns, 0, tags), rows = GetTagData(MUIA_TheBar_Rows, 0, tags);
     struct TagItem gt[] = {{MUIA_Group_Horiz, TRUE},
                            {MUIA_Group_Spacing, 2},
+                           {MUIA_KnowsDisabled, TRUE}, /* the buttons show it */
                            {GetTagData(MUIA_TheBar_Frame, FALSE, tags) ? MUIA_Frame : TAG_IGNORE, MUIV_Frame_Group},
                            {cols != 0 ? MUIA_Group_Columns : TAG_IGNORE, cols},
                            {cols == 0 && rows != 0 ? MUIA_Group_Rows : TAG_IGNORE, rows},
@@ -570,10 +582,12 @@ static ULONG aatb_dispatch_c(struct IClass* cl, Object* obj, Msg msg) {
         re |= aatb_tags(obj, d, ((struct opSet*)msg)->ops_AttrList);
         if (re) aatb_relayout(obj, d, drag);
         if ((t = FindTagItem(MUIA_Disabled, ((struct opSet*)msg)->ops_AttrList)) != NULL && !t->ti_Data) {
-            /* the Group hands MUIA_Disabled FALSE to every child: re-disable the buttons that are disabled on their own */
+            /* the Group hands MUIA_Disabled FALSE to every child: re-disable the buttons that are disabled on their own.
+             * FALSE first: OpenMUI counts each TRUE in the picture and label, so a second TRUE would outlive the next FALSE */
             ULONG r = DoSuperMethodA(cl, obj, msg);
             LONG i;
             for (i = 0; i < d->n; i++) {
+                SetAttrs(d->e[i].btn, MUIA_Disabled, FALSE, TAG_DONE);
                 if (d->e[i].dis) SetAttrs(d->e[i].btn, MUIA_Disabled, TRUE, TAG_DONE);
             }
             return r;
@@ -607,6 +621,14 @@ static ULONG aatb_dispatch_c(struct IClass* cl, Object* obj, Msg msg) {
     case AATB_Pick:
         aatb_pick(INST_DATA(cl, obj), ((ULONG*)msg)[1]);
         return 0;
+    case AATB_Page: {
+        LONG i;
+        d = INST_DATA(cl, obj);
+        for (i = 0; i < d->n; i++) {
+            if (d->e[i].btn == (Object*)(uintptr_t)((ULONG*)msg)[1]) aatb_page(&d->e[i]);
+        }
+        return 0;
+    }
     case MUIM_TheBar_Sort:
         return aatb_sort(obj, INST_DATA(cl, obj), ((struct MUIP_TheBar_Sort*)msg)->obj);
     case MUIM_TheBar_GetObject:
@@ -634,13 +656,16 @@ static ULONG aatb_dispatch_c(struct IClass* cl, Object* obj, Msg msg) {
         o = aatb_find(d, m->ID);
         if (o == NULL || a == 0) return FALSE;
         if (a == MUIA_Disabled) {
-            ULONG bar = FALSE;
+            ULONG bar = FALSE, now = FALSE;
             d->e[aatb_index(d, m->ID)].dis = v != 0;
             /* a disabled bar keeps every button grey; the saved state applies when the bar is enabled */
             GetAttr(MUIA_Disabled, obj, &bar);
-            if (bar && !v) return TRUE;
+            if (bar) return TRUE;
+            GetAttr(MUIA_Disabled, o, &now);
+            if ((now != 0) == (v != 0)) return TRUE; /* a repeated TRUE would count twice, see OM_SET */
         }
         SetAttrs(o, MUIA_NoNotify, msg->MethodID == MUIM_TheBar_NoNotifySetAttr, a, v, TAG_DONE);
+        aatb_page(&d->e[aatb_index(d, m->ID)]); /* NoNotify skips AATB_Page */
         if (a == MUIA_Selected && v) aatb_pick(d, m->ID);
         return TRUE;
     }

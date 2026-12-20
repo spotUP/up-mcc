@@ -6,7 +6,7 @@
 - Text on blue buttons is white. It was almost black in the Dark theme, because its off-white did not stand out enough. An accent colour too light for white text keeps dark text.
 - The buttons of an UP-Thebar with images use the colours and the font of the theme. They took face, frame and label from the MUI settings, so the labels could be black on near-black. A selected button has an edge in the accent colour. The drag bar follows the theme too.
 - UP-Balance and UP-NBalance have no frame around the line when a program opens them by name. A frame the program asks for still shows.
-- A disabled UP-Thebar button has a dimmed picture and a dimmed label. MUI drew its own pattern over it, which hid the button. A disabled UP-Text or UP-Image dims itself too.
+- A disabled UP-Thebar button has a dimmed picture and a dimmed label. MUI drew its own pattern over it, which hid the button. The same holds when the whole bar is disabled. A button enabled after that has its full colours again, and a selected button keeps its selected picture. A disabled UP-Text or UP-Image dims itself too.
 - Centred text in UP-Text, UP-Thebar and buttons without an icon is in the middle. It stood too far to the left with a TrueType font.
 - Inputs and lists in the Dark theme are a little lighter. They were almost black.
 - A checked UP-Button with the Toggle role shows its checkmark. Without an icon from the program it was a plain blue box.

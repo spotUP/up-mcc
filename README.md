@@ -19,7 +19,7 @@ Listtree, NList and a TheBar toolbar in the dark theme (UP-Demo CASE 19):
 
 A wrapping Flexgroup with a Qrcode, a Graph, an Iconimage and a read-only Field (UP-Demo CASE 17):
 
-![Flexgroup, Qrcode, Graph and Field](docs/screenshots/flexgroup-qrcode-graph-field.png)
+![Flexgroup, Qrcode, Graph, Iconimage and Field](docs/screenshots/flexgroup-qrcode-graph-field.png)
 
 ## Build and test (host)
 
