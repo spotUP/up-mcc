@@ -65,7 +65,7 @@ extern "C" {
     X(COVER_KIND_HIPPO, "gui.cover.kind_hippo", 0x15803Du, 0u, 0xFFFFFFu) \
     X(COVER_KIND_ARCHIVE, "gui.cover.kind_archive", 0x4D7C0Fu, 0u, 0xFFFFFFu) \
     /* input field face (string, cycle, list), its own step below the SURFACE and SURFACE_RAISED cards (owner 2026-12-14); last, so UPTOK order holds */ \
-    X(FIELD, "gui.field", 0x0E0E11u, 0u, 0xFFFFFFu)
+    X(FIELD, "gui.field", 0x16161Bu, 0u, 0xFFFFFFu)
 
 /* Layer 1 (D-DUI-9): base tokens. A theme swaps these and the role tokens above follow. X(id, file key, default, min,
  * max). A value may be written as `@gui.base.<name>` (a reference to another base token). Widgets read roles only. */

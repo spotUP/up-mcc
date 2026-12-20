@@ -282,7 +282,7 @@ static Object* aatb_button(const aatb_data* d, const struct MUIS_TheBar_Button* 
     }
     e->img = st[0];
     if (st[1] != NULL || st[2] != NULL) { /* page 0 normal, then selected, then disabled */
-        e->img = MUI_NewObject((char*)MUIC_Group, MUIA_Group_PageMode, TRUE, MUIA_Group_Child, (ULONG)st[0],
+        e->img = MUI_NewObject((char*)MUIC_Group, MUIA_Group_PageMode, TRUE, MUIA_KnowsDisabled, TRUE, MUIA_Group_Child, (ULONG)st[0],
                                st[1] != NULL ? MUIA_Group_Child : TAG_IGNORE, (ULONG)st[1], st[2] != NULL ? MUIA_Group_Child : TAG_IGNORE,
                                (ULONG)st[2], TAG_DONE);
         if (e->img == NULL) {
@@ -299,7 +299,7 @@ static Object* aatb_button(const aatb_data* d, const struct MUIS_TheBar_Button* 
     if (fl & MUIV_TheBar_ButtonFlag_Toggle) mode = MUIV_InputMode_Toggle;
     if (fl & MUIV_TheBar_ButtonFlag_Immediate) mode = MUIV_InputMode_Immediate;
     if (fl & MUIV_TheBar_ButtonFlag_NoClick) mode = MUIV_InputMode_None;
-    e->grp = MUI_NewObject((char*)MUIC_Group, MUIA_Group_Spacing, 1, MUIA_Group_Columns, 1, MUIA_Group_Child, (ULONG)e->img,
+    e->grp = MUI_NewObject((char*)MUIC_Group, MUIA_Group_Spacing, 1, MUIA_Group_Columns, 1, MUIA_KnowsDisabled, TRUE, MUIA_Group_Child, (ULONG)e->img,
                            e->lab != NULL ? MUIA_Group_Child : TAG_IGNORE, (ULONG)e->lab, TAG_DONE);
     if (e->grp == NULL) {
         MUI_DisposeObject(e->img);

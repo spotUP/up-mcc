@@ -2229,6 +2229,7 @@
 *       BOOL: the panel is a button that holds objects, such as an image above a label. Give it MUIA_InputMode as well. It has the
 *       padding and the corners of an UP-Button and a thin edge line in the divider colour of the theme, which turns to the accent
 *       colour while MUIA_Selected is TRUE. The face keeps its colour, so the children need no redraw of their own.
+*       While MUIA_Disabled is TRUE the children show it: UP-Text and UP-Image dim themselves. MUI lays no pattern over the panel.
 *       Read once when the object is created
 *
 *   INPUTS

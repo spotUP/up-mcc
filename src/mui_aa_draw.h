@@ -136,7 +136,10 @@ void aa_erase(aa_ctx* c, Object* obj, int x, int y, int w, int h);
 /* Caption pixel size. */
 int aa_text_width(aa_ctx* c, Object* obj, const char* str);
 int aa_text_height(aa_ctx* c, Object* obj);
-/* Draw str with its top-left at x,y. fg and bg are 0xRRGGBB; an unreadable pair (contrast gate) uses the DrawInfo text pen. */
+/* Draw str with its top-left at x,y. fg and bg are 0xRRGGBB; an unreadable pair (contrast gate) uses the DrawInfo text pen.
+ * AA_TEXT_CENTRE in fg: the TTF is narrower than aa_text_width, so draw it in the middle of that width, not at its left. It sits in the
+ * unused byte of fg because UP_DrawText and struct up_text are ABI. */
+#define AA_TEXT_CENTRE 0x01000000u
 void aa_text(aa_ctx* c, Object* obj, struct RastPort* rp, int x, int y, const char* str, uint32_t fg, uint32_t bg);
 /* Process wide: closes ttengine at the last class free. */
 void aa_free(void);

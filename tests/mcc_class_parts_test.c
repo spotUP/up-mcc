@@ -23,6 +23,7 @@ static int load(const char* root, const char* file) {
 }
 
 int main(int argc, char** argv) {
+    static const char* const knows[] = {"panel", "thebar", "text", "image"};
     static const char* const stock[] = {"MUIV_Frame_Button", "MUII_ButtonBack", "(char*)MUIC_Text", "MUIC_Rectangle, MUIA_Rectangle_VBar"};
     const char* root = argc > 1 ? argv[1] : MCC_DIR;
     const char *made, *next;
@@ -40,6 +41,15 @@ int main(int argc, char** argv) {
     for (i = 0; i < sizeof stock / sizeof stock[0]; i++) {
         if (strstr(buf, stock[i]) != NULL) {
             fprintf(stderr, "FAIL UP-Thebar: stock MUI part %s\n", stock[i]);
+            bad = 1;
+        }
+    }
+    for (i = 0; i < sizeof knows / sizeof knows[0]; i++) { /* a disabled toolbar button: MUI's pattern over any part of it hides the rest */
+        char file[64];
+        snprintf(file, sizeof file, "/src/class/mui_aa%s_class.c", knows[i]);
+        if (!load(root, file)) return 1;
+        if (strstr(buf, "MUIA_KnowsDisabled") == NULL) {
+            fprintf(stderr, "FAIL %s: no MUIA_KnowsDisabled\n", file);
             bad = 1;
         }
     }

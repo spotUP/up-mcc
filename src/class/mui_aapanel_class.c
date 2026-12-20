@@ -540,13 +540,15 @@ static ULONG aapanel_new_by_name(struct IClass* cl, Object* obj, struct opSet* o
     Object* inner = NULL;
     ULONG made;
     int count = 0, keep_spacing = 0;
+    Tag knows = GetTagData(UPA_Panel_Button, FALSE, ops->ops_AttrList) ? MUIA_KnowsDisabled : TAG_IGNORE; /* the children show it */
     while (NextTagItem(&state) != NULL) {
         count++;
     }
-    copy = (struct TagItem*)AllocVec((ULONG)(2 * count + 10) * sizeof(struct TagItem), MEMF_ANY);
+    copy = (struct TagItem*)AllocVec((ULONG)(2 * count + 11) * sizeof(struct TagItem), MEMF_ANY);
     if (copy != NULL) { /* the second half holds the inner group's tags: the Group layout tags act on the children, not on the card */
         it = copy + count + 8;
         it->ti_Tag = MUIA_FillArea, (it++)->ti_Data = (ULONG)FALSE;
+        it->ti_Tag = knows, (it++)->ti_Data = TRUE;
         state = ops->ops_AttrList;
         while ((tag = NextTagItem(&state)) != NULL) {
             if (aapanel_inner_tag(tag->ti_Tag)) {
@@ -574,6 +576,7 @@ static ULONG aapanel_new_by_name(struct IClass* cl, Object* obj, struct opSet* o
     t->ti_Tag = MUIA_Group_Spacing, (t++)->ti_Data = 0;
     t->ti_Tag = MUIA_Group_LayoutHook, (t++)->ti_Data = (ULONG)(uintptr_t)&g_layout_hook;
     t->ti_Tag = MUIA_Group_Child, (t++)->ti_Data = (ULONG)(uintptr_t)inner;
+    t->ti_Tag = knows, (t++)->ti_Data = TRUE;
     state = ops->ops_AttrList;
     while ((tag = NextTagItem(&state)) != NULL) {
         if (tag->ti_Tag == MUIA_Group_Child) {

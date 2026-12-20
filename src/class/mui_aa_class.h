@@ -135,6 +135,9 @@ static inline void aa_theme_bg(Object* obj, aa_bg* b, const uint32_t* tok, uint3
 #ifndef MUIA_Group_Forward
 #define MUIA_Group_Forward 0x80421422 /* V11, set only: FALSE keeps this OM_SET from the children */
 #endif
+#ifndef MUIA_KnowsDisabled
+#define MUIA_KnowsDisabled 0x8042deef /* V20: the object shows its own disabled look, MUI lays no pattern over it */
+#endif
 
 /* OM_SET to the superclass without MUIC_Group's forward to the children: for an attribute that a nested object of the same class
  * would take as its own. Notification is as usual. shortcut: the other tags of the same list stay away from the children too; split

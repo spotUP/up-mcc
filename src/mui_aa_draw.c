@@ -967,6 +967,8 @@ static void plain_text(aa_ctx* c, Object* obj, struct RastPort* rp, int x, int y
 }
 
 void aa_text(aa_ctx* c, Object* obj, struct RastPort* rp, int x, int y, const char* str, uint32_t fg, uint32_t bg) {
+    int centre = (fg & AA_TEXT_CENTRE) != 0;
+    fg &= 0xFFFFFFu;
     if (c->backend == AA_PLAIN && c->tc) {
         plain_text_tc(c, obj, rp, x, y + plain_cap_dy(c, obj), str, fg);
         return;
@@ -981,7 +983,8 @@ void aa_text(aa_ctx* c, Object* obj, struct RastPort* rp, int x, int y, const ch
          * fg over bg (the whole box, coverage 0 in bg). Otherwise pens: one BltTemplate per shade the screen shows closer than fg and bg,
          * the background left as it is. The aa_ink is per call, so aa_ctx keeps its ABI 2 size and tasks share nothing. */
         int pw = 0, ph = 0, shaded; /* drawn inside the bitmap layout box: a wider TTF string is squeezed into it, a taller one cropped */
-        UBYTE* pm = ttf_fit(c, str, (int)strlen(str), aa_text_width(c, obj, str), aa_text_height(c, obj), &pw, &ph);
+        int tw = aa_text_width(c, obj, str);
+        UBYTE* pm = ttf_fit(c, str, (int)strlen(str), tw, aa_text_height(c, obj), &pw, &ph);
         struct ink_bind b;
         aa_ink_ops ops;
         aa_ink a;
@@ -1004,7 +1007,7 @@ void aa_text(aa_ctx* c, Object* obj, struct RastPort* rp, int x, int y, const ch
         if (cgx == NULL) {
             fg_pen = ink_nearest_pen(&b, fg);
         }
-        shaded = aa_ink_draw(&a, rp, cgx, cgx != NULL, (WORD)x, (WORD)(y + cap_dy(c, obj, -1)), pm, (WORD)pw, (WORD)ph, fg_pen, fg, 0, bg);
+        shaded = aa_ink_draw(&a, rp, cgx, cgx != NULL, (WORD)(centre ? x + (tw - pw) / 2 : x), (WORD)(y + cap_dy(c, obj, -1)), pm, (WORD)pw, (WORD)ph, fg_pen, fg, 0, bg);
         aa_ink_free(&a);
         if (!shaded) { /* no pen near any shade of this pair: the bitmap font, not the TTF with hard edges */
             plain_text(c, obj, rp, x, y, str, (LONG)fg_pen);
