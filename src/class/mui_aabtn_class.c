@@ -63,8 +63,10 @@ static int aabtn_cur_icon(const aabtn_data* d) {
 /* A normal button on a raised card has the card's own colour as its face and vanishes until hover: lift it one step (hover token, hover shows the pressed token).
  * On pen screens too: bg_rgb is the parent role colour there as well, and the button on a card had no face on a 640x256 Workbench. */
 static void aabtn_face(const aabtn_data* d, int st, uint32_t* face, uint32_t* text) {
-    mui_aa_button_rgb(d->aa.tok, d->role, st, face, text);
-    if (d->role == MUI_AA_ROLE_NORMAL && *face == d->aa.bg_rgb) {
+    /* a captioned toggle (row 93) looks like a normal button until checked, then takes the ACCENT face of the toggle role */
+    int role = d->role == MUI_AA_ROLE_TOGGLE && st != MUI_AA_SELECTED && !mui_aabtn_is_check(d->role, d->caption) ? MUI_AA_ROLE_NORMAL : d->role;
+    mui_aa_button_rgb(d->aa.tok, role, st, face, text);
+    if (role == MUI_AA_ROLE_NORMAL && *face == d->aa.bg_rgb) {
         *face = d->aa.tok[st == MUI_AA_NORMAL ? SEL_GUI_TOKEN_SURFACE_HOVER : SEL_GUI_TOKEN_SURFACE_PRESSED];
     }
     if (d->flat && d->aa.tc && st == MUI_AA_NORMAL) {
@@ -126,7 +128,7 @@ static void aabtn_measure(Object* obj, aabtn_data* d) {
     if (!d->icon_only && aa_text_height(&d->aa, obj) + 2 * d->m.pad_y > d->minh) {
         d->minh = aa_text_height(&d->aa, obj) + 2 * d->m.pad_y;
     }
-    if (d->role == MUI_AA_ROLE_TOGGLE) { /* AACheck: a fixed square box */
+    if (mui_aabtn_is_check(d->role, d->caption)) { /* AACheck: a fixed square box; a captioned toggle sizes as a button */
         d->minw = d->m.check_px, d->minh = d->m.check_h;
     }
 }
@@ -144,7 +146,7 @@ static ULONG aabtn_askminmax(struct IClass* cl, Object* obj, struct MUIP_AskMinM
             fw = (d->fixed_h != 0 ? d->fixed_h : d->minh) * d->m.aspect_q8 / 256; /* the height decides: a wider square grew the row past
                                                                                * the strip; as columns, so it is square on tall pixels */
         }
-        mui_aabtn_minmax((uint32_t)d->minw, (uint32_t)d->minh, (uint32_t)fw, (uint32_t)d->fixed_h, d->role == MUI_AA_ROLE_TOGGLE, &bx); /* I973b */
+        mui_aabtn_minmax((uint32_t)d->minw, (uint32_t)d->minh, (uint32_t)fw, (uint32_t)d->fixed_h, (uint32_t)mui_aabtn_is_check(d->role, d->caption), &bx); /* I973b */
     }
     msg->MinMaxInfo->MinWidth += bx.min_w;
     msg->MinMaxInfo->DefWidth += bx.def_w;
@@ -197,7 +199,7 @@ static ULONG aabtn_draw(struct IClass* cl, Object* obj, struct MUIP_Draw* msg) {
     state = aabtn_state(obj, d);
     rad = (d->flat && w == h * d->m.aspect_q8 / 256) ? w / 2 : d->m.radius; /* a flat physically square button is a circle */
     aabtn_face(d, state, &face, &text);
-    if (d->role == MUI_AA_ROLE_TOGGLE) {
+    if (mui_aabtn_is_check(d->role, d->caption)) {
         /* AACheck: the paint plan (mui_aa_check_plan) draws corners, outline and face; the checked box is ACCENT with the caller's icon, or the tick when it names none. */
         int bx = l + (w - d->m.check_px) / 2, by = t + (h - d->m.check_h) / 2, cp = d->m.check_px, ch = d->m.check_h, asp = d->m.aspect_q8;
         mui_aa_check_op_t ops[MUI_AASEL_OPS];

@@ -97,5 +97,10 @@ int main(void) {
     if (fails == 0) {
         printf("mui_eye_fix_test: all passed\n");
     }
+    /* row 93: a TheBar text toggle (role TOGGLE with a caption) is a button with its caption, not the AACheck square */
+    CHECK(mui_aabtn_is_check(MUI_AA_ROLE_TOGGLE, "") == 1);
+    CHECK(mui_aabtn_is_check(MUI_AA_ROLE_TOGGLE, NULL) == 1);
+    CHECK(mui_aabtn_is_check(MUI_AA_ROLE_TOGGLE, "Bold") == 0);
+    CHECK(mui_aabtn_is_check(MUI_AA_ROLE_NORMAL, "") == 0);
     return fails != 0;
 }
