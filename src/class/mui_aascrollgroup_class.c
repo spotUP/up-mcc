@@ -1,6 +1,7 @@
 /* UP-Scrollgroup: MUIC_Scrollgroup equivalent. Group subclass of one UP-Virtgroup (the contents) and one UP-Scroller. A layout hook
  * gives the bar the right edge while the contents are taller than the view and zero width otherwise (mui_aa_scr_split); after layout
- * it pushes first/visible/entries to the bar. The bar drives UPA_Virtgroup_Top by notify. Vertical bar only.
+ * it pushes first/visible/entries to the bar. The bar drives UPA_Virtgroup_Top by notify. Vertical bar only. The mouse wheel over the
+ * group moves the bar.
  * MUIM_DisconnectParent drops a MUIA_ShowMe set still queued for the bar (as UP-Menustrip), so a scrollgroup removed and disposed
  * while the application runs leaves no dangling target. */
 #include "mui_aascrollgroup_class.h"
@@ -12,6 +13,7 @@
 
 #include <clib/alib_protos.h>
 #include <clib/muimaster_protos.h>
+#include <devices/inputevent.h>
 #include <intuition/intuition.h>
 #include <proto/exec.h>
 #include "mui_gfxbase.h"
@@ -20,14 +22,20 @@
 #include <proto/utility.h>
 
 #include "map/mui_aascr.h"
+#include "mui_aa_draw.h"
 
 #define SCRGRP_BAR_W 12 /* width of the bar when shown */
+#define SCRGRP_WHEEL_UP 0x7A /* as aalist */
+#define SCRGRP_WHEEL_DOWN 0x7B
+#define SCRGRP_WHEEL_LINES 3
 
 typedef struct aascrollgroup_data {
     Object *virt, *bar;
     long s_first, s_vis, s_ent; /* last values pushed to the bar */
     int bar_on;                 /* MUIA_ShowMe last asked of the bar, -1 before the first layout */
     Object* app;                /* the application seen at MUIM_ConnectParent, cleared at the unpush (as UP-Menustrip) */
+    int shown;
+    struct MUI_EventHandlerNode ehn;
 } aascrollgroup_data;
 
 static struct MUI_CustomClass* g_class;
@@ -82,6 +90,43 @@ static ULONG aascrollgroup_layout(struct Hook* hook, Object* obj, struct MUI_Lay
     }
     }
     return (ULONG)MUILM_UNKNOWN;
+}
+
+/* The handler goes in after the super's setup, so after those of the contents: a list or an inner scroll group under the pointer
+ * gets the wheel first. At the end of its way this group leaves the event to the one around it. */
+static ULONG aascrollgroup_setup(struct IClass* cl, Object* obj, Msg msg) {
+    aascrollgroup_data* d = INST_DATA(cl, obj);
+    if (!DoSuperMethodA(cl, obj, msg)) {
+        return FALSE;
+    }
+    d->ehn.ehn_Priority = 0;
+    d->ehn.ehn_Flags = 0;
+    d->ehn.ehn_Object = obj;
+    d->ehn.ehn_Class = cl;
+    d->ehn.ehn_Events = IDCMP_RAWKEY;
+    DoMethod(_win(obj), MUIM_Window_AddEventHandler, (ULONG)&d->ehn);
+    return TRUE;
+}
+
+static ULONG aascrollgroup_handle(struct IClass* cl, Object* obj, struct MUIP_HandleEvent* msg) {
+    aascrollgroup_data* d = INST_DATA(cl, obj);
+    struct IntuiMessage* im = msg->imsg;
+    ULONG top = 0;
+    long step, first;
+    if (im == NULL || im->Class != IDCMP_RAWKEY || (im->Code != SCRGRP_WHEEL_UP && im->Code != SCRGRP_WHEEL_DOWN)) {
+        return DoSuperMethodA(cl, obj, (Msg)msg);
+    }
+    if (d->virt == NULL || d->bar == NULL || !aa_inside(d->shown, obj, im)) {
+        return 0;
+    }
+    GetAttr(UPA_Virtgroup_Top, d->virt, &top);
+    step = (long)_font(obj)->tf_YSize * SCRGRP_WHEEL_LINES;
+    first = mui_aa_scr_clamp((long)top + (im->Code == SCRGRP_WHEEL_UP ? -step : step), d->s_ent, d->s_vis);
+    if (first == (long)top) {
+        return 0;
+    }
+    set(d->bar, UPA_Scroller_First, (ULONG)first); /* its notify scrolls the contents */
+    return MUI_EventHandlerRC_Eat;
 }
 
 static ULONG aascrollgroup_set(struct IClass* cl, Object* obj, struct opSet* msg) {
@@ -183,6 +228,16 @@ static ULONG __attribute__((used)) aascrollgroup_dispatch_c(struct IClass* cl, O
         return aascrollgroup_set(cl, obj, (struct opSet*)msg);
     case OM_GET:
         return aascrollgroup_get(cl, obj, (struct opGet*)msg);
+    case MUIM_Setup:
+        return aascrollgroup_setup(cl, obj, msg);
+    case MUIM_Cleanup: {
+        aascrollgroup_data* d = INST_DATA(cl, obj);
+        DoMethod(_win(obj), MUIM_Window_RemEventHandler, (ULONG)&d->ehn);
+        break;
+    }
+    case MUIM_HandleEvent:
+        return aascrollgroup_handle(cl, obj, (struct MUIP_HandleEvent*)msg);
+        AA_SHOWN_CASES(aascrollgroup_data)
     case MUIM_ConnectParent: {
         aascrollgroup_data* d = INST_DATA(cl, obj);
         ULONG r = DoSuperMethodA(cl, obj, msg); /* copies the parent's global info */

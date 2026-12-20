@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- The mouse wheel scrolls an UP-Scrollgroup when the pointer is over it. A list, a text or another scroll group inside it gets the wheel first, and the group around it when that one is at its end.
+- `CASE 20` of UP-Demo opens on screens with 256 lines. Its codes are in a scroll group there.
+- An UP-List without a scroller of its own can be scrolled away from its active row. It went back to that row every time it was drawn, so the wheel did nothing.
+- UP-Demo fits its window on a 640 pixel wide screen with square pixels when MUI uses a wide font. Library and Playback are on top of each other there, and the window is 80 % of the screen wide.
+
 ## v5.1.3 - 2026-12-20
 
 - Headings keep their shape on screens with tall pixels (640x256, 1280x512). They used the stock helvetica, which is drawn for square pixels and looked narrow there. They now stay in the MUI font, in bold, unless that font has a larger size that is also wider. Screens with square pixels (640x512 interlaced, graphics cards) show the same headings as before.

@@ -200,10 +200,14 @@ static void aalist_bar_init(aalist_data* d) {
     }
 }
 
-/* Tell the scroller the window of rows (no notification back: the scroller only reports user drags). */
+/* Keep the number of visible rows and tell the scroller, if there is one, the window of rows (no notification back: the scroller only
+ * reports user drags). Without the count a list made by name, which has no scroller, went back to its active row on every draw. */
 static void aalist_sync_scroller(Object* obj, aalist_data* d) {
-    if (d->scroller != NULL && aa_live(obj)) {
-        d->vis = aalist_visible(obj, d);
+    if (!aa_live(obj)) {
+        return;
+    }
+    d->vis = aalist_visible(obj, d);
+    if (d->scroller != NULL) {
         SetAttrs(d->scroller, MUIA_NoNotify, TRUE, UPA_Scroller_Visible, (ULONG)d->vis, UPA_Scroller_Entries, (ULONG)d->count, UPA_Scroller_First, (ULONG)d->first, TAG_DONE);
         if ((d->count > d->vis) != d->bar_on) {
             /* the scroller shows while rows pass the face, as UP-Scrollgroup's bar (D6); ShowMe relayouts the group, so it runs after this
@@ -524,7 +528,11 @@ static ULONG aalist_handle(struct IClass* cl, Object* obj, struct MUIP_HandleEve
     if (im->Code == AAL_WHEEL_UP || im->Code == AAL_WHEEL_DOWN) {
         if (in) {
             long nf = d->first + (im->Code == AAL_WHEEL_UP ? -AAL_WHEEL_STEP : AAL_WHEEL_STEP);
-            set(obj, UPA_List_First, (ULONG)mui_aa_list_clamp_first(nf, vis, d->count));
+            nf = mui_aa_list_clamp_first(nf, vis, d->count);
+            if (nf == d->first) {
+                return 0; /* at the end of its way: the scroll group around it may have the wheel */
+            }
+            set(obj, UPA_List_First, (ULONG)nf);
             return MUI_EventHandlerRC_Eat;
         }
         return 0;
