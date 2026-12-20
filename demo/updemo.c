@@ -1096,10 +1096,13 @@ static int demo_body(int argc, char** argv) {
                                       (ULONG)MUI_NewObject((char*)"UP-Floattext.mcc", MUIA_Floattext_Text, (ULONG)lines, TAG_DONE), TAG_DONE);
                     b = MUI_NewObject((char*)MUIC_Group, MUIA_FixHeight, 80UL, MUIA_Group_Child,
                                       (ULONG)MUI_NewObject((char*)"UP-Textarea.mcc", UPA_TextArea_Text, (ULONG)lines, TAG_DONE), TAG_DONE);
-                    c = MUI_NewObject((char*)MUIC_Rectangle, MUIA_FixHeight, 600UL, TAG_DONE);
+                    d = MUI_NewObject((char*)MUIC_UP_Scrollgroup, MUIA_Group_Child,
+                                      (ULONG)box(FALSE, label("Inner top", UPV_Text_Tone_Normal), MUI_NewObject((char*)MUIC_Rectangle, MUIA_FixHeight, 200UL, TAG_DONE), label("Inner end", UPV_Text_Tone_Normal), NULL, NULL, NULL), TAG_DONE);
+                    d = MUI_NewObject((char*)MUIC_Group, MUIA_FixHeight, 80UL, MUIA_Group_Child, (ULONG)d, TAG_DONE);
+                    c = box(FALSE, d, MUI_NewObject((char*)MUIC_Rectangle, MUIA_FixHeight, 600UL, TAG_DONE), NULL, NULL, NULL, NULL);
                     a = MUI_NewObject((char*)MUIC_UP_Scrollgroup, MUIA_Group_Child,
                                       (ULONG)box(FALSE, label("Floattext", UPV_Text_Tone_Muted), a, label("Textarea", UPV_Text_Tone_Muted), b, c, label("End", UPV_Text_Tone_Muted)), TAG_DONE);
-                    b = c = NULL;
+                    b = c = d = NULL;
                 } else if (mode == 18) { /* gap B6: this window and the application are UP-Window.mcc and UP-Application.mcc */
                     a = label("UP-Window + UP-Application: themed window background", UPV_Text_Tone_Normal);
                 } else {
