@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Icons in buttons and list rows follow the size of the font. They followed the height of the screen alone, so a small font on a large screen stood next to icons twice its size. The height of the controls is the same.
+- Text on blue buttons is white. It was almost black in the Dark theme, because its off-white did not stand out enough. An accent colour too light for white text keeps dark text.
+
 ## v5.1.4 - 2026-12-20
 
 - The mouse wheel scrolls an UP-Scrollgroup when the pointer is over it. A list, a text or another scroll group inside it gets the wheel first, and the group around it when that one is at its end. This holds on OpenMUI too, which orders event handlers differently from MUI 5.

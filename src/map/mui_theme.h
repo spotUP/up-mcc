@@ -40,6 +40,8 @@ int mui_theme_look_for(mui_theme_role role, const uint32_t* tokens, mui_theme_lo
 /* The theme stays off when the user's MUI text pen (0xRRGGBB) would not be readable on the role background: dark text on a
  * dark Selecta surface. WCAG-style ratio in integer tenths, at least 40 (4.0) is readable. */
 int mui_theme_readable(uint32_t text_rgb, uint32_t bg_rgb);
+/* The same for an ink on a filled control: white passes from 3.0, the WCAG limit for controls (white on the accent 3B82F6 is 3.6). */
+int mui_theme_ink_ok(uint32_t text_rgb, uint32_t bg_rgb);
 /* True when aa_text draws fg itself: not the plain backend, and either a truecolour screen or fg readable on bg. */
 int mui_theme_text_uses_token(int truecolour, int plain, uint32_t fg_rgb, uint32_t bg_rgb);
 /* I667n: the ObtainBestPen precisions aa_pen tries, in order (graphics/view.h PRECISION_* values): exact first, so a screen with free

@@ -227,7 +227,7 @@ static ULONG aalist_setup(struct IClass* cl, Object* obj, Msg msg) {
     }
     aa_setup(obj, &d->aa, NULL, 0);
     up_list_metrics(d->aa.font_px, d->aa.aspect_q8, &d->m);
-    mui_aa_list_act_metrics(d->aa.font_px, d->aa.aspect_q8, &d->act);
+    mui_aa_list_act_metrics(d->aa.font_px, d->aa.aspect_q8, aa_text_height(&d->aa, obj), &d->act);
     for (st = MUI_AA_NORMAL; st <= MUI_AA_SELECTED; st++) {
         if (st == MUI_AA_PRESSED) {
             continue;

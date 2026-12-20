@@ -95,18 +95,26 @@ static uint32_t lum(uint32_t rgb) {
     return (2126u * k_lin[(rgb >> 16) & 0xFFu] + 7152u * k_lin[(rgb >> 8) & 0xFFu] + 722u * k_lin[rgb & 0xFFu]) / 10000u;
 }
 
-int mui_theme_readable(uint32_t text_rgb, uint32_t bg_rgb) {
+static uint32_t contrast10(uint32_t text_rgb, uint32_t bg_rgb) {
     uint32_t a = lum(text_rgb) + 500u; /* +0.05 of full scale */
     uint32_t b = lum(bg_rgb) + 500u;
     uint32_t hi = a > b ? a : b;
     uint32_t lo = a > b ? b : a;
-    return hi * 10u / lo >= 40u;
+    return hi * 10u / lo;
+}
+
+int mui_theme_readable(uint32_t text_rgb, uint32_t bg_rgb) {
+    return contrast10(text_rgb, bg_rgb) >= 40u;
+}
+
+int mui_theme_ink_ok(uint32_t text_rgb, uint32_t bg_rgb) {
+    return contrast10(text_rgb, bg_rgb) >= (text_rgb == 0xFFFFFFu ? 30u : 40u);
 }
 
 /* I667n: a truecolour screen shows fg exactly as designed (no obtained pen to drift from the token), so the pen contrast gate does not
- * apply there: ACCENT_TEXT on ACCENT is the designed pair even though it is below 4.0 (RTG Play glyph measured C8C8D0, not E4E4EA). */
+ * apply there: a theme's ACCENT_TEXT on ACCENT is the designed pair even when it is below 4.0. */
 int mui_theme_text_uses_token(int truecolour, int plain, uint32_t fg_rgb, uint32_t bg_rgb) {
-    return !plain && (truecolour || mui_theme_readable(fg_rgb, bg_rgb));
+    return !plain && (truecolour || mui_theme_ink_ok(fg_rgb, bg_rgb));
 }
 
 int mui_theme_pen_precisions(int* out, int cap) {

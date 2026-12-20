@@ -24,7 +24,7 @@ extern "C" {
     X(SURFACE_PRESSED, "gui.surface_pressed", 0x3E3E4Au, 0u, 0xFFFFFFu) \
     X(TEXT_MUTED, "gui.text_muted", 0xA0A0ACu, 0u, 0xFFFFFFu)        \
     X(TEXT_DISABLED, "gui.text_disabled", 0x62626Eu, 0u, 0xFFFFFFu)  \
-    X(ACCENT_TEXT, "gui.accent_text", 0xE4E4EAu, 0u, 0xFFFFFFu)      \
+    X(ACCENT_TEXT, "gui.accent_text", 0xFFFFFFu, 0u, 0xFFFFFFu)      \
     X(DIVIDER, "gui.divider", 0x2C2C34u, 0u, 0xFFFFFFu)              \
     X(FOCUS_RING, "gui.focus_ring", 0x93C5FDu, 0u, 0xFFFFFFu)        \
     X(ERROR, "gui.error", 0xEF4444u, 0u, 0xFFFFFFu)                  \
