@@ -1,0 +1,47 @@
+/* Source scan for two faults seen on the rig, where the look of MUI's own settings came through a UP class:
+ * UP-Balance opened by name drew the prefs frame, as its default was only in UP_NewBalance, which a by-name open never runs;
+ * UP-Thebar built its image buttons, labels and drag bar from stock MUI parts. Usage: mcc_class_parts_test [package root] */
+#include <stdio.h>
+#include <string.h>
+
+static char buf[300000];
+
+static int load(const char* root, const char* file) {
+    char path[1024];
+    size_t n;
+    FILE* f;
+    snprintf(path, sizeof path, "%s%s", root, file);
+    f = fopen(path, "rb");
+    if (f == NULL) {
+        fprintf(stderr, "FAIL cannot read %s\n", path);
+        return 0;
+    }
+    n = fread(buf, 1, sizeof buf - 1, f);
+    fclose(f);
+    buf[n] = '\0';
+    return 1;
+}
+
+int main(int argc, char** argv) {
+    static const char* const stock[] = {"MUIV_Frame_Button", "MUII_ButtonBack", "(char*)MUIC_Text", "MUIC_Rectangle, MUIA_Rectangle_VBar"};
+    const char* root = argc > 1 ? argv[1] : MCC_DIR;
+    const char *made, *next;
+    int bad = 0;
+    size_t i;
+    if (!load(root, "/src/class/mui_aabalance_class.c")) return 1;
+    made = strstr(buf, "static ULONG aabal_new(");
+    next = made != NULL ? strstr(made, "\n}\n") : NULL;
+    made = made != NULL ? strstr(made, "MUIV_Frame_None") : NULL;
+    if (strstr(buf, "case OM_NEW:\n        return aabal_new(") == NULL || made == NULL || next == NULL || made > next) {
+        fprintf(stderr, "FAIL UP-Balance: OM_NEW does not default MUIA_Frame to none\n");
+        bad = 1;
+    }
+    if (!load(root, "/src/class/mui_aathebar_class.c")) return 1;
+    for (i = 0; i < sizeof stock / sizeof stock[0]; i++) {
+        if (strstr(buf, stock[i]) != NULL) {
+            fprintf(stderr, "FAIL UP-Thebar: stock MUI part %s\n", stock[i]);
+            bad = 1;
+        }
+    }
+    return bad;
+}

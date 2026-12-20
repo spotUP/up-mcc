@@ -32,6 +32,21 @@ static struct MUI_CustomClass *g_class, *g_nclass; /* g_nclass: UP-NBalance, thi
 static uint32_t g_made;
 static char g_bg_spec[40]; /* fallback MUIA_Background string; MUI keeps the pointer, so it lives for the process */
 
+/* The default has to live in OM_NEW: a program opens UP-Balance.mcc by name and never runs UP_NewBalance, and then got the frame of MUI's
+ * prefs around the line. The caller's tags come later in the list, so they win. */
+static ULONG aabal_new(struct IClass* cl, Object* obj, struct opSet* msg) {
+    struct opSet nm = *msg;
+    struct TagItem def[2];
+    def[0].ti_Tag = MUIA_Frame, def[0].ti_Data = (ULONG)MUIV_Frame_None;
+    def[1].ti_Tag = msg->ops_AttrList != NULL ? (ULONG)TAG_MORE : (ULONG)TAG_DONE, def[1].ti_Data = (ULONG)(uintptr_t)msg->ops_AttrList;
+    nm.ops_AttrList = def;
+    obj = (Object*)DoSuperMethodA(cl, obj, (Msg)&nm);
+    if (obj != NULL) {
+        memset(INST_DATA(cl, obj), 0, sizeof(aabal_data));
+    }
+    return (ULONG)(uintptr_t)obj;
+}
+
 static ULONG aabal_setup(struct IClass* cl, Object* obj, Msg msg) {
     aabal_data* d = INST_DATA(cl, obj);
     uint32_t box, line;
@@ -93,6 +108,8 @@ __asm__(".text\n.even\n.globl _aabal_dispatch\n_aabal_dispatch:\n"
 
 static ULONG __attribute__((used)) aabal_dispatch_c(struct IClass* cl, Object* obj, Msg msg) {
     switch (msg->MethodID) {
+    case OM_NEW:
+        return aabal_new(cl, obj, (struct opSet*)msg);
     case MUIM_Setup:
         return aabal_setup(cl, obj, msg);
     case MUIM_Cleanup:
@@ -123,20 +140,16 @@ static Object* aabal_stock(void) {
 
 Object* UP_NewBalance(const struct TagItem* tags) {
     Object* o;
-    struct TagItem def[2];
     if (g_class == NULL) {
         g_class = AA_CLASS_CREATE(&aabal_class_desc);
     }
     if (g_class == NULL) {
         return aabal_stock();
     }
-    def[0].ti_Tag = MUIA_Frame, def[0].ti_Data = (ULONG)MUIV_Frame_None;
-    def[1].ti_Tag = tags != NULL ? (ULONG)TAG_MORE : (ULONG)TAG_DONE, def[1].ti_Data = (ULONG)(uintptr_t)tags;
-    o = NewObjectA(g_class->mcc_Class, NULL, def);
+    o = NewObjectA(g_class->mcc_Class, NULL, (struct TagItem*)tags);
     if (o == NULL) {
         return aabal_stock();
     }
-    memset(INST_DATA(g_class->mcc_Class, o), 0, sizeof(aabal_data));
     g_made++;
     return o;
 }

@@ -4,6 +4,9 @@
 
 - Icons in buttons and list rows follow the size of the font. They followed the height of the screen alone, so a small font on a large screen stood next to icons twice its size. The height of the controls is the same.
 - Text on blue buttons is white. It was almost black in the Dark theme, because its off-white did not stand out enough. An accent colour too light for white text keeps dark text.
+- The buttons of an UP-Thebar with images use the colours and the font of the theme. They took face, frame and label from the MUI settings, so the labels could be black on near-black. A selected button has an edge in the accent colour. The drag bar follows the theme too.
+- UP-Balance and UP-NBalance have no frame around the line when a program opens them by name. A frame the program asks for still shows.
+- New: `UPA_Panel_Button` makes an UP-Panel a button that holds other objects.
 
 ## v5.1.4 - 2026-12-20
 

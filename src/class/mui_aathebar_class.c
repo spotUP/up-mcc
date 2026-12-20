@@ -4,8 +4,8 @@
  * Pics/SelPics/DisPics (files through UP-Dtpic, PicsDrawer in front), then Strip/SelStrip/DisStrip (one picture file through datatypes,
  * cut in cells), then StripBrush/SelStripBrush/DisStripBrush (one brush cut in cells). Cells follow StripCols/StripRows/StripHSpace/
  * StripVSpace (map/mui_aa.c mui_aa_strip_cell); a brush becomes an owned ARGB UP-Rawimage (mui_aa_brush_argb).
- * A button with an image is a framed Group with the button input mode: image and label are its children, so a click anywhere on it
- * presses it. Selected and disabled images sit in a page group switched by notifies. A button without any image is an UP-Button.
+ * A button with an image is an UP-Panel with the button input mode: image and UP-Text label are in a group inside it, so a click
+ * anywhere on it presses it. Selected and disabled images sit in a page group switched by notifies. A button without any image is an UP-Button.
  * MUIA_TheBar_ViewMode, LabelPos and DragBar are settable: the labels move, show or hide and the grip bar comes or goes live.
  * A button's exclude mask deselects the buttons whose ID bit it holds when the button turns selected, also through SetAttr (TheBar
  * applies it there too); IDs from 32 up have no bit, as 1 << ID is 0 in TheBar_mcc.h's 32-bit masks. A bar or button spacer is a small
@@ -16,6 +16,7 @@
 #include "mui_aathebar_class.h"
 #include "mui_aa_class.h"
 #include "map/mui_aa.h"
+#include "map/mui_theme.h"
 
 #include <stddef.h>
 #include <stdint.h>
@@ -45,6 +46,7 @@ struct Library* DataTypesBase;
 typedef struct aatb_ent {
     Object* o;   /* the group member */
     Object* btn; /* what GetObject returns and the attribute methods act on (o, or the UP-Button) */
+    Object* grp; /* the group inside o that holds image and label; NULL without an image */
     Object* img; /* the image, or the page group of the state images; NULL without an image */
     Object* lab; /* the label text; NULL without text or image */
     ULONG id;    /* AATB_SPACER for a spacer */
@@ -246,14 +248,14 @@ static void aatb_layout(const aatb_data* d, aatb_ent* e, int live) {
     if (e->img == NULL) return; /* an UP-Button keeps its caption */
     si = d->view != MUIV_TheBar_ViewMode_Text || e->lab == NULL;
     sl = e->lab != NULL && d->view != MUIV_TheBar_ViewMode_Gfx;
-    if (live) DoMethod(e->o, MUIM_Group_InitChange);
-    SetAttrs(e->o, MUIA_Group_Columns, d->labelpos >= MUIV_TheBar_LabelPos_Right && si && sl ? 2 : 1, TAG_DONE);
+    if (live) DoMethod(e->grp, MUIM_Group_InitChange);
+    SetAttrs(e->grp, MUIA_Group_Columns, d->labelpos >= MUIV_TheBar_LabelPos_Right && si && sl ? 2 : 1, TAG_DONE);
     SetAttrs(e->img, MUIA_ShowMe, si, TAG_DONE);
     if (e->lab != NULL) {
         SetAttrs(e->lab, MUIA_ShowMe, sl, TAG_DONE);
-        DoMethod(e->o, MUIM_Group_Sort, (ULONG)(first ? e->lab : e->img), (ULONG)(first ? e->img : e->lab), 0);
+        DoMethod(e->grp, MUIM_Group_Sort, (ULONG)(first ? e->lab : e->img), (ULONG)(first ? e->img : e->lab), 0);
     }
-    if (live) DoMethod(e->o, MUIM_Group_ExitChange);
+    if (live) DoMethod(e->grp, MUIM_Group_ExitChange);
 }
 
 static Object* aatb_button(const aatb_data* d, const struct MUIS_TheBar_Button* b, aatb_ent* e) {
@@ -290,18 +292,36 @@ static Object* aatb_button(const aatb_data* d, const struct MUIS_TheBar_Button* 
             return NULL;
         }
     }
-    if (b->text != NULL) e->lab = MUI_NewObject((char*)MUIC_Text, MUIA_Text_PreParse, (ULONG)"\33c", MUIA_Text_Contents, (ULONG)b->text, TAG_DONE);
+    if (b->text != NULL) {
+        struct TagItem tt[] = {{UPA_Text_Contents, (ULONG)(uintptr_t)b->text}, {UPA_Text_Align, UPV_Text_Align_Centre}, {TAG_DONE, 0}};
+        e->lab = AA_SIBLING(UP_NewText, "UP-Text.mcc", tt);
+    }
     if (fl & MUIV_TheBar_ButtonFlag_Toggle) mode = MUIV_InputMode_Toggle;
     if (fl & MUIV_TheBar_ButtonFlag_Immediate) mode = MUIV_InputMode_Immediate;
     if (fl & MUIV_TheBar_ButtonFlag_NoClick) mode = MUIV_InputMode_None;
-    e->o = MUI_NewObject((char*)MUIC_Group, MUIA_Frame, MUIV_Frame_Button, MUIA_Background, MUII_ButtonBack, MUIA_InputMode, mode,
-                         MUIA_ShortHelp, (ULONG)(uintptr_t)b->help, MUIA_CycleChain, 1, MUIA_Group_Spacing, 1, MUIA_Group_Columns, 1,
-                         MUIA_Group_Child, (ULONG)e->img, e->lab != NULL ? MUIA_Group_Child : TAG_IGNORE, (ULONG)e->lab, TAG_DONE);
-    if (e->o == NULL) {
+    e->grp = MUI_NewObject((char*)MUIC_Group, MUIA_Group_Spacing, 1, MUIA_Group_Columns, 1, MUIA_Group_Child, (ULONG)e->img,
+                           e->lab != NULL ? MUIA_Group_Child : TAG_IGNORE, (ULONG)e->lab, TAG_DONE);
+    if (e->grp == NULL) {
         MUI_DisposeObject(e->img);
         if (e->lab != NULL) MUI_DisposeObject(e->lab);
         return NULL;
     }
+    {
+        struct TagItem pt[] = {{UPA_Panel_Tokens, (ULONG)(uintptr_t)mui_theme_tokens()},
+                               {UPA_Panel_Role, UPV_Panel_Role_Raised},
+                               {UPA_Panel_Button, TRUE},
+                               {MUIA_InputMode, mode},
+                               {MUIA_ShortHelp, (ULONG)(uintptr_t)b->help},
+                               {MUIA_CycleChain, 1},
+                               {MUIA_Group_Spacing, 0}, /* keeps the group's own spacing too */
+                               {TAG_DONE, 0}};
+        e->o = AA_SIBLING(UP_NewPanel, "UP-Panel.mcc", pt);
+    }
+    if (e->o == NULL) {
+        MUI_DisposeObject(e->grp);
+        return NULL;
+    }
+    DoMethod(e->o, OM_ADDMEMBER, (ULONG)e->grp); /* not as a creation tag: a failed panel may or may not have taken the child */
     e->btn = e->o;
     pg = 1;
     if (st[1] != NULL) {
@@ -417,7 +437,8 @@ static ULONG aatb_sort(Object* obj, aatb_data* d, const LONG* ids) {
 }
 
 static Object* aatb_grip(void) {
-    return MUI_NewObject((char*)MUIC_Rectangle, MUIA_Rectangle_VBar, TRUE, MUIA_FixWidth, 6, MUIA_Weight, 0, TAG_DONE);
+    struct TagItem gt[] = {{MUIA_Rectangle_VBar, TRUE}, {MUIA_FixWidth, 6}, {MUIA_Weight, 0}, {TAG_DONE, 0}};
+    return AA_SIBLING(UP_NewRectangle, "UP-Rectangle.mcc", gt);
 }
 
 /* After a ViewMode/LabelPos/DragBar set: every button re-laid out, the grip bar added first or removed. */
