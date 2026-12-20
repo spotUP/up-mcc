@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v5.1.4 - 2026-12-20
 
 - The mouse wheel scrolls an UP-Scrollgroup when the pointer is over it. A list, a text or another scroll group inside it gets the wheel first, and the group around it when that one is at its end. This holds on OpenMUI too, which orders event handlers differently from MUI 5.
 - A scroll group inside another one keeps its own position. It took over the position of the outer one, and could end up blank.
