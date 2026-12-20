@@ -27,10 +27,14 @@ int main(void) {
     CHECK(mui_aa_scr_clamp(10, 30, 40) == 0); /* fits: never scrolls */
     CHECK(mui_aa_scr_need(100, 40) == 1);
     CHECK(mui_aa_scr_need(40, 40) == 0);
-    mui_aa_scr_inner(200, 40, 120, 90, &w, &h);
+    mui_aa_scr_inner(200, 40, 120, 90, 10000, 10000, &w, &h);
     CHECK(w == 200 && h == 90);
-    mui_aa_scr_inner(100, 100, 120, 90, &w, &h);
+    mui_aa_scr_inner(100, 100, 120, 90, 10000, 10000, &w, &h);
     CHECK(w == 120 && h == 100);
+    mui_aa_scr_inner(510, 31, 100, 21, 10000, 21, &w, &h); /* contents that cannot grow keep their height */
+    CHECK(w == 510 && h == 21);
+    mui_aa_scr_inner(50, 10, 100, 21, 100, 21, &w, &h);
+    CHECK(w == 100 && h == 21);
     mui_aa_scr_split(200, 40, 90, 12, &need, &vw);
     CHECK(need == 1 && vw == 188);
     mui_aa_scr_split(200, 100, 90, 12, &need, &vw);

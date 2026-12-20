@@ -9,8 +9,9 @@
 long mui_aa_scr_clamp(long off, long content, long view);
 /* 1 when the contents are taller (or wider) than the view: the bar shows. */
 int mui_aa_scr_need(long content, long view);
-/* Size the contents are laid out at: at least the view, at least their own minimum. */
-void mui_aa_scr_inner(int view_w, int view_h, int min_w, int min_h, int* w, int* h);
+/* Size the contents are laid out at: the view, kept inside their own minimum and maximum (MUI_Layout does not place the
+ * children of an object it gives a size outside them, so short contents in a tall view stayed blank). */
+void mui_aa_scr_inner(int view_w, int view_h, int min_w, int min_h, int max_w, int max_h, int* w, int* h);
 /* Scrollgroup split of its width: the bar takes bar_w when content_h > h, the contents get the rest. */
 void mui_aa_scr_split(int w, int h, int content_h, int bar_w, int* need_bar, int* view_w);
 /* Size grip: one window edge after a drag of delta px from start, kept in min .. max and in room (the screen past the window's

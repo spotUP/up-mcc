@@ -10,6 +10,7 @@
 - Esc closes a borderless window, and Tab moves on, when the window holds an UP-Field or an UP-Textarea that is not active. On MUI 5 the field changed how the whole window gets its keys, active or not, so the others never saw Esc. An active UP-Field still keeps Esc.
 - `CASE 63` of UP-Demo shows a long UP-Floattext, a long UP-Textarea and a second scroll group in a scroll group.
 - UP-Demo fits its window on a 640 pixel wide screen with square pixels when MUI uses a wide font. Library and Playback are on top of each other there, and the window is 80 % of the screen wide.
+- The contents of an UP-Scrollgroup or UP-Virtgroup show when they are shorter than the space they get. They stayed blank, so the pages under the tabs of UP-Demo were empty on screens with 256 lines.
 
 ## v5.1.3 - 2026-12-20
 

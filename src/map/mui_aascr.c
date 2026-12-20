@@ -16,10 +16,15 @@ int mui_aa_scr_need(long content, long view) {
     return content > view;
 }
 
-void mui_aa_scr_inner(int view_w, int view_h, int min_w, int min_h, int* w, int* h) {
+static int aa_scr_fit(int view, int min, int max) {
+    int v = view < max ? view : max;
+    return v > min ? v : min;
+}
+
+void mui_aa_scr_inner(int view_w, int view_h, int min_w, int min_h, int max_w, int max_h, int* w, int* h) {
     g_calls++;
-    *w = view_w > min_w ? view_w : min_w;
-    *h = view_h > min_h ? view_h : min_h;
+    *w = aa_scr_fit(view_w, min_w, max_w);
+    *h = aa_scr_fit(view_h, min_h, max_h);
 }
 
 void mui_aa_scr_split(int w, int h, int content_h, int bar_w, int* need_bar, int* view_w) {
