@@ -68,6 +68,7 @@ typedef struct aafield_data {
     int snoop;     /* MUIA_HotkeyString_Snoop (default TRUE): a key press writes its commodities description instead of typing */
     int ix;        /* MUIA_HotkeyString_IX: stored only (shortcut: the description is always the ParseIX text form; upgrade if an app reads it) */
     int stay_active;      /* MUIA_BetterString_StayActive: Return never advances, a click outside gives the activation back */
+    int arrived;          /* became the active object; cleared by the next input event (aaedit_is_tab) */
     int keep_active;      /* a click outside landed while stay_active: the next ActiveObject change is undone */
     Object* key_up;       /* MUIA_BetterString_KeyUpFocus: Up activates this object */
     Object* key_down;     /* MUIA_BetterString_KeyDownFocus: Down activates this object */
@@ -879,10 +880,11 @@ static int aafield_hotkey_text(const struct IntuiMessage* im, char* out, int cap
 static ULONG aafield_handle(struct IClass* cl, Object* obj, struct MUIP_HandleEvent* msg) {
     aafield_data* d = INST_DATA(cl, obj);
     struct IntuiMessage* im = msg->imsg;
-    int in, code, shift, has_sel, lo, hi;
+    int in, code, shift, has_sel, lo, hi, arrived = d->arrived;
     if (im == NULL) {
         return 0;
     }
+    d->arrived = 0;
     in = aa_inside(d->shown, obj, im);
     aatip_event(obj, &d->tip, im, in);
     /* StayActive: keep_active lives from our outside SELECTDOWN to the very next input message, so only the activation change
@@ -922,6 +924,9 @@ static ULONG aafield_handle(struct IClass* cl, Object* obj, struct MUIP_HandleEv
     d->ev_code = im->Code, d->ev_qual = im->Qualifier;
     if (d->hotkey && d->snoop && (im->Class == IDCMP_RAWKEY || im->Class == IDCMP_VANILLAKEY)) {
         char text[96];
+        if (arrived && aaedit_is_tab(im)) {
+            return 0; /* the Tab that brought the focus here is not the hotkey */
+        }
         if (aafield_hotkey_text(im, text, (int)sizeof text) && aafield_set_text(d, text)) {
             aafield_edited(obj, d);
         }
@@ -1388,6 +1393,7 @@ static ULONG __attribute__((used)) aafield_dispatch_c(struct IClass* cl, Object*
     case UPM_Field_Redraw: {
         aafield_data* d = INST_DATA(cl, obj);
         int focus = aafield_focus(obj);
+        d->arrived = focus;
         if (!focus && d->keep_active && aa_live(obj)) { /* StayActive: a click outside took the activation, give it back */
             d->keep_active = 0;
             set(_win(obj), MUIA_Window_ActiveObject, (ULONG)obj);

@@ -27,4 +27,8 @@ void aaedit_frame(aa_ctx* aa, struct RastPort* rp, int l, int t, int w, int h, c
 struct IntuiMessage;
 int aaedit_map_key(const struct IntuiMessage* im);
 
+/* 1 for a press of Tab, with or without Shift. OpenMUI's window moves the activation on Tab and then offers the same key to the object
+ * that is active by then, so a class that takes Tab as input must leave out the one it was activated with. */
+int aaedit_is_tab(const struct IntuiMessage* im);
+
 #endif

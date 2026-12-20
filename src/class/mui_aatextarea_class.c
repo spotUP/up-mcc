@@ -54,6 +54,7 @@ static const ULONG ta_note_tags[] = {MUIA_TextEditor_CursorX, MUIA_TextEditor_Cu
 typedef struct ta_data {
     te_doc doc;
     int pref_x, top;
+    int arrived;  /* became the active object; cleared by the next input event (aaedit_is_tab) */
     int dragging; /* left button held after a click inside: 1 mouse moves extend the selection, 2 they drag the scroll bar thumb, 3 the HorizontalSlider thumb */
     int sb_grab;  /* thumb drag: pointer offset below the thumb top */
     int clicks, click_off; /* as UP-Field: quick clicks on one spot (1 caret, 2 word, 3 line) and the text offset of the last one */
@@ -1148,10 +1149,11 @@ static ULONG ta_handle(struct IClass* cl, Object* obj, struct MUIP_HandleEvent* 
     ta_data* d = INST_DATA(cl, obj);
     struct IntuiMessage* im = msg->imsg;
     ta_geom g;
-    int in, off, code, lo, hi, act, extend, vanilla;
+    int in, off, code, lo, hi, act, extend, vanilla, arrived = d->arrived;
     if (im == NULL) {
         return 0;
     }
+    d->arrived = 0;
     in = aa_inside(d->shown, obj, im);
     aatip_event(obj, &d->tip, im, in);
     if (im->Class == IDCMP_MOUSEBUTTONS) {
@@ -1246,6 +1248,9 @@ static ULONG ta_handle(struct IClass* cl, Object* obj, struct MUIP_HandleEvent* 
             ta_notify(obj, d);
         }
         return 0;
+    }
+    if (arrived && aaedit_is_tab(im)) {
+        return 0; /* the Tab that brought the focus here is not text */
     }
     code = im->Code;
     if (im->Class == IDCMP_RAWKEY) {
@@ -1947,6 +1952,7 @@ static ULONG __attribute__((used)) ta_dispatch_c(struct IClass* cl, Object* obj,
     case MUIM_Draw:
         return ta_draw(cl, obj, (struct MUIP_Draw*)msg);
     case UPM_TextArea_Redraw:
+        ((ta_data*)INST_DATA(cl, obj))->arrived = ta_focus(obj);
         aa_redraw(obj, MADF_DRAWOBJECT);
         return 0;
     }

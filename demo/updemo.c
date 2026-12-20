@@ -568,7 +568,7 @@ static int demo_body(int argc, char** argv) {
     int i, ok = 0, ticks = 0;
     int scr_w;
     int tier = demo_screen_tier(&scr_w);
-    int mode = argc > 2 && argv[1] != NULL && strcmp(argv[1], "CASE") == 0 ? atoi(argv[2]) : 0; /* RIGCHECK: 1 menustrip, 2 imagedisplay, 3 textarea, 4 Popasl/Popscreen/Popobject, 5 Framedisplay/Popimage/Popframe/Imageadjust/Frameadjust, 6 Pendisplay/Poppen/Penadjust, 7 Dirlist, 8 Volumelist, 9 Scrmodelist, 10 Floattext, 11 Image ByteRun1 body + Amiga+K menu (557), 12 bare Cycle (716), 13 Popobject ObjStrHook (516), 14 Bitmap/Bodychunk/Dtpic/Pixmap/Rawimage (MUI gap B1), 15 Scrollbutton/Coloradjust/Lamp/Crawling (MUI gaps B2 + B4), 16 Register + Title (gap B3), 17 Flexgroup/Qrcode/Graph/Iconimage + Field BetterString options (gap B5), 18 UP-Window + UP-Application (gap B6), 19 Listtree/NList/Thebar (gap B5 rest), 20 Qrcode ECC L/M/Q/H + version 40, 21 Field NoNotify/StayActive/SelectOnActive/InactiveContents + DoAction keys, 22 Flexgroup height-for-width, 23 TextEditor (stub), 24 Field String attrs, 25 List drag reorder, 49 NListview/NBalance/NFloattext, 50 NListtree columns + notifies, 51 Aboutbox, 52 Calendar/Clock/Colorring/Imagebrowser, 53 Popmenu/Menudisplay/Menubar/Aboutpage, 61 Textinput/Textinputscroll/Argstring/Calltips, 54 Backgroundadjust/Frimagedisplay/Popfrimage/Imagespace/Screenspace, 55 Pubscreen/Pubscreenadjust/Pubscreenlist/Pubscreenpanel/Screenmodepanel, 62 Rootgrp/Winborder/Slave/Audiomixer/Audiocontrols/Applist/Cclist, 63 wheel over Floattext and Textarea in a scroll group */
+    int mode = argc > 2 && argv[1] != NULL && strcmp(argv[1], "CASE") == 0 ? atoi(argv[2]) : 0; /* RIGCHECK: 1 menustrip, 2 imagedisplay, 3 textarea, 4 Popasl/Popscreen/Popobject, 5 Framedisplay/Popimage/Popframe/Imageadjust/Frameadjust, 6 Pendisplay/Poppen/Penadjust, 7 Dirlist, 8 Volumelist, 9 Scrmodelist, 10 Floattext, 11 Image ByteRun1 body + Amiga+K menu (557), 12 bare Cycle (716), 13 Popobject ObjStrHook (516), 14 Bitmap/Bodychunk/Dtpic/Pixmap/Rawimage (MUI gap B1), 15 Scrollbutton/Coloradjust/Lamp/Crawling (MUI gaps B2 + B4), 16 Register + Title (gap B3), 17 Flexgroup/Qrcode/Graph/Iconimage + Field BetterString options (gap B5), 18 UP-Window + UP-Application (gap B6), 19 Listtree/NList/Thebar (gap B5 rest), 20 Qrcode ECC L/M/Q/H + version 40, 21 Field NoNotify/StayActive/SelectOnActive/InactiveContents + DoAction keys, 22 Flexgroup height-for-width, 23 TextEditor (stub), 24 Field String attrs, 25 List drag reorder, 49 NListview/NBalance/NFloattext, 50 NListtree columns + notifies, 51 Aboutbox, 52 Calendar/Clock/Colorring/Imagebrowser, 53 Popmenu/Menudisplay/Menubar/Aboutpage, 61 Textinput/Textinputscroll/Argstring/Calltips/HotkeyString, 54 Backgroundadjust/Frimagedisplay/Popfrimage/Imagespace/Screenspace, 55 Pubscreen/Pubscreenadjust/Pubscreenlist/Pubscreenpanel/Screenmodepanel, 62 Rootgrp/Winborder/Slave/Audiomixer/Audiocontrols/Applist/Cclist, 63 wheel over Floattext and Textarea in a scroll group */
 
     memset(obj, 0, sizeof obj);
     MUIMasterBase = OpenLibrary((CONST_STRPTR) "muimaster.library", 19);
@@ -1049,7 +1049,7 @@ static int demo_body(int argc, char** argv) {
                     d = g_case_aboutpage = MUI_NewObject((char*)"UP-Aboutpage.mcc", MUIA_Aboutbox_Credits, (ULONG) "page line1\npage line2", TAG_DONE);
                     printf("[CASE53] popmenu %s menudisplay %s menubar %s aboutpage %s\n", g_case_menus[0] != NULL ? "ok" : "missing",
                            g_case_menus[1] != NULL ? "ok" : "missing", g_case_menus[2] != NULL ? "ok" : "missing", d != NULL ? "ok" : "missing");
-                } else if (mode == 61) { /* Textinput, Textinputscroll, Argstring, Calltips: contents notify, the tip opens over the first */
+                } else if (mode == 61) { /* Textinput, Textinputscroll, Argstring, HotkeyString, Calltips: contents notify, the tip opens over the first */
                     g_ti_note.h_Entry = (__typeof__(g_ti_note.h_Entry))(void (*)(void))HookEntry;
                     g_ti_note.h_SubEntry = (__typeof__(g_ti_note.h_SubEntry))(void (*)(void))demo_ti_note;
                     g_case_ti = MUI_NewObject((char*)"UP-Textinput.mcc", MUIA_Textinput_Contents, (ULONG) "one", MUIA_Textinput_MaxLen, 40UL, TAG_DONE);
@@ -1060,6 +1060,7 @@ static int demo_body(int argc, char** argv) {
                     a = g_case_ti != NULL ? g_case_ti : label("UP-Textinput: Textinput.mcc missing", UPV_Text_Tone_Muted);
                     b = g_case_tis != NULL ? g_case_tis : label("UP-Textinputscroll: Textinputscroll.mcc missing", UPV_Text_Tone_Muted);
                     c = g_case_arg != NULL ? g_case_arg : label("UP-Argstring: Argstring.mcc missing", UPV_Text_Tone_Muted);
+                    d = MUI_NewObject((char*)"UP-HotkeyString.mcc", MUIA_String_Contents, (ULONG) "control f1", TAG_DONE);
                     if (g_case_ti != NULL) {
                         DoMethod(g_case_ti, MUIM_Notify, MUIA_Textinput_Contents, MUIV_EveryTime, MUIV_Notify_Self, 4, MUIM_CallHook, (ULONG)&g_ti_note, 0UL, MUIV_TriggerValue);
                     }
