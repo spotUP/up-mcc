@@ -18,6 +18,7 @@
 #include <datatypes/pictureclass.h>
 #include <dos/dosextens.h>
 #include <graphics/gfx.h>
+#include <graphics/gfxmacros.h>
 #include <graphics/scale.h>
 #include <graphics/view.h>
 #include <exec/memory.h>
@@ -316,11 +317,26 @@ static ULONG aaimage_askminmax(struct IClass* cl, Object* obj, struct MUIP_AskMi
     return 0;
 }
 
+/* The disabled look: every other pixel of the picture in the colour behind it. */
+static void aaimage_dim(aaimage_data* d, struct RastPort* rp, int x, int y, int w, int h) {
+    static const UWORD half[2] = {0x5555, 0xAAAA};
+    LONG pen = aa_nearest_pen(&d->aa, d->aa.bg_rgb);
+    if (pen < 0 || w <= 0 || h <= 0) {
+        return;
+    }
+    SetAPen(rp, (ULONG)pen);
+    SetDrMd(rp, JAM1);
+    SetAfPt(rp, half, 1);
+    RectFill(rp, x, y, x + w - 1, y + h - 1);
+    SetAfPt(rp, NULL, 0);
+}
+
 static ULONG aaimage_draw(struct IClass* cl, Object* obj, struct MUIP_Draw* msg) {
     aaimage_data* d = INST_DATA(cl, obj);
     struct BitMap* src;
     struct RastPort* rp;
     int l, t, w, h, dw, dh, ox, oy, cx, cy, cw, ch;
+    ULONG dis = FALSE;
     DoSuperMethodA(cl, obj, (Msg)msg);
     if (!(msg->flags & (MADF_DRAWOBJECT | MADF_DRAWUPDATE))) {
         return 0;
@@ -360,6 +376,10 @@ static ULONG aaimage_draw(struct IClass* cl, Object* obj, struct MUIP_Draw* msg)
         BltMaskBitMapRastPort(src, cx, cy, rp, l + (ox > 0 ? ox : 0), t + (oy > 0 ? oy : 0), cw, ch, 0xE0, d->mask);
     } else {
         BltBitMapRastPort(src, cx, cy, rp, l + (ox > 0 ? ox : 0), t + (oy > 0 ? oy : 0), cw, ch, 0xC0);
+    }
+    GetAttr(MUIA_Disabled, obj, &dis);
+    if (dis) {
+        aaimage_dim(d, rp, l + (ox > 0 ? ox : 0), t + (oy > 0 ? oy : 0), cw, ch);
     }
     return 0;
 }
@@ -460,9 +480,10 @@ static int aaimage_tags(aaimage_data* d, struct TagItem* tags) {
 static ULONG aaimage_new(struct IClass* cl, Object* obj, struct opSet* msg) {
     aaimage_data* d;
     struct opSet nm;
-    struct TagItem def[2];
+    struct TagItem def[3];
     def[0].ti_Tag = MUIA_Frame, def[0].ti_Data = (ULONG)MUIV_Frame_None;
-    def[1].ti_Tag = TAG_MORE, def[1].ti_Data = (ULONG)(uintptr_t)msg->ops_AttrList;
+    def[1].ti_Tag = MUIA_KnowsDisabled, def[1].ti_Data = TRUE; /* aaimage_draw dims the picture */
+    def[2].ti_Tag = TAG_MORE, def[2].ti_Data = (ULONG)(uintptr_t)msg->ops_AttrList;
     nm = *msg;
     nm.ops_AttrList = def;
     obj = (Object*)DoSuperMethodA(cl, obj, (Msg)&nm);
@@ -485,6 +506,13 @@ static ULONG aaimage_set(struct IClass* cl, Object* obj, struct opSet* msg) {
             aaimage_load(obj, d);
             aa_redraw(obj, MADF_DRAWOBJECT); /* the box keeps its layout size; a different picture size needs a relayout by the caller */
         }
+    }
+    if (FindTagItem(MUIA_Disabled, msg->ops_AttrList) != NULL) {
+        ULONG rc = DoSuperMethodA(cl, obj, (Msg)msg);
+        if (aa_live(obj)) {
+            aa_redraw(obj, MADF_DRAWOBJECT);
+        }
+        return rc;
     }
     return DoSuperMethodA(cl, obj, (Msg)msg);
 }

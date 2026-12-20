@@ -715,13 +715,13 @@ static int demo_body(int argc, char** argv) {
                                           MUIA_Group_Child, (ULONG)label("Page one", UPV_Text_Tone_Normal),
                                           MUIA_Group_Child, (ULONG)label("Page two", UPV_Text_Tone_Normal), TAG_DONE);
                     }
-                } else if (mode == 17) { /* gap B5: labels flow onto new rows, QR of a URL, eight bars, the SYS: disk icon, a 12-column read-only field */
+                } else if (mode == 17) { /* gap B5: labels flow onto new rows, QR of a URL, eight bars, the Palette prefs icon (a stock OS 3 icon, the same on every system), a 12-column read-only field */
                     a = MUI_NewObject((char*)"UP-Flexgroup.mcc", UPA_Flexgroup_Spacing, 6UL, MUIA_Group_Child, (ULONG)label("Flexgroup", UPV_Text_Tone_Normal),
                                       MUIA_Group_Child, (ULONG)label("wraps", UPV_Text_Tone_Muted), MUIA_Group_Child, (ULONG)label("its children", UPV_Text_Tone_Normal),
                                       MUIA_Group_Child, (ULONG)label("onto rows", UPV_Text_Tone_Muted), TAG_DONE);
                     b = MUI_NewObject((char*)"UP-Qrcode.mcc", UPA_Qrcode_Text, (ULONG) "https://aminet.net/", TAG_DONE);
                     c = MUI_NewObject((char*)"UP-Graph.mcc", UPA_Graph_Values, (ULONG)g_graph_values, UPA_Graph_Count, 8UL, TAG_DONE);
-                    d = MUI_NewObject((char*)"UP-Iconimage.mcc", UPA_Iconimage_File, (ULONG) "SYS:Disk", TAG_DONE);
+                    d = MUI_NewObject((char*)"UP-Iconimage.mcc", UPA_Iconimage_File, (ULONG) "SYS:Prefs/Palette", TAG_DONE);
                     e = MUI_NewObject((char*)"UP-Field.mcc", MUIA_BetterString_Columns, 12UL, MUIA_BetterString_NoInput, (ULONG)TRUE, TAG_DONE);
                     if (e != NULL) DoMethod(e, MUIM_BetterString_Insert, (ULONG) "read only", (ULONG)MUIV_BetterString_Insert_EndOfString);
                 } else if (mode == 19) { /* gap B5: sorted tree (folders first, Title row, renamed leaf), sorted NList insert, bar with drag bar, live TheBar methods, drag-drop tree */

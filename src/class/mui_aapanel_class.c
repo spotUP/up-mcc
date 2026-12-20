@@ -32,6 +32,7 @@ typedef struct aapanel_data {
     int role;
     int flat_tl;    /* UPA_Panel_FlatTopLeft: square top left corner */
     int popup;      /* I1349: root of a borderless popup window: square corners, no card pad */
+    int button;     /* UPA_Panel_Button: UP-Button's padding and corners, an edge line that shows MUIA_Selected */
     int fixed;      /* > 0: the art frame, no pad */
     Object* inner;  /* I685e5: the plain vertical group that holds the program's children */
     int grip;       /* UPA_Panel_SizeGrip: the root of a borderless window draws a size grip in its bottom right corner */
@@ -57,7 +58,12 @@ static struct Hook g_layout_hook; /* I685e5: one hook for every panel */
 static void aapanel_pad(const aapanel_data* d, int* px, int* py) {
     *px = 0;
     *py = 0;
-    if (d->fixed <= 0 && !d->popup) {
+    if (d->button) {
+        up_metrics_t m;
+        up_metrics_aspect(d->aa.font_px, d->aa.aspect_q8, &m);
+        *px = m.pad_x / 2; /* an image sits closer to the edge than a caption */
+        *py = m.pad_y;
+    } else if (d->fixed <= 0 && !d->popup) {
         mui_aa_panel_pad(d->aa.tok, d->aa.aspect_q8, px, py);
         mui_aa_panel_role_pad(d->role, px, py);
     }
@@ -456,6 +462,11 @@ static ULONG aapanel_paint(struct IClass* cl, Object* obj, struct MUIP_Draw* msg
     aapanel_data* d = INST_DATA(cl, obj);
     int rad = d->popup ? 0 : mui_aa_panel_radius(d->aa.tok, d->aa.font_px); /* I1349: a popup window is a rectangle */
     ULONG r;
+    if (d->button) {
+        up_metrics_t m;
+        up_metrics_aspect(d->aa.font_px, d->aa.aspect_q8, &m);
+        rad = m.radius;
+    }
     /* The face first, around the children's new boxes (the super fills nothing: FillArea FALSE): painted after them, the gaps and
      * the margin ring kept the old layout's pixels for the whole child pass of a relayout, a flicker on every resize. */
     int face = (msg->flags & MADF_DRAWOBJECT) || d->resized == 2; /* after a grip resize the root paints the face the skipped erase left */
@@ -468,6 +479,12 @@ static ULONG aapanel_paint(struct IClass* cl, Object* obj, struct MUIP_Draw* msg
         aapanel_face(d, obj, rad); /* again over the super's pass: a card showed the snapped SURFACE pen around its leaves after it */
         aa_round_corners(&d->aa, _rp(obj), _mleft(obj), _mtop(obj), _mwidth(obj), _mheight(obj), rad, d->aa.bg_rgb); /* the face the panel sits on (a card on a SURFACE panel: SURFACE, not BACKGROUND); a retheme resets it */
         aa_low_outline(&d->aa, _rp(obj), _mleft(obj), _mtop(obj), _mwidth(obj), _mheight(obj), rad);
+        if (d->button) {
+            ULONG sel = FALSE;
+            GetAttr(MUIA_Selected, obj, &sel);
+            aa_round_frame(&d->aa, _rp(obj), _mleft(obj), _mtop(obj), _mwidth(obj), _mheight(obj), rad,
+                           d->aa.tok[sel ? SEL_GUI_TOKEN_ACCENT : SEL_GUI_TOKEN_DIVIDER]);
+        }
         if (d->flat_tl && rad > 0) { /* square the top left: the face over the wedge the round corner left in the parent colour */
             aa_rect(&d->aa, _rp(obj), _mleft(obj), _mtop(obj), _mleft(obj) + rad - 1, _mtop(obj) + up_rows(rad, d->aa.aspect_q8) - 1,
                     mui_aa_panel_rgb(d->aa.tok, d->role));
@@ -523,13 +540,15 @@ static ULONG aapanel_new_by_name(struct IClass* cl, Object* obj, struct opSet* o
     Object* inner = NULL;
     ULONG made;
     int count = 0, keep_spacing = 0;
+    Tag knows = GetTagData(UPA_Panel_Button, FALSE, ops->ops_AttrList) ? MUIA_KnowsDisabled : TAG_IGNORE; /* the children show it */
     while (NextTagItem(&state) != NULL) {
         count++;
     }
-    copy = (struct TagItem*)AllocVec((ULONG)(2 * count + 10) * sizeof(struct TagItem), MEMF_ANY);
+    copy = (struct TagItem*)AllocVec((ULONG)(2 * count + 11) * sizeof(struct TagItem), MEMF_ANY);
     if (copy != NULL) { /* the second half holds the inner group's tags: the Group layout tags act on the children, not on the card */
         it = copy + count + 8;
         it->ti_Tag = MUIA_FillArea, (it++)->ti_Data = (ULONG)FALSE;
+        it->ti_Tag = knows, (it++)->ti_Data = TRUE;
         state = ops->ops_AttrList;
         while ((tag = NextTagItem(&state)) != NULL) {
             if (aapanel_inner_tag(tag->ti_Tag)) {
@@ -557,6 +576,7 @@ static ULONG aapanel_new_by_name(struct IClass* cl, Object* obj, struct opSet* o
     t->ti_Tag = MUIA_Group_Spacing, (t++)->ti_Data = 0;
     t->ti_Tag = MUIA_Group_LayoutHook, (t++)->ti_Data = (ULONG)(uintptr_t)&g_layout_hook;
     t->ti_Tag = MUIA_Group_Child, (t++)->ti_Data = (ULONG)(uintptr_t)inner;
+    t->ti_Tag = knows, (t++)->ti_Data = TRUE;
     state = ops->ops_AttrList;
     while ((tag = NextTagItem(&state)) != NULL) {
         if (tag->ti_Tag == MUIA_Group_Child) {
@@ -575,6 +595,10 @@ static ULONG aapanel_new_by_name(struct IClass* cl, Object* obj, struct opSet* o
         aapanel_data* d = (aapanel_data*)INST_DATA(cl, (Object*)made);
         d->role = role;
         d->popup = GetTagData(UPA_Panel_Popup, FALSE, ops->ops_AttrList) ? 1 : 0;
+        d->button = GetTagData(UPA_Panel_Button, FALSE, ops->ops_AttrList) ? 1 : 0;
+        if (d->button) {
+            SetAttrs((Object*)made, MUIA_ShowSelState, FALSE, TAG_DONE); /* the edge line shows it, not MUI's select pen */
+        }
         d->flat_tl = GetTagData(UPA_Panel_FlatTopLeft, FALSE, ops->ops_AttrList) ? 1 : 0;
         d->grip = GetTagData(UPA_Panel_SizeGrip, FALSE, ops->ops_AttrList) ? 1 : 0;
         d->inner = inner;
@@ -635,6 +659,11 @@ static ULONG __attribute__((used)) aapanel_dispatch_c(struct IClass* cl, Object*
             bg->ti_Tag = MUIA_Background;
             return rc;
         }
+        if (d->button && FindTagItem(MUIA_Selected, ((struct opSet*)msg)->ops_AttrList) != NULL) {
+            ULONG rc = DoSuperMethodA(cl, obj, msg);
+            aa_redraw(obj, MADF_DRAWOBJECT); /* with MUIA_ShowSelState FALSE MUI may leave the edge line as it was */
+            return rc;
+        }
         break;
     }
     case UPM_Theme_Face: {
@@ -682,7 +711,7 @@ static ULONG __attribute__((used)) aapanel_dispatch_c(struct IClass* cl, Object*
     return DoSuperMethodA(cl, obj, msg);
 }
 
-/* Tags: UPA_Panel_Tokens (required), UPA_Panel_Role, UPA_Panel_FixedWidth, UPA_Panel_FixedHeight. The inner group is built here (design 4.1.1). */
+/* Tags: UPA_Panel_Tokens (required), UPA_Panel_Role, UPA_Panel_Button, UPA_Panel_FixedWidth, UPA_Panel_FixedHeight. The inner group is built here (design 4.1.1). */
 Object* UP_NewPanel(const struct TagItem* tags) {
     Object *o, *inner;
     const uint32_t* tokens = (const uint32_t*)GetTagData(UPA_Panel_Tokens, 0, (struct TagItem*)tags);
@@ -697,6 +726,9 @@ Object* UP_NewPanel(const struct TagItem* tags) {
     }
     if (g_class == NULL) {
         return NULL;
+    }
+    if (GetTagData(UPA_Panel_Button, FALSE, (struct TagItem*)tags)) { /* carries MUI's own tags (input mode, help): built as by name */
+        return NewObjectA(g_class->mcc_Class, NULL, (struct TagItem*)tags);
     }
     aapanel_hook_init();
     inner = MUI_NewObject((char*)MUIC_Group, MUIA_Group_Horiz, (ULONG)FALSE, MUIA_FillArea, (ULONG)FALSE, TAG_DONE); /* I685w: no snapped MUI fill under the children */

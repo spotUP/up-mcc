@@ -64,7 +64,7 @@ int main(int argc, char** argv) {
         up_lib_init(dark);
         CHECK(up_theme_user() == 1 && UP_ThemeActive() == 1, "Dark.theme (equal to the defaults) not a user theme");
         CHECK(UP_ThemeTokens()[SEL_GUI_TOKEN_SURFACE] == 0x1E1E24, "Dark surface not in force");
-        CHECK(UP_ThemeTokens()[SEL_GUI_TOKEN_FIELD] == 0x0E0E11, "Dark field not in force");
+        CHECK(UP_ThemeTokens()[SEL_GUI_TOKEN_FIELD] == 0x16161B, "Dark field not in force");
         CHECK(UP_ThemeReload() == 0 && up_theme_user() == 1, "UP_ThemeReload dropped Dark.theme as user theme");
     }
     /* live reload (4.0.1): the ENV file changed after the first read is picked up at the next setup (up_theme_env_check, run by

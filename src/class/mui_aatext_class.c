@@ -66,6 +66,7 @@ static ULONG aatext_setup(struct IClass* cl, Object* obj, Msg msg) {
     aa_plain_font(&d->aa, obj, mui_aa_tone_font_px(d->tone, (int)_font(obj)->tf_YSize, d->aa.aspect_q8),
                   d->tone == MUI_AA_TONE_TITLE || d->tone == MUI_AA_TONE_HEADING);
     aa_hold(&d->aa, d->aa.tok[mui_aa_tone_token(d->tone)]);
+    aa_hold(&d->aa, d->aa.tok[SEL_GUI_TOKEN_TEXT_DISABLED]);
     aa_hold(&d->aa, d->aa.bg_rgb);
     dots = aa_text_width(&d->aa, obj, "...");
     d->defw = aa_text_width(&d->aa, obj, d->autow ? d->text : d->widest) + (d->fixed ? 2 : 0); /* a fixed box is its text width exactly; a glyph overhang (t, n) was clipped */
@@ -126,7 +127,8 @@ static ULONG aatext_draw(struct IClass* cl, Object* obj, struct MUIP_Draw* msg) 
     char fit[AAT_CAP];
     const char* shown = d->text;
     int w, h, tw, th;
-    uint32_t bg = d->aa.bg_rgb;
+    uint32_t bg = d->aa.bg_rgb, fg;
+    ULONG dis = FALSE;
     DoSuperMethodA(cl, obj, (Msg)msg);
     if ((msg->flags & (MADF_DRAWOBJECT | MADF_DRAWUPDATE)) && d->aa.tc) {
         /* I685w: cover MUI's grey fill with the panel token. I685x: the super fills the whole box, inner spacing included, so erase the whole box, not only the inner one. */
@@ -144,7 +146,12 @@ static ULONG aatext_draw(struct IClass* cl, Object* obj, struct MUIP_Draw* msg) 
         tw = aa_text_width(&d->aa, obj, fit);
     }
     th = aa_text_height(&d->aa, obj);
-    aa_text(&d->aa, obj, _rp(obj), _mleft(obj) + mui_aa_align_x(d->align, w, tw), _mtop(obj) + (h - th) / 2, shown, d->aa.tok[mui_aa_tone_token(d->tone)], bg);
+    GetAttr(MUIA_Disabled, obj, &dis);
+    fg = d->aa.tok[dis ? SEL_GUI_TOKEN_TEXT_DISABLED : mui_aa_tone_token(d->tone)];
+    if (d->align == UPV_Text_Align_Centre) {
+        fg |= AA_TEXT_CENTRE;
+    }
+    aa_text(&d->aa, obj, _rp(obj), _mleft(obj) + mui_aa_align_x(d->align, w, tw), _mtop(obj) + (h - th) / 2, shown, fg, bg);
     return 0;
 }
 
@@ -171,6 +178,13 @@ static ULONG aatext_set(struct IClass* cl, Object* obj, struct opSet* msg) {
         aatext_store(obj, d, (const char*)tag->ti_Data);
         aatext_arm(obj, d); /* newest wins: a new text restarts the clock */
     }
+    if (FindTagItem(MUIA_Disabled, msg->ops_AttrList) != NULL) {
+        ULONG rc = DoSuperMethodA(cl, obj, (Msg)msg);
+        if (d->shown) {
+            aa_redraw(obj, MADF_DRAWOBJECT);
+        }
+        return rc;
+    }
     return DoSuperMethodA(cl, obj, (Msg)msg);
 }
 
@@ -196,6 +210,7 @@ static ULONG aatext_new(struct IClass* cl, Object* obj, struct opSet* msg) {
     if (obj == NULL) {
         return 0;
     }
+    SetAttrs(obj, MUIA_KnowsDisabled, TRUE, TAG_DONE);
     d = INST_DATA(cl, obj);
     contents = (const char*)GetTagData(UPA_Text_Contents, (ULONG)(uintptr_t)"", tags);
     widest = (const char*)GetTagData(UPA_Text_Widest, 0, tags);

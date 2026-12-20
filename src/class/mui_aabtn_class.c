@@ -275,7 +275,8 @@ static ULONG aabtn_draw(struct IClass* cl, Object* obj, struct MUIP_Draw* msg) {
         x += d->m.icon_px + d->m.icon_gap;
     }
     if (tw > 0) {
-        aa_text(&d->aa, obj, rp, x, t + (h - th) / 2, cap, text, face);
+        int centre = icon == AABTN_NO_ICON && d->align == UPV_Button_Align_Centre; /* beside an icon the caption keeps to the icon */
+        aa_text(&d->aa, obj, rp, x, t + (h - th) / 2, cap, centre ? text | AA_TEXT_CENTRE : text, face);
     }
     /* I1308d: no role draws an edge. The I685w run 5 TEXT_MUTED 1 px frame on ghost buttons was the grey outline Johan saw around the
      * sidebar doors, the +/> buttons and the crumb on rig 2; the desktop ghost button has none. Only the focus ring frames a button. */
