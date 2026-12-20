@@ -175,6 +175,9 @@ static ULONG aavirtgroup_set(struct IClass* cl, Object* obj, struct opSet* msg) 
             aavirtgroup_scroll(obj, d, ol, ot);
         }
     }
+    if (tl != NULL || tt != NULL) { /* a virtgroup among the contents has an offset of its own */
+        return aa_super_set_noforward(cl, obj, msg);
+    }
     return DoSuperMethodA(cl, obj, (Msg)msg);
 }
 

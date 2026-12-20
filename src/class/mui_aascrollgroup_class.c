@@ -142,6 +142,7 @@ static ULONG aascrollgroup_set(struct IClass* cl, Object* obj, struct opSet* msg
     struct TagItem* t = FindTagItem(UPA_Scrollgroup_Top, msg->ops_AttrList);
     if (t != NULL && d->virt != NULL) {
         SetAttrs(d->virt, UPA_Virtgroup_Top, t->ti_Data, TAG_DONE);
+        return aa_super_set_noforward(cl, obj, msg); /* an inner scroll group keeps its own offset */
     }
     return DoSuperMethodA(cl, obj, (Msg)msg);
 }

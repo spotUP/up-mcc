@@ -3,6 +3,7 @@
 ## Unreleased
 
 - The mouse wheel scrolls an UP-Scrollgroup when the pointer is over it. A list, a text or another scroll group inside it gets the wheel first, and the group around it when that one is at its end. This holds on OpenMUI too, which orders event handlers differently from MUI 5.
+- A scroll group inside another one keeps its own position. It took over the position of the outer one, and could end up blank.
 - `CASE 20` of UP-Demo opens on screens with 256 lines. Its codes are in a scroll group there.
 - An UP-List without a scroller of its own can be scrolled away from its active row. It went back to that row every time it was drawn, so the wheel did nothing.
 - UP-Floattext and UP-NFloattext stop at their last line when scrolled past the end. They jumped back to the first line, because the compiler left out a test; the Amiga build now turns that optimisation off.
