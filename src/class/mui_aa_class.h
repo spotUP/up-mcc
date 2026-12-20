@@ -132,4 +132,18 @@ static inline void aa_theme_bg(Object* obj, aa_bg* b, const uint32_t* tok, uint3
     }
 }
 
+#ifndef MUIA_Group_Forward
+#define MUIA_Group_Forward 0x80421422 /* V11, set only: FALSE keeps this OM_SET from the children */
+#endif
+
+/* OM_SET to the superclass without MUIC_Group's forward to the children: for an attribute that a nested object of the same class
+ * would take as its own. Notification is as usual. shortcut: the other tags of the same list stay away from the children too; split
+ * the list when a caller needs both in one call. */
+static inline ULONG aa_super_set_noforward(struct IClass* cl, Object* obj, struct opSet* msg) {
+    struct TagItem t[] = {{MUIA_Group_Forward, FALSE}, {TAG_MORE, (ULONG)(uintptr_t)msg->ops_AttrList}};
+    struct opSet nm = *msg;
+    nm.ops_AttrList = t;
+    return DoSuperMethodA(cl, obj, (Msg)&nm);
+}
+
 #endif

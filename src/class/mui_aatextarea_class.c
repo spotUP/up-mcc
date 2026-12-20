@@ -1,8 +1,8 @@
 /* UP-TextArea: the TextEditor.mcc replacement. Area subclass; the look is UP-Field's (face, outline, placeholder, tooltip from
  * map/mui_aa.c and mui_aatip.c). The document (text plus one attribute word per byte, undo, search, import / export hooks,
  * keybindings, ARexx) is map/te_core.c; wrapping and caret maths is mui_text_lines.c (mtl_*). This file is glue between those, the
- * aa_* draw calls and the MUI events. Keys: RAWKEY and VANILLAKEY codes go through the te_core keybinding table (vanilla codes as
- * code + 500); under OpenMUI characters only come as RAWKEY and are mapped by aaedit_map_key. Selection is anchor..caret (empty when
+ * aa_* draw calls and the MUI events. Keys: RAWKEY codes go through the te_core keybinding table, then the character they map to
+ * (aaedit_map_key) as code + 500; VANILLAKEY codes only come when another object asks for them. Selection is anchor..caret (empty when
  * equal); the clipboard is clipboard.device unit 0 holding FORM FTXT (mui_aaedit.c). Every MUIA/MUIM TextEditor id is handled:
  * see the shortcut lines in include/mcc/up.h for what is plain where TextEditor does more. */
 #include "mui_aatextarea_class.h"
@@ -54,6 +54,7 @@ static const ULONG ta_note_tags[] = {MUIA_TextEditor_CursorX, MUIA_TextEditor_Cu
 typedef struct ta_data {
     te_doc doc;
     int pref_x, top;
+    int arrived;  /* became the active object; cleared by the next input event (aaedit_is_tab) */
     int dragging; /* left button held after a click inside: 1 mouse moves extend the selection, 2 they drag the scroll bar thumb, 3 the HorizontalSlider thumb */
     int sb_grab;  /* thumb drag: pointer offset below the thumb top */
     int clicks, click_off; /* as UP-Field: quick clicks on one spot (1 caret, 2 word, 3 line) and the text offset of the last one */
@@ -853,7 +854,7 @@ static ULONG ta_setup(struct IClass* cl, Object* obj, Msg msg) {
     d->ehn.ehn_Flags = 0;
     d->ehn.ehn_Object = obj;
     d->ehn.ehn_Class = cl;
-    d->ehn.ehn_Events = IDCMP_MOUSEMOVE | IDCMP_MOUSEBUTTONS | IDCMP_RAWKEY | IDCMP_VANILLAKEY;
+    d->ehn.ehn_Events = IDCMP_MOUSEMOVE | IDCMP_MOUSEBUTTONS | IDCMP_RAWKEY; /* never IDCMP_VANILLAKEY: see aaedit_map_key */
     DoMethod(_win(obj), MUIM_Window_AddEventHandler, (ULONG)&d->ehn);
     d->dirty = d->reveal = 1;
     return TRUE;
@@ -1148,10 +1149,11 @@ static ULONG ta_handle(struct IClass* cl, Object* obj, struct MUIP_HandleEvent* 
     ta_data* d = INST_DATA(cl, obj);
     struct IntuiMessage* im = msg->imsg;
     ta_geom g;
-    int in, off, code, lo, hi, act, extend, vanilla;
+    int in, off, code, lo, hi, act, extend, vanilla, arrived = d->arrived;
     if (im == NULL) {
         return 0;
     }
+    d->arrived = 0;
     in = aa_inside(d->shown, obj, im);
     aatip_event(obj, &d->tip, im, in);
     if (im->Class == IDCMP_MOUSEBUTTONS) {
@@ -1247,6 +1249,9 @@ static ULONG ta_handle(struct IClass* cl, Object* obj, struct MUIP_HandleEvent* 
         }
         return 0;
     }
+    if (arrived && aaedit_is_tab(im)) {
+        return 0; /* the Tab that brought the focus here is not text */
+    }
     code = im->Code;
     if (im->Class == IDCMP_RAWKEY) {
         if (code & IECODE_UP_PREFIX) {
@@ -1281,7 +1286,7 @@ static ULONG ta_handle(struct IClass* cl, Object* obj, struct MUIP_HandleEvent* 
         if (!ta_focus(obj)) {
             return 0;
         }
-        vanilla = aaedit_map_key(im); /* a character key: under OpenMUI it never comes as VANILLAKEY */
+        vanilla = aaedit_map_key(im);
         act = ta_key_action(d, (unsigned)code, im->Qualifier, -1, &extend);
         if (act < 0 && vanilla >= 0) {
             act = ta_key_action(d, (unsigned)vanilla + 500, im->Qualifier, vanilla, &extend);
@@ -1947,6 +1952,7 @@ static ULONG __attribute__((used)) ta_dispatch_c(struct IClass* cl, Object* obj,
     case MUIM_Draw:
         return ta_draw(cl, obj, (struct MUIP_Draw*)msg);
     case UPM_TextArea_Redraw:
+        ((ta_data*)INST_DATA(cl, obj))->arrived = ta_focus(obj);
         aa_redraw(obj, MADF_DRAWOBJECT);
         return 0;
     }

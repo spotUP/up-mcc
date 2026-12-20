@@ -36,6 +36,10 @@ int aaedit_map_key(const struct IntuiMessage* im) {
     return n == 1 ? (int)c[0] : -1;
 }
 
+int aaedit_is_tab(const struct IntuiMessage* im) {
+    return (im->Class == IDCMP_RAWKEY && im->Code == 0x42) || (im->Class == IDCMP_VANILLAKEY && im->Code == 0x09);
+}
+
 /* One request on a private port per call. */
 static struct IOClipReq* aaedit_clip_open(struct MsgPort** port) {
     struct IOClipReq* io;

@@ -92,14 +92,22 @@ static ULONG aascrollgroup_layout(struct Hook* hook, Object* obj, struct MUI_Lay
     return (ULONG)MUILM_UNKNOWN;
 }
 
-/* The handler goes in after the super's setup, so after those of the contents: a list or an inner scroll group under the pointer
- * gets the wheel first. At the end of its way this group leaves the event to the one around it. */
+/* A list, a text or an inner scroll group under the pointer gets the wheel first, by priority: MUI 5 keeps handlers of equal priority
+ * in the order they were added, OpenMUI sorts them by address. At the end of its way this group leaves the event to the one around
+ * it. */
 static ULONG aascrollgroup_setup(struct IClass* cl, Object* obj, Msg msg) {
     aascrollgroup_data* d = INST_DATA(cl, obj);
+    Object *o = obj, *p = NULL;
+    int depth = 0;
     if (!DoSuperMethodA(cl, obj, msg)) {
         return FALSE;
     }
-    d->ehn.ehn_Priority = 0;
+    while (GetAttr(MUIA_Parent, o, (ULONG*)&p) && p != NULL && p != _win(obj)) {
+        depth++;
+        o = p;
+        p = NULL;
+    }
+    d->ehn.ehn_Priority = (BYTE)mui_aa_scr_pri(depth);
     d->ehn.ehn_Flags = 0;
     d->ehn.ehn_Object = obj;
     d->ehn.ehn_Class = cl;
@@ -134,6 +142,7 @@ static ULONG aascrollgroup_set(struct IClass* cl, Object* obj, struct opSet* msg
     struct TagItem* t = FindTagItem(UPA_Scrollgroup_Top, msg->ops_AttrList);
     if (t != NULL && d->virt != NULL) {
         SetAttrs(d->virt, UPA_Virtgroup_Top, t->ti_Data, TAG_DONE);
+        return aa_super_set_noforward(cl, obj, msg); /* an inner scroll group keeps its own offset */
     }
     return DoSuperMethodA(cl, obj, (Msg)msg);
 }

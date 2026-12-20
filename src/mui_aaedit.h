@@ -20,11 +20,15 @@ void aaedit_frame(aa_ctx* aa, struct RastPort* rp, int l, int t, int w, int h, c
 
 /* The one character a key-down IDCMP_RAWKEY maps to through the default keymap (keymap.library, opened per call), or -1 for a key
  * up, a key that maps to none or several characters, or no keymap.library. The Amiga keys are left out of the mapping; the caller
- * still sees them in im->Qualifier. Why the editors need it: OpenMUI strips IDCMP_VANILLAKEY from the window mask (its window.c
- * ChangeEvents), so every key reaches the handlers as RAWKEY. Real MUI keeps VANILLAKEY, and with both classes set Intuition sends
- * each key that maps to exactly one character as VANILLAKEY and only the rest as RAWKEY, so there a RAWKEY never maps here and no
- * key is handled twice. */
+ * still sees them in im->Qualifier. Why the editors need it: they ask for IDCMP_RAWKEY only. With IDCMP_VANILLAKEY in the window
+ * mask too, Intuition sends each key that maps to exactly one character as VANILLAKEY and no longer as RAWKEY, to the whole window:
+ * one field, focused or not, took Esc (raw 0x45) and Tab from every other object on real MUI. OpenMUI strips VANILLAKEY from the
+ * mask (its window.c ChangeEvents). */
 struct IntuiMessage;
 int aaedit_map_key(const struct IntuiMessage* im);
+
+/* 1 for a press of Tab, with or without Shift. OpenMUI's window moves the activation on Tab and then offers the same key to the object
+ * that is active by then, so a class that takes Tab as input must leave out the one it was activated with. */
+int aaedit_is_tab(const struct IntuiMessage* im);
 
 #endif

@@ -68,6 +68,7 @@ typedef struct aafield_data {
     int snoop;     /* MUIA_HotkeyString_Snoop (default TRUE): a key press writes its commodities description instead of typing */
     int ix;        /* MUIA_HotkeyString_IX: stored only (shortcut: the description is always the ParseIX text form; upgrade if an app reads it) */
     int stay_active;      /* MUIA_BetterString_StayActive: Return never advances, a click outside gives the activation back */
+    int arrived;          /* became the active object; cleared by the next input event (aaedit_is_tab) */
     int keep_active;      /* a click outside landed while stay_active: the next ActiveObject change is undone */
     Object* key_up;       /* MUIA_BetterString_KeyUpFocus: Up activates this object */
     Object* key_down;     /* MUIA_BetterString_KeyDownFocus: Down activates this object */
@@ -437,7 +438,7 @@ static ULONG aafield_setup(struct IClass* cl, Object* obj, Msg msg) {
     d->ehn.ehn_Flags = 0;
     d->ehn.ehn_Object = obj;
     d->ehn.ehn_Class = cl;
-    d->ehn.ehn_Events = IDCMP_MOUSEMOVE | IDCMP_MOUSEBUTTONS | IDCMP_RAWKEY | IDCMP_VANILLAKEY;
+    d->ehn.ehn_Events = IDCMP_MOUSEMOVE | IDCMP_MOUSEBUTTONS | IDCMP_RAWKEY; /* never IDCMP_VANILLAKEY: see aaedit_map_key */
     DoMethod(_win(obj), MUIM_Window_AddEventHandler, (ULONG)&d->ehn);
     return TRUE;
 }
@@ -823,7 +824,7 @@ static int aafield_cat(char* out, int n, int cap, const char* word) {
 }
 
 /* UP-HotkeyString: the commodities description (ParseIX words) of the key in im, e.g. "lshift control f1"; 0 for a qualifier key
- * alone or a key with no name. Under OpenMUI character keys come as RAWKEY; Tab and the like may come as VANILLAKEY. */
+ * alone or a key with no name. Keys come as RAWKEY, or as VANILLAKEY when another object of the window asks for that class. */
 static int aafield_hotkey_text(const struct IntuiMessage* im, char* out, int cap) {
     static const char* const quals[] = {"lshift", "rshift", "capslock", "control", "lalt", "ralt", "lcommand", "rcommand"};
     static const char* const raws[] = {"space", "backspace", "tab", "enter", "return", "esc", "del"}; /* raw 0x40..0x46 */
@@ -879,10 +880,11 @@ static int aafield_hotkey_text(const struct IntuiMessage* im, char* out, int cap
 static ULONG aafield_handle(struct IClass* cl, Object* obj, struct MUIP_HandleEvent* msg) {
     aafield_data* d = INST_DATA(cl, obj);
     struct IntuiMessage* im = msg->imsg;
-    int in, code, shift, has_sel, lo, hi;
+    int in, code, shift, has_sel, lo, hi, arrived = d->arrived;
     if (im == NULL) {
         return 0;
     }
+    d->arrived = 0;
     in = aa_inside(d->shown, obj, im);
     aatip_event(obj, &d->tip, im, in);
     /* StayActive: keep_active lives from our outside SELECTDOWN to the very next input message, so only the activation change
@@ -922,6 +924,9 @@ static ULONG aafield_handle(struct IClass* cl, Object* obj, struct MUIP_HandleEv
     d->ev_code = im->Code, d->ev_qual = im->Qualifier;
     if (d->hotkey && d->snoop && (im->Class == IDCMP_RAWKEY || im->Class == IDCMP_VANILLAKEY)) {
         char text[96];
+        if (arrived && aaedit_is_tab(im)) {
+            return 0; /* the Tab that brought the focus here is not the hotkey */
+        }
         if (aafield_hotkey_text(im, text, (int)sizeof text) && aafield_set_text(d, text)) {
             aafield_edited(obj, d);
         }
@@ -973,7 +978,7 @@ static ULONG aafield_handle(struct IClass* cl, Object* obj, struct MUIP_HandleEv
         case 0x71: /* End */
             aafield_moved(obj, d, d->len, shift);
             return MUI_EventHandlerRC_Eat;
-        default: /* a character key: under OpenMUI it never comes as VANILLAKEY (aaedit_map_key), so map it and go the vanilla way */
+        default: /* a character key (aaedit_map_key): map it and go the vanilla way */
             if ((code = aaedit_map_key(im)) < 0) {
                 return 0;
             }
@@ -1022,8 +1027,8 @@ static ULONG aafield_handle(struct IClass* cl, Object* obj, struct MUIP_HandleEv
                 aafield_ack(cl, obj, d);
             }
         } else if (code == 0x09) {
-            /* Asking for VANILLAKEY makes Intuition deliver Tab only as vanilla 0x09, so MUI's forward cycle never sees it: announce
-             * it as the raw Tab (UPA_Field_Key 0x42) and cycle here. Shift+Tab has no vanilla code and arrives as RAWKEY 0x42. */
+            /* Only when another object of the window asks for VANILLAKEY: Intuition then delivers Tab only as vanilla 0x09 and MUI's
+             * forward cycle never sees it, so announce it as the raw Tab (UPA_Field_Key 0x42) and cycle here. */
             aafield_key(obj, d, 0x42);
             set(_win(obj), MUIA_Window_ActiveObject, (ULONG)MUIV_Window_ActiveObject_Next);
         } else if (aafield_filter(d, &c, 1) == 1) {
@@ -1036,7 +1041,8 @@ static ULONG aafield_handle(struct IClass* cl, Object* obj, struct MUIP_HandleEv
         }
         return MUI_EventHandlerRC_Eat;
     }
-    /* Esc (vanilla 0x1B or raw 0x45): announced; with UPA_Field_EscClose it closes the window. Eaten either way, as the String did. */
+    /* Esc (vanilla 0x1B or raw 0x45): announced; with UPA_Field_EscClose it closes the window. Eaten either way, as the String did;
+     * MUI's own Window Close key (Esc by default) acts before this handler. */
     aafield_key(obj, d, 0x45);
     if (d->esc_close) {
         set(_win(obj), MUIA_Window_CloseRequest, TRUE); /* the dialog's mui_close_on_request notify closes it */
@@ -1387,6 +1393,7 @@ static ULONG __attribute__((used)) aafield_dispatch_c(struct IClass* cl, Object*
     case UPM_Field_Redraw: {
         aafield_data* d = INST_DATA(cl, obj);
         int focus = aafield_focus(obj);
+        d->arrived = focus;
         if (!focus && d->keep_active && aa_live(obj)) { /* StayActive: a click outside took the activation, give it back */
             d->keep_active = 0;
             set(_win(obj), MUIA_Window_ActiveObject, (ULONG)obj);

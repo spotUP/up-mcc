@@ -59,7 +59,7 @@ static ULONG aavirtgroup_layout(struct Hook* hook, Object* obj, struct MUI_Layou
         return 0;
     case MUILM_LAYOUT: {
         int w, h;
-        mui_aa_scr_inner(lm->lm_Layout.Width, lm->lm_Layout.Height, (int)d->cw, (int)d->ch, &w, &h);
+        mui_aa_scr_inner(lm->lm_Layout.Width, lm->lm_Layout.Height, (int)d->cw, (int)d->ch, _maxwidth(in), _maxheight(in), &w, &h);
         d->left = mui_aa_scr_clamp(d->left, w, lm->lm_Layout.Width);
         d->top = mui_aa_scr_clamp(d->top, h, lm->lm_Layout.Height);
         MUI_Layout(in, (int)-d->left, (int)-d->top, w, h, 0);
@@ -174,6 +174,9 @@ static ULONG aavirtgroup_set(struct IClass* cl, Object* obj, struct opSet* msg) 
         if (d->live) {
             aavirtgroup_scroll(obj, d, ol, ot);
         }
+    }
+    if (tl != NULL || tt != NULL) { /* a virtgroup among the contents has an offset of its own */
+        return aa_super_set_noforward(cl, obj, msg);
     }
     return DoSuperMethodA(cl, obj, (Msg)msg);
 }
