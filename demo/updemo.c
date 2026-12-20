@@ -834,6 +834,10 @@ static int demo_body(int argc, char** argv) {
                         a = box(FALSE, box(TRUE, a, b, NULL, NULL, NULL, NULL), box(TRUE, c, d, NULL, NULL, NULL, NULL), NULL, NULL, NULL, NULL);
                         b = c = d = NULL;
                     }
+                    if (tier == DEMO_LOW) { /* higher than 256 lines either way, and a MUI 3.8 program's window must fit the screen */
+                        a = MUI_NewObject((char*)MUIC_UP_Scrollgroup, MUIA_Group_Child, (ULONG)box(TRUE, a, b, c, d, e, NULL), TAG_DONE);
+                        b = c = d = e = NULL;
+                    }
                 } else if (mode == 21) { /* BetterString options: try Amiga+z/Z/q/g/G/i/d/#/$ and Amiga+Tab (file name completion) in the fields */
                     a = MUI_NewObject((char*)"UP-Field.mcc", MUIA_BetterString_InactiveContents, (ULONG) "muted while empty", TAG_DONE);
                     b = MUI_NewObject((char*)"UP-Field.mcc", MUIA_BetterString_StayActive, (ULONG)TRUE, MUIA_String_Contents, (ULONG) "stays active", TAG_DONE);
