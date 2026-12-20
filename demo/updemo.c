@@ -627,7 +627,9 @@ static int demo_body(int argc, char** argv) {
                            NULL, NULL, NULL);
             } else {
                 pbk = card("Playback", label("Volume 40", UPV_Text_Tone_Muted), obj[5], label("Elapsed 2:05 of 3:22", UPV_Text_Tone_Muted),
-                           box(FALSE, obj[6], label("Scroll position", UPV_Text_Tone_Muted), obj[9], NULL, NULL, NULL));
+                           box(FALSE, obj[6], label("Scroll position", UPV_Text_Tone_Muted),
+                               /* narrow: the card has the whole width, and the scroller's own 10 would be the maximum of it */
+                               tier == DEMO_NARROW ? box(TRUE, obj[9], spacer(), NULL, NULL, NULL, NULL) : obj[9], NULL, NULL, NULL));
             }
             if (mode != 0) {
                 Object* a = NULL;
@@ -1110,7 +1112,7 @@ static int demo_body(int argc, char** argv) {
                                      MUIA_Group_Child, (ULONG)box(TRUE, left, obj[4], pbk, NULL, NULL, NULL),
                                      MUIA_Group_Child, (ULONG)more, TAG_DONE);
             } else if (tier == DEMO_HIGH || tier == DEMO_NARROW) { /* no welcome line, no Surface panel; controls and playback side by side over a three-row library.
-                      * Narrow: the controls over library and playback, in a scroll group for screens with too few lines */
+                      * Narrow: the three cards on top of each other in a scroll group. Side by side they need 738 with a font 10 wide (real MUI 5) */
                 Object* lib = card("Library", obj[3], obj[10], NULL, NULL);
                 for (i = 11; i < CLASS_COUNT; i++) {
                     demo_drop(obj, i);
@@ -1118,10 +1120,11 @@ static int demo_body(int argc, char** argv) {
                 demo_drop(obj, 1);
                 demo_drop(obj, 2);
                 if (tier == DEMO_NARROW) {
+                    demo_drop(obj, 4); /* no two cards side by side to balance */
                     root = MUI_NewObject((char*)"UP-Panel.mcc", UPA_Panel_Role, (ULONG)UPV_Panel_Role_Panel, MUIA_Group_Child, (ULONG)title_row(&quit_btn),
                                          MUIA_Group_Child,
                                          (ULONG)MUI_NewObject((char*)MUIC_UP_Scrollgroup, MUIA_Group_Child,
-                                                              (ULONG)box(FALSE, ctl, box(TRUE, lib, obj[4], pbk, NULL, NULL, NULL), NULL, NULL, NULL, NULL), TAG_DONE),
+                                                              (ULONG)box(FALSE, ctl, lib, pbk, NULL, NULL, NULL), TAG_DONE),
                                          TAG_DONE);
                 } else {
                     root = MUI_NewObject((char*)"UP-Panel.mcc", UPA_Panel_Role, (ULONG)UPV_Panel_Role_Panel, MUIA_Group_Child, (ULONG)title_row(&quit_btn),
@@ -1161,7 +1164,7 @@ static int demo_body(int argc, char** argv) {
         win = root == NULL ? NULL
                            : MUI_NewObject((char*)(mode == 18 ? "UP-Window.mcc" : MUIC_Window), MUIA_Window_ID, 0x55504431, MUIA_Window_Borderless, (ULONG)TRUE,
                                            MUIA_Window_DragBar, (ULONG)FALSE, MUIA_Window_CloseGadget, (ULONG)FALSE, MUIA_Window_SizeGadget, (ULONG)FALSE,
-                                           MUIA_Window_DepthGadget, (ULONG)FALSE, MUIA_Window_Width, (ULONG)MUIV_Window_Width_Screen(70),
+                                           MUIA_Window_DepthGadget, (ULONG)FALSE, MUIA_Window_Width, (ULONG)(mode == 0 && tier == DEMO_NARROW ? MUIV_Window_Width_Screen(80) : MUIV_Window_Width_Screen(70)),
                                            /* not the whole screen: a borderless window that covered Workbench looked like a screen of its own */
                                            MUIA_Window_Height, (ULONG)MUIV_Window_Height_Screen(80), MUIA_Window_LeftEdge, (ULONG)MUIV_Window_LeftEdge_Centered,
                                            MUIA_Window_TopEdge, (ULONG)MUIV_Window_TopEdge_Centered,
