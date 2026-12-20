@@ -34,8 +34,11 @@ endforeach()
 
 set(CMAKE_C_COMPILER "${AMIGA_GCC_ROOT}/bin/m68k-amigaos-gcc")
 set(CMAKE_CXX_COMPILER "${AMIGA_GCC_ROOT}/bin/m68k-amigaos-c++")
-set(CMAKE_CXX_FLAGS_INIT "-m68020 -mcrt=nix20 -fomit-frame-pointer -fno-exceptions -fno-rtti")
-set(CMAKE_C_FLAGS_INIT "-m68020 -mcrt=nix20 -fomit-frame-pointer")
+# bebbo gcc 6.5.0b: optimiser pass "s" (strcpy) also deletes a register move whose condition codes the next branch needs.
+# It turned "if (first > top) first = top; return first < 0 ? 0 : first;" into "return 0" in UP-Floattext. All default passes but s.
+set(AMIGA_FBBB "-fbbb=abcefhilmnprz0")
+set(CMAKE_CXX_FLAGS_INIT "-m68020 -mcrt=nix20 -fomit-frame-pointer ${AMIGA_FBBB} -fno-exceptions -fno-rtti")
+set(CMAKE_C_FLAGS_INIT "-m68020 -mcrt=nix20 -fomit-frame-pointer ${AMIGA_FBBB}")
 # build/amiga is an optimised Release build (-O2, no -g); build/amiga-dbg passes -DCMAKE_BUILD_TYPE=Debug.
 # Set the cache entries, not *_FLAGS_RELEASE_INIT: CMake's GNU module appends its own " -O3 -DNDEBUG" to the _INIT
 # value, so a fresh configure got "-O2 -DNDEBUG -O3 -DNDEBUG" and gcc honours the last -O. That -O3 binary is ~45%
