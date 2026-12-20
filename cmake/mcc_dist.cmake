@@ -11,7 +11,7 @@ set(SFD_HEADER_FILES proto/up_mcc.h inline/up_mcc.h clib/up_mcc_protos.h pragmas
 function(mcc_expected out)
   set(l Libs/mui/UP-MCC.mcp Libs/up-mcc.library Fonts/Inter-Regular.ttf Themes/Dark.theme Themes/Light.theme
     Developer/include/mcc/up.h Developer/include/mcc/up_lib.h Developer/include/selecta/uimodel/tokens.h
-    Developer/sfd/up-mcc_lib.sfd Docs/LICENSE Docs/LICENSE.Lucide Docs/LICENSE.Inter Docs/up-mcc.library.doc Demo/UP-Demo Demo/updemo.c Install-UP-MCC README)
+    Developer/sfd/up-mcc_lib.sfd Docs/LICENSE Docs/LICENSE.Lucide Docs/LICENSE.Inter Docs/up-mcc.library.doc Demo/UP-Demo Demo/updemo.c Demo/demo_tier.h Demo/demo_wrap.h Install-UP-MCC README)
   foreach(c ${CLASS_NAMES})
     list(APPEND l "Libs/mui/UP-${c}.mcc" "Docs/UP-${c}.mcc.doc")
   endforeach()
@@ -47,7 +47,7 @@ function(mcc_stage)
   file(COPY "${BIN_DIR}/UP-MCC.mcp" DESTINATION "${DEST}/Libs/mui")
   file(COPY "${BIN_DIR}/up-mcc.library" DESTINATION "${DEST}/Libs")
   file(COPY "${BIN_DIR}/UP-Demo" DESTINATION "${DEST}/Demo")
-  file(COPY "${MCC_ROOT}/demo/updemo.c" DESTINATION "${DEST}/Demo")
+  file(COPY "${MCC_ROOT}/demo/updemo.c" "${MCC_ROOT}/demo/demo_tier.h" "${MCC_ROOT}/demo/demo_wrap.h" DESTINATION "${DEST}/Demo")
   file(COPY "${ROOT}/third_party/fonts/Inter-Regular.ttf" DESTINATION "${DEST}/Fonts")
   file(GLOB themes "${MCC_ROOT}/dist/themes/*.theme")
   file(COPY ${themes} DESTINATION "${DEST}/Themes")
