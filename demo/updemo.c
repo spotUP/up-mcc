@@ -11,8 +11,8 @@
  * Gate item 2 (live theme reload from UP-MCC.mcp, row I685n): the token store and the retheme list live in up-mcc.library, so a
  * Save in the prefs recolours this window. Run: UP-Demo [QUIT | AUTO | HOLD]. No argument: the window stays open until its x button,
  * Esc or Ctrl-C. QUIT closes it at once, AUTO after about 3 s (scripted runs), HOLD is the default plus a [RECT] listing of the widget boxes.
- * I1349: the window opens on Workbench at 70x80 percent (at least its content minimum) and the content is one of three tiers by screen height (256, 512, 700+ lines), so it opens under MUI 3.8
- * (which refuses a window whose minimum size exceeds the screen) without a Scrollgroup; the program asks for 48 KB of stack (MUI 5 warns below 32000). */
+ * I1349: the window opens on Workbench at 70x80 percent (at least its content minimum) and the content is one of four tiers by screen size and pixel shape (demo_tier.h), so it opens under MUI 3.8
+ * (which refuses a window whose minimum size exceeds the screen); only the narrow one needs a Scrollgroup; the program asks for 48 KB of stack (MUI 5 warns below 32000). */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -29,6 +29,7 @@
 #include <proto/intuition.h>
 #include <proto/muimaster.h>
 
+#include "demo_tier.h"
 #include "demo_wrap.h"
 
 #include <mcc/up.h>
@@ -45,7 +46,7 @@ struct Library* MUIMasterBase;
 #define IntuitionBase demo_IntuitionBase
 struct IntuitionBase* IntuitionBase;
 
-/* The base is opened once by demo_main and stays open for the whole run: demo_tier and the requester both call Intuition. */
+/* The base is opened once by demo_main and stays open for the whole run: demo_screen_tier and the requester both call Intuition. */
 static void demo_requester(const char* text) {
     struct EasyStruct es;
     if (IntuitionBase == NULL) {
@@ -539,15 +540,22 @@ static void demo_drop(Object** obj, int i) {
     }
 }
 
-/* I1349: 0 under 400 screen lines, 1 under 700, else 2. */
-static int demo_tier(void) {
+/* The layout for the Workbench screen; *width is its width (0 without a screen). */
+static int demo_screen_tier(int* width) {
     struct Screen* scr = LockPubScreen(NULL);
-    int h = 256;
+    struct DrawInfo* dri;
+    int tier = DEMO_LOW;
+    *width = 0;
     if (scr != NULL) {
-        h = scr->Height;
+        dri = GetScreenDrawInfo(scr);
+        *width = scr->Width;
+        tier = demo_tier(scr->Width, scr->Height, dri != NULL ? (int)dri->dri_Resolution.X : 0, dri != NULL ? (int)dri->dri_Resolution.Y : 0);
+        if (dri != NULL) {
+            FreeScreenDrawInfo(scr, dri);
+        }
         UnlockPubScreen(NULL, scr);
     }
-    return h < 400 ? 0 : h < 700 ? 1 : 2;
+    return tier;
 }
 
 static int demo_body(int argc, char** argv) {
@@ -558,7 +566,8 @@ static int demo_body(int argc, char** argv) {
     int hold = argc > 1 && argv[1] != NULL && strcmp(argv[1], "HOLD") == 0;
     int auto_close = argc > 1 && argv[1] != NULL && strcmp(argv[1], "AUTO") == 0;
     int i, ok = 0, ticks = 0;
-    int tier = demo_tier();
+    int scr_w;
+    int tier = demo_screen_tier(&scr_w);
     int mode = argc > 2 && argv[1] != NULL && strcmp(argv[1], "CASE") == 0 ? atoi(argv[2]) : 0; /* RIGCHECK: 1 menustrip, 2 imagedisplay, 3 textarea, 4 Popasl/Popscreen/Popobject, 5 Framedisplay/Popimage/Popframe/Imageadjust/Frameadjust, 6 Pendisplay/Poppen/Penadjust, 7 Dirlist, 8 Volumelist, 9 Scrmodelist, 10 Floattext, 11 Image ByteRun1 body + Amiga+K menu (557), 12 bare Cycle (716), 13 Popobject ObjStrHook (516), 14 Bitmap/Bodychunk/Dtpic/Pixmap/Rawimage (MUI gap B1), 15 Scrollbutton/Coloradjust/Lamp/Crawling (MUI gaps B2 + B4), 16 Register + Title (gap B3), 17 Flexgroup/Qrcode/Graph/Iconimage + Field BetterString options (gap B5), 18 UP-Window + UP-Application (gap B6), 19 Listtree/NList/Thebar (gap B5 rest), 20 Qrcode ECC L/M/Q/H + version 40, 21 Field NoNotify/StayActive/SelectOnActive/InactiveContents + DoAction keys, 22 Flexgroup height-for-width, 23 TextEditor (stub), 24 Field String attrs, 25 List drag reorder, 49 NListview/NBalance/NFloattext, 50 NListtree columns + notifies, 51 Aboutbox, 52 Calendar/Clock/Colorring/Imagebrowser, 53 Popmenu/Menudisplay/Menubar/Aboutpage, 61 Textinput/Textinputscroll/Argstring/Calltips, 54 Backgroundadjust/Frimagedisplay/Popfrimage/Imagespace/Screenspace, 55 Pubscreen/Pubscreenadjust/Pubscreenlist/Pubscreenpanel/Screenmodepanel, 62 Rootgrp/Winborder/Slave/Audiomixer/Audiocontrols/Applist/Cclist */
 
     memset(obj, 0, sizeof obj);
@@ -568,7 +577,7 @@ static int demo_body(int argc, char** argv) {
         demo_requester("muimaster.library 19 (MUI 3.8) is not installed.\nInstall MUI 3.8, then start UP-Demo again.");
         return 20;
     }
-    g_list_rows = tier == 2 ? 5 : 3;
+    g_list_rows = tier == DEMO_FULL ? 5 : 3;
     for (i = 0; i < CLASS_COUNT; i++) {
         ULONG origin = 0;
         obj[i] = make(i);
@@ -599,7 +608,7 @@ static int demo_body(int argc, char** argv) {
         demo_requester(msg);
     }
     if (ok == CLASS_COUNT) {
-        {   /* I1349: the window covers the screen and the content is chosen to fit it, no scrolling: three tiers by screen height */
+        {   /* I1349: the window covers the screen and the content is chosen to fit it, scrolling only in the narrow tier: four tiers (demo_tier.h) */
             Object* ctl;
             Object* pbk;
             ctl = mode != 0 ? NULL : card("Controls", /* CASE mode builds its own tree; an unattached card would never be disposed */
@@ -609,7 +618,7 @@ static int demo_body(int argc, char** argv) {
                        box(FALSE, label("Search", UPV_Text_Tone_Muted), obj[8], obj[7], NULL, NULL, NULL), NULL, NULL);
             if (mode != 0) {
                 pbk = NULL;
-            } else if (tier == 0) { /* short labels beside the sliders (above them the card stood 30 px taller than Controls); no
+            } else if (tier == DEMO_LOW) { /* short labels beside the sliders (above them the card stood 30 px taller than Controls); no
                                       * scroller: its 80 row minimum made the card row 126 rows (Controls needs 97) and left both cards half empty */
                 pbk = card("Playback",
                            MUI_NewObject((char*)MUIC_Group, MUIA_Group_Columns, 2UL, MUIA_FillArea, (ULONG)FALSE, MUIA_Group_Child,
@@ -821,6 +830,10 @@ static int demo_body(int argc, char** argv) {
                     c = MUI_NewObject((char*)"UP-Qrcode.mcc", UPA_Qrcode_Text, (ULONG) "https://aminet.net/", UPA_Qrcode_ECC, 2UL, TAG_DONE);
                     d = MUI_NewObject((char*)"UP-Qrcode.mcc", UPA_Qrcode_Text, (ULONG) "https://aminet.net/", UPA_Qrcode_ECC, 3UL, TAG_DONE);
                     e = MUI_NewObject((char*)"UP-Qrcode.mcc", UPA_Qrcode_Text, (ULONG)g_qr_long, TAG_DONE);
+                    if (scr_w < 754) { /* the minimum width of all five in one row: the small ones go two by two */
+                        a = box(FALSE, box(TRUE, a, b, NULL, NULL, NULL, NULL), box(TRUE, c, d, NULL, NULL, NULL, NULL), NULL, NULL, NULL, NULL);
+                        b = c = d = NULL;
+                    }
                 } else if (mode == 21) { /* BetterString options: try Amiga+z/Z/q/g/G/i/d/#/$ and Amiga+Tab (file name completion) in the fields */
                     a = MUI_NewObject((char*)"UP-Field.mcc", MUIA_BetterString_InactiveContents, (ULONG) "muted while empty", TAG_DONE);
                     b = MUI_NewObject((char*)"UP-Field.mcc", MUIA_BetterString_StayActive, (ULONG)TRUE, MUIA_String_Contents, (ULONG) "stays active", TAG_DONE);
@@ -1084,7 +1097,7 @@ static int demo_body(int argc, char** argv) {
                         demo_drop(obj, i);
                     }
                 }
-            } else if (tier == 2) {
+            } else if (tier == DEMO_FULL) {
                 Object* more = card("More controls", box(TRUE, obj[11], obj[12], NULL, NULL, NULL, NULL), box(TRUE, obj[13], obj[14], obj[20], NULL, NULL, NULL),
                                     box(TRUE, obj[15], obj[16], obj[17], obj[18], obj[19], NULL), box(FALSE, box(TRUE, obj[21], obj[22], obj[23], obj[24], NULL, NULL), box(TRUE, obj[25], obj[26], obj[27], NULL, NULL, NULL), NULL, NULL, NULL, NULL));
                 Object* left = card("Library", box(FALSE, obj[3], tab_pages(obj[3]), NULL, NULL, NULL, NULL), label("128 songs in your library", UPV_Text_Tone_Muted), obj[2], obj[10]);
@@ -1092,15 +1105,24 @@ static int demo_body(int argc, char** argv) {
                                      MUIA_Group_Child, (ULONG)obj[1], MUIA_Group_Child, (ULONG)ctl,
                                      MUIA_Group_Child, (ULONG)box(TRUE, left, obj[4], pbk, NULL, NULL, NULL),
                                      MUIA_Group_Child, (ULONG)more, TAG_DONE);
-            } else if (tier == 1) { /* 512 lines: no welcome line, no Surface panel; controls and playback side by side over a three-row library */
+            } else if (tier == DEMO_HIGH || tier == DEMO_NARROW) { /* no welcome line, no Surface panel; controls and playback side by side over a three-row library.
+                      * Narrow: the controls over library and playback, in a scroll group for screens with too few lines */
                 Object* lib = card("Library", obj[3], obj[10], NULL, NULL);
                 for (i = 11; i < CLASS_COUNT; i++) {
                     demo_drop(obj, i);
                 }
                 demo_drop(obj, 1);
                 demo_drop(obj, 2);
-                root = MUI_NewObject((char*)"UP-Panel.mcc", UPA_Panel_Role, (ULONG)UPV_Panel_Role_Panel, MUIA_Group_Child, (ULONG)title_row(&quit_btn),
-                                     MUIA_Group_Child, (ULONG)box(TRUE, ctl, obj[4], pbk, NULL, NULL, NULL), MUIA_Group_Child, (ULONG)lib, TAG_DONE);
+                if (tier == DEMO_NARROW) {
+                    root = MUI_NewObject((char*)"UP-Panel.mcc", UPA_Panel_Role, (ULONG)UPV_Panel_Role_Panel, MUIA_Group_Child, (ULONG)title_row(&quit_btn),
+                                         MUIA_Group_Child,
+                                         (ULONG)MUI_NewObject((char*)MUIC_UP_Scrollgroup, MUIA_Group_Child,
+                                                              (ULONG)box(FALSE, ctl, box(TRUE, lib, obj[4], pbk, NULL, NULL, NULL), NULL, NULL, NULL, NULL), TAG_DONE),
+                                         TAG_DONE);
+                } else {
+                    root = MUI_NewObject((char*)"UP-Panel.mcc", UPA_Panel_Role, (ULONG)UPV_Panel_Role_Panel, MUIA_Group_Child, (ULONG)title_row(&quit_btn),
+                                         MUIA_Group_Child, (ULONG)box(TRUE, ctl, obj[4], pbk, NULL, NULL, NULL), MUIA_Group_Child, (ULONG)lib, TAG_DONE);
+                }
             } else { /* 256 lines: title row, controls and playback side by side, the tabs with a page each; no list, Surface panel or
                       * welcome line. The borderless window has no title bar, so the title row fits where the bar used to be. */
                 for (i = 11; i < CLASS_COUNT; i++) {

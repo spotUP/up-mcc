@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Headings keep their shape on screens with tall pixels (640x256, 1280x512). They used the stock helvetica, which is drawn for square pixels and looked narrow there. They now stay in the MUI font, in bold, unless that font has a larger size that is also wider. Screens with square pixels (640x512 interlaced, graphics cards) show the same headings as before.
+- UP-Demo opens on screens with square pixels that are too small for its side by side layout, such as 640x512 interlaced, and on 1024x900. It chose its layout by the height of the screen alone and then asked for more room than the screen has. It now looks at the width and the pixel shape too and stacks its cards in a scroll group where needed. `CASE 20` puts its small codes two by two on such screens.
 
 ## v5.1.2 - 2026-12-20
 
