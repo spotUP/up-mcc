@@ -16,6 +16,9 @@ void mui_aa_scr_split(int w, int h, int content_h, int bar_w, int* need_bar, int
 /* Size grip: one window edge after a drag of delta px from start, kept in min .. max and in room (the screen past the window's
  * left or top edge). min wins when room is smaller: MUI cannot lay the window out under its minimum. */
 int mui_aa_grip_size(int start, int delta, int min, int max, int room);
+/* Event handler priority of a scroll group with this many objects around it: -32 .. -2, below the contents (0) and a panel (-1), and
+ * an inner group above the one around it. */
+int mui_aa_scr_pri(int depth);
 /* Calls of the functions above: the sentinel that the classes (and not a copy) run them. */
 uint32_t mui_aascr_calls(void);
 

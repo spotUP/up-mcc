@@ -18,6 +18,9 @@ int main(void) {
     CHECK(mui_aa_grip_size(400, 500, 200, 800, 640) == 640);  /* not past the screen */
     CHECK(mui_aa_grip_size(400, 500, 200, 600, 640) == 600);  /* not past the maximum */
     CHECK(mui_aa_grip_size(400, 0, 300, 800, 250) == 300);    /* minimum wins over a short screen */
+    CHECK(mui_aa_scr_pri(0) == -32);
+    CHECK(mui_aa_scr_pri(3) < mui_aa_scr_pri(5)); /* the inner group comes first */
+    CHECK(mui_aa_scr_pri(500) == -2);             /* still below the contents and a panel */
     CHECK(mui_aa_scr_clamp(-5, 100, 40) == 0);
     CHECK(mui_aa_scr_clamp(30, 100, 40) == 30);
     CHECK(mui_aa_scr_clamp(99, 100, 40) == 60);
