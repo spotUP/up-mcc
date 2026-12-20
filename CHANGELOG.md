@@ -9,6 +9,8 @@
 - A disabled UP-Thebar button has a dimmed picture and a dimmed label. MUI drew its own pattern over it, which hid the button. A disabled UP-Text or UP-Image dims itself too.
 - Centred text in UP-Text, UP-Thebar and buttons without an icon is in the middle. It stood too far to the left with a TrueType font.
 - Inputs and lists in the Dark theme are a little lighter. They were almost black.
+- A checked UP-Button with the Toggle role shows its checkmark. Without an icon from the program it was a plain blue box.
+- A disabled UP-Button with the Toggle role still shows that it is checked: a grey box with the checkmark or icon, as UP-Checkmark does. It looked the same as an unchecked one.
 - New: `UPA_Panel_Button` makes an UP-Panel a button that holds other objects.
 
 ## v5.1.4 - 2026-12-20
