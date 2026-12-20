@@ -1,10 +1,17 @@
 # up-mcc
 
 MUI custom class package for the Amiga: one hundred and two `UP-<Name>.mcc` classes (Button, Text, Panel, Tabs, Balance, Slider, Progress, Cycle, Field, Scroller, List, Checkmark, Radio, Popstring, Poplist, Numericbutton, Scale, Colorfield, Palette, Image, Menu, Virtgroup, Scrollgroup, Textarea, Rectangle, Floattext, Knob, Levelmeter, Popobject, Popasl, Popscreen, Pendisplay, Poppen, Penadjust, Imagedisplay, Framedisplay, Popimage, Popframe, Imageadjust, Frameadjust, Dirlist, Volumelist, Scrmodelist, Menustrip, Bitmap, Bodychunk, Dtpic, Pixmap, Rawimage, NBitmap, Scrollbutton, Coloradjust, Lamp, Crawling, Register, Title, Window, Application, Flexgroup, Iconimage, Qrcode, Graph, Listtree, NList, NListtree, Thebar, Busy, Hyperlink, HotkeyString, NFloattext, NBalance, NListview, Aboutbox, Calendar, Clock, Colorring, Imagebrowser, Aboutpage, Popmenu, Menudisplay, Menubar, Textinput, Textinputscroll, Argstring, Calltips, Backgroundadjust, Frimagedisplay, Popfrimage, Imagespace, Screenspace, Pubscreen, Pubscreenadjust, Pubscreenlist, Pubscreenpanel, Screenmodepanel, Rootgrp, Winborder, Slave, Audiomixer, Audiocontrols, Applist, Cclist), the `UP-MCC.mcp` preferences class, the `up-mcc.library` support library, themes and a demo.
-The same class sources also build as a static library (`sel_mcc_static`) that Selecta links. History comes from Selecta's
-`plugins/shared/mcc`; Selecta will consume this repo, not the reverse.
+The same class sources also build as a static library (`sel_mcc_static`).
 
 ## Screenshots
+
+The default page of UP-Demo in the dark theme:
+
+![UP-Demo in the dark theme](docs/screenshots/overview-dark.png)
+
+The same page in the light theme:
+
+![UP-Demo in the light theme](docs/screenshots/overview-light.png)
 
 Listtree, NList and a TheBar toolbar in the dark theme (UP-Demo CASE 19):
 
@@ -23,8 +30,7 @@ Needs CMake 3.20+, a C99 compiler, Python 3.
     ctest --test-dir build
 
 The host build compiles `sel_mcc_static` (theme store, tokens, icon table baked from Lucide at build time, support API) and runs
-the `mcc-*` and `mui-fontprobe` tests. Tests that read Selecta's own MUI UI sources (`mui_contract_test`, `mui_aa_test`,
-`mui_tagmap_test`) stay in Selecta.
+the `mcc-*` and `mui-fontprobe` tests.
 
 ## Build (Amiga)
 
@@ -35,11 +41,6 @@ Needs bebbo amiga-gcc with the MUI 3.8 SDK and `sfdc` (see `cmake/amiga-68020.cm
 ## Writing a MUI app
 
 Layout rules, class sizes and the rig workflow learnt from UP-Demo: [docs/mui-app-layout.md](docs/mui-app-layout.md).
-
-## Vendored from Selecta
-
-`include/selecta/{uimodel,gui}`, `src/vendor`, `tools/gui_iconbake.c`, `tools/mcc_autodoc.py`, `cmake/`, `tests/` and `third_party/`
-carry a header line naming the Selecta path and commit they were copied from.
 
 ## Licence
 
