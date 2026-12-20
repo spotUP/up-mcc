@@ -240,11 +240,15 @@ int mui_aa_tone_token(int tone) {
     return tone == MUI_AA_TONE_MUTED ? SEL_GUI_TOKEN_TEXT_MUTED : tone == MUI_AA_TONE_LINK ? SEL_GUI_TOKEN_ACCENT : SEL_GUI_TOKEN_TEXT;
 }
 
-int mui_aa_tone_font_px(int tone, int base_px) {
+int mui_aa_tone_font_px(int tone, int base_px, int aspect_q8) {
     if (base_px > 0 && tone == MUI_AA_TONE_HEADING) {
         return base_px * MUI_AA_HEADING_FACTOR;
     }
-    return tone == MUI_AA_TONE_TITLE && base_px > 0 ? base_px + MUI_AA_TITLE_EXTRA_PX : base_px;
+    return tone == MUI_AA_TONE_TITLE && base_px > 0 ? base_px + up_rows(MUI_AA_TITLE_EXTRA_PX, aspect_q8) : base_px;
+}
+
+int mui_aa_tone_font_fits(int aspect_q8, int own, int base_w, int font_w) {
+    return aspect_q8 < MUI_AA_TALL_FONT_Q8 || (own && font_w > base_w);
 }
 
 int mui_aa_align_x(int align, int w, int cw) {

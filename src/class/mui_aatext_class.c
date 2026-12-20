@@ -1,7 +1,7 @@
 /* Selecta_AAText (I667d, design section 3.7). MUI 3.8: MUI_CreateCustomClass on Area, same dispatcher pattern as
  * mui_aabtn_class.c. Draw: the super class fills the parent background, then the contents through aa_text in the tone colour
  * (mui_aa_tone_token, held by aa_hold on palette screens, exact RGB on truecolour), aligned (mui_aa_align_x) and cut with "..." (mui_aa_text_fit) when the box
- * is narrower than the text. The title tone opens the font at base + 4 px (mui_aa_tone_font_px). Width and height come from the
+ * is narrower than the text. The title tone opens the font at base + 4 px (2 rows on tall pixels, mui_aa_tone_font_px). Width and height come from the
  * same font as the draw, so the line never clips. No MUIC_Text, no pen escapes. */
 #include "mui_aatext_class.h"
 #include "mui_aa_class.h"
@@ -61,9 +61,10 @@ static ULONG aatext_setup(struct IClass* cl, Object* obj, Msg msg) {
     if (!d->aa.tc) {
         d->aa.bg_rgb = d->aa.tok[SEL_GUI_TOKEN_PANEL]; /* on truecolour aa_setup took the role colour of the UP-Panel above (design 5.2) */
     }
-    aa_set_font_px(&d->aa, mui_aa_tone_font_px(d->tone, d->aa.font_px));
+    aa_set_font_px(&d->aa, mui_aa_tone_font_px(d->tone, d->aa.font_px, d->aa.aspect_q8));
     /* I685w run 6: without ttengine (rig 2) aa_set_font_px cannot scale; the tone goes to a bitmap disk font sized off the MUI font */
-    aa_plain_font(&d->aa, obj, mui_aa_tone_font_px(d->tone, (int)_font(obj)->tf_YSize), d->tone == MUI_AA_TONE_TITLE || d->tone == MUI_AA_TONE_HEADING);
+    aa_plain_font(&d->aa, obj, mui_aa_tone_font_px(d->tone, (int)_font(obj)->tf_YSize, d->aa.aspect_q8),
+                  d->tone == MUI_AA_TONE_TITLE || d->tone == MUI_AA_TONE_HEADING);
     aa_hold(&d->aa, d->aa.tok[mui_aa_tone_token(d->tone)]);
     aa_hold(&d->aa, d->aa.bg_rgb);
     dots = aa_text_width(&d->aa, obj, "...");

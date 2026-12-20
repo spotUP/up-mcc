@@ -52,7 +52,8 @@ void aa_set_font_px(aa_ctx* c, int px);
 uint32_t aa_retheme_all(void);
 /* I685w run 6: the PLAIN backend (no ttengine or no Inter, rig 2) has no scalable font, so aa_set_font_px cannot grow a tone there.
  * This opens the MUI font's family (helvetica when that family has no drawn font of the size) at up_screen_font's size for the tone and
- * draws it bold when asked. No-op on the antialiased backends, for px <= 0 or when the open fails (the MUI font stays).
+ * draws it bold when asked. On tall pixels only a font that keeps its shape is taken (mui_aa_tone_font_fits), else the MUI font stays,
+ * bold. No-op on the antialiased backends, for px <= 0 or when the open fails (the MUI font stays).
  * Call after aa_setup; aa_cleanup closes it. */
 void aa_plain_font(aa_ctx* c, Object* obj, int px, int bold);
 /* I685w run 6: the font the PLAIN backend draws in for this context (the tone font, else the object's MUI font). */
