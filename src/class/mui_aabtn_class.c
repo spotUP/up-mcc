@@ -80,6 +80,7 @@ static ULONG aabtn_setup(struct IClass* cl, Object* obj, Msg msg) {
     }
     aa_setup(obj, &d->aa, NULL, 0);
     up_metrics_aspect(d->aa.font_px, d->aa.aspect_q8, &d->m);
+    up_metrics_fit_icon(&d->m, aa_text_height(&d->aa, obj));
     for (st = MUI_AA_NORMAL; st <= MUI_AA_SELECTED; st++) {
         aabtn_face(d, st, &face, &text);
         aa_hold(&d->aa, face);

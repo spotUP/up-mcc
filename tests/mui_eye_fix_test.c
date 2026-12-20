@@ -15,17 +15,48 @@ int main(void) {
     for (i = 0; i < SEL_GUI_TOKEN_COUNT; i++) {
         tok[i] = sel_gui_token_default((sel_gui_token)i);
     }
-    /* "light blue with white text": every enabled caption is readable (4.0) on its face */
+    /* "light blue with white text": every enabled caption is readable on its face (4.0, white 3.0) */
     for (role = MUI_AA_ROLE_NORMAL; role <= MUI_AA_ROLE_TAB; role++) {
         for (st = MUI_AA_NORMAL; st <= MUI_AA_SELECTED; st++) {
             if (st == MUI_AA_DISABLED) {
                 continue;
             }
             mui_aa_button_rgb(tok, role, st, &face, &text);
-            if (!mui_theme_readable(text, face)) {
+            if (!mui_theme_ink_ok(text, face)) {
                 printf("role %d state %d: %06X on %06X\n", role, st, (unsigned)text, (unsigned)face);
             }
-            CHECK(mui_theme_readable(text, face));
+            CHECK(mui_theme_ink_ok(text, face));
+        }
+    }
+    /* "blue buttons needs white text to be readable": also from a theme file that still has the old E4E4EA; a light accent keeps dark ink */
+    {
+        uint32_t old[SEL_GUI_TOKEN_COUNT];
+        for (i = 0; i < SEL_GUI_TOKEN_COUNT; i++) {
+            old[i] = tok[i];
+        }
+        mui_aa_button_rgb(tok, MUI_AA_ROLE_ACCENT, MUI_AA_NORMAL, &face, &text);
+        CHECK(face == tok[SEL_GUI_TOKEN_ACCENT] && text == 0xFFFFFFu);
+        CHECK(mui_theme_text_uses_token(0, 0, text, face)); /* palette screens keep it */
+        old[SEL_GUI_TOKEN_ACCENT_TEXT] = 0xE4E4EAu;
+        mui_aa_button_rgb(old, MUI_AA_ROLE_ACCENT, MUI_AA_NORMAL, &face, &text);
+        CHECK(text == 0xFFFFFFu);
+        mui_aa_button_rgb(old, MUI_AA_ROLE_TOGGLE, MUI_AA_SELECTED, &face, &text);
+        CHECK(text == 0xFFFFFFu);
+        old[SEL_GUI_TOKEN_ACCENT] = 0x7AA2F7u;
+        mui_aa_button_rgb(old, MUI_AA_ROLE_ACCENT, MUI_AA_NORMAL, &face, &text);
+        CHECK(text == old[SEL_GUI_TOKEN_BACKGROUND]);
+    }
+    /* "the text is too small against the icons": the icon follows the caption font, the tier caps it, the height stays */
+    {
+        static const int c[][4] = {{15, 256, 8, 12}, {15, 256, 11, 12}, {15, 256, 12, 16}, {15, 256, 13, 18}, {15, 256, 15, 20}, {15, 256, 30, 20},
+                                   {17, 256, 17, 24}, {13, 512, 8, 18}, {0, 256, 8, 12}, {0, 512, 8, 16}}; /* font_px, aspect, text rows, icon */
+        for (i = 0; i < (int)(sizeof c / sizeof c[0]); i++) {
+            up_metrics_t m;
+            int h;
+            up_metrics_aspect(c[i][0], c[i][1], &m);
+            h = m.height;
+            up_metrics_fit_icon(&m, c[i][2]);
+            CHECK(m.icon_px == c[i][3] && m.icon_h == up_rows(c[i][3], c[i][1]) && m.height == h);
         }
     }
     /* "tabs must be flat" (rig 32 UP-Demo): no tab state fills a face (no accent block, no hover fill); the active tab is ACCENT ink */

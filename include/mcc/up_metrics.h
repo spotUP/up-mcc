@@ -32,6 +32,9 @@ void up_metrics(int font_px, up_metrics_t* out);
 /* I949e (design 2026-11-01-I949 section 4, answer 4): the same on a screen of pixel aspect aspect_q8. Square pixels give up_metrics.
  * Tall pixels at the bitmap tier select the tight tier: pad_x 4, icon_gap 4, vertical sizes counted in rows (a row is aspect_q8/256 wide). */
 void up_metrics_aspect(int font_px, int aspect_q8, up_metrics_t* out);
+/* Takes the icon down to the baked size that suits text_rows rows of the font the caption is laid out in. The tier follows the screen, the
+ * font is MUI's, so a small font on a large screen had icons twice its size. Never above the tier's icon; the control height stays. */
+void up_metrics_fit_icon(up_metrics_t* m, int text_rows);
 /* A length of px square pixels as rows on a screen of aspect_q8 (rounded, at least 1). The one place vertical sizes are scaled. */
 int up_rows(int px, int aspect_q8);
 /* UPMCC-TABS-GAP: a structural pad or page gap of px square pixels as rows. Tall pixels (640x256: 256 rows) take half the length

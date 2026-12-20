@@ -156,10 +156,11 @@ void mui_aa_button_rgb(const uint32_t* token, int role, int state, uint32_t* fac
         f = mui_aa_state_rgb(token, token[SEL_GUI_TOKEN_SURFACE_RAISED], state);
         t = token[SEL_GUI_TOKEN_TEXT];
     }
-    if (state != MUI_AA_DISABLED && !mui_theme_readable(t, f)) {
-        /* The caption token is not readable on this face (default ACCENT_TEXT on ACCENT is 2.9:1): the first readable of TEXT and
-         * BACKGROUND, so a light accent gets dark ink and a dark one keeps light ink. */
-        t = mui_theme_readable(token[SEL_GUI_TOKEN_TEXT], f) ? token[SEL_GUI_TOKEN_TEXT]
+    if (state != MUI_AA_DISABLED && !mui_theme_ink_ok(t, f)) {
+        /* The caption token is not readable on this face: white on an accent face that carries it (owner 2026-12-20: blue buttons need
+         * white text), else the first readable of TEXT and BACKGROUND, so a light accent gets dark ink. */
+        int accent = role == MUI_AA_ROLE_ACCENT || role == MUI_AA_ROLE_TOGGLE;
+        t = accent && mui_theme_ink_ok(0xFFFFFFu, f) ? 0xFFFFFFu : mui_theme_readable(token[SEL_GUI_TOKEN_TEXT], f) ? token[SEL_GUI_TOKEN_TEXT]
             : mui_theme_readable(token[SEL_GUI_TOKEN_BACKGROUND], f) ? token[SEL_GUI_TOKEN_BACKGROUND] : t;
     }
     *face = f;
@@ -326,9 +327,14 @@ void mui_aa_follow_faces(uint32_t* tok) {
     for (i = 100; i > 0 && !mui_theme_readable(tok[SEL_GUI_TOKEN_TEXT], tok[SEL_GUI_TOKEN_SURFACE_PRESSED]); i -= 5) {
         tok[SEL_GUI_TOKEN_SURFACE_PRESSED] = mui_aa_ramp_rgb(fill, tok[SEL_GUI_TOKEN_BACKGROUND], 101, i - 5);
     }
-    /* ACCENT stays FILL (MUI's selection colour); its ink (checkbox tick, field selection text) is TEXT, or the window colour when
-     * TEXT does not read on FILL, as mui_aa_button_rgb picks for captions. */
-    if (!mui_theme_readable(tok[SEL_GUI_TOKEN_ACCENT_TEXT], tok[SEL_GUI_TOKEN_ACCENT]) && mui_theme_readable(tok[SEL_GUI_TOKEN_BACKGROUND], tok[SEL_GUI_TOKEN_ACCENT])) {
+    /* ACCENT stays FILL (MUI's selection colour); its ink (checkbox tick, field selection text) is TEXT, or when TEXT does not read on
+     * FILL white or the window colour, as mui_aa_button_rgb picks for captions. */
+    if (mui_theme_ink_ok(tok[SEL_GUI_TOKEN_ACCENT_TEXT], tok[SEL_GUI_TOKEN_ACCENT])) {
+        return;
+    }
+    if (mui_theme_ink_ok(0xFFFFFFu, tok[SEL_GUI_TOKEN_ACCENT])) {
+        tok[SEL_GUI_TOKEN_ACCENT_TEXT] = 0xFFFFFFu;
+    } else if (mui_theme_readable(tok[SEL_GUI_TOKEN_BACKGROUND], tok[SEL_GUI_TOKEN_ACCENT])) {
         tok[SEL_GUI_TOKEN_ACCENT_TEXT] = tok[SEL_GUI_TOKEN_BACKGROUND];
     }
 }
@@ -878,11 +884,12 @@ void mui_aa_list_header_rgb(const uint32_t* token, uint32_t* muted, uint32_t* di
     }
 }
 
-void mui_aa_list_act_metrics(int font_px, int aspect_q8, mui_aa_list_act_t* out) {
+void mui_aa_list_act_metrics(int font_px, int aspect_q8, int text_rows, mui_aa_list_act_t* out) {
     up_list_t m;
     up_metrics_t b;
     up_list_metrics(font_px, aspect_q8, &m);
     up_metrics_aspect(font_px, aspect_q8, &b);
+    up_metrics_fit_icon(&b, text_rows);
     out->gap = b.icon_gap;
     out->px = b.icon_px;
     out->h = b.icon_h;

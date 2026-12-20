@@ -52,6 +52,17 @@ void up_metrics(int font_px, up_metrics_t* out) {
     up_metrics_aspect(font_px, 256, out);
 }
 
+void up_metrics_fit_icon(up_metrics_t* m, int text_rows) {
+    static const int sizes[] = {24, 20, 18, 16, 12};
+    int want = text_rows * m->aspect_q8 / 256 * 10 / 7; /* the tier table's icon:text of about 1.4, in square pixels */
+    unsigned i = 0;
+    while (i + 1 < sizeof sizes / sizeof sizes[0] && (sizes[i] > want || sizes[i] > m->icon_px)) {
+        i++;
+    }
+    m->icon_px = sizes[i];
+    m->icon_h = up_rows(m->icon_px, m->aspect_q8);
+}
+
 int up_aa_ttf_px(int box_rows, int aspect_q8) {
     int a = aspect_q8 < 256 ? 256 : aspect_q8 > 512 ? 512 : aspect_q8;
     int px = box_rows * a / 256 * 4 / 5; /* the line box of 1.25 px in square pixels, as aa_text_height measured the TTF before */
