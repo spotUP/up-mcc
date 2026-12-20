@@ -35,7 +35,7 @@ extern const struct aa_class_desc up_prefs_class_desc; /* prefs/up_prefs.c */
 #endif
 #define UP_STR2(x) #x
 #define UP_STR(x) UP_STR2(x)
-#define LIB_VERSTR UP_STR(UP_RT_VERSION) ".1.2 (19.12.2026)" /* number from CMake: MCC_LIB_VERSION, MCC_PREFS_VERSION for the .mcp */
+#define LIB_VERSTR UP_STR(UP_RT_VERSION) ".1.3 (20.12.2026)" /* number from CMake: MCC_LIB_VERSION, MCC_PREFS_VERSION for the .mcp */
 #define LIB_VER UP_RT_VERSION
 #define LIB_REV 0
 #define LIB_ID "$VER: " LIB_NAME " " LIB_VERSTR " UP- MUI class " UP_CLASS_NAME
