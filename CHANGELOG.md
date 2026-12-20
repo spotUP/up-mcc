@@ -4,6 +4,7 @@
 
 - The mouse wheel scrolls an UP-Scrollgroup when the pointer is over it. A list, a text or another scroll group inside it gets the wheel first, and the group around it when that one is at its end.
 - `CASE 20` of UP-Demo opens on screens with 256 lines. Its codes are in a scroll group there.
+- An UP-List without a scroller of its own can be scrolled away from its active row. It went back to that row every time it was drawn, so the wheel did nothing.
 
 ## v5.1.3 - 2026-12-20
 
