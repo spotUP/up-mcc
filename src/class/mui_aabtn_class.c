@@ -23,6 +23,7 @@
 #include "map/mui_icons.h"
 #include "mui_aa.h"
 #include "mui_aa_draw.h"
+#include "mui_aa_tick.h"
 #include "mui_aatip.h"
 #include "map/mui_log.h"
 
@@ -196,7 +197,7 @@ static ULONG aabtn_draw(struct IClass* cl, Object* obj, struct MUIP_Draw* msg) {
     rad = (d->flat && w == h * d->m.aspect_q8 / 256) ? w / 2 : d->m.radius; /* a flat physically square button is a circle */
     aabtn_face(d, state, &face, &text);
     if (d->role == MUI_AA_ROLE_TOGGLE) {
-        /* AACheck: the paint plan (mui_aa_check_plan) draws corners, outline and face; the checked box is ACCENT with the ACCENT_TEXT check icon. */
+        /* AACheck: the paint plan (mui_aa_check_plan) draws corners, outline and face; the checked box is ACCENT with the caller's icon, or the tick when it names none. */
         int bx = l + (w - d->m.check_px) / 2, by = t + (h - d->m.check_h) / 2, cp = d->m.check_px, ch = d->m.check_h, asp = d->m.aspect_q8;
         mui_aa_check_op_t ops[MUI_AA_CHECK_OPS];
         int n = mui_aa_check_plan(d->aa.tok, &d->m, state, ops), k;
@@ -205,7 +206,9 @@ static ULONG aabtn_draw(struct IClass* cl, Object* obj, struct MUIP_Draw* msg) {
             int iv = ops[k].inset > 0 ? up_rows(ops[k].inset, asp) : 0; /* I949e: the inset is a physical length, fewer rows on tall pixels */
             aa_round_fill(&d->aa, rp, bx + ops[k].inset, by + iv, cp - 2 * ops[k].inset, ch - 2 * iv, ops[k].radius, ops[k].rgb);
         }
-        if (state == MUI_AA_SELECTED) {
+        if (state == MUI_AA_SELECTED && icon == AABTN_NO_ICON) {
+            aa_tick(&d->aa, rp, &d->m, bx, by, text);
+        } else if (state == MUI_AA_SELECTED) {
             aabtn_icon(d, rp, icon, bx + 2, by + up_rows(2, asp), cp - 4, ch - 2 * up_rows(2, asp), face, text);
         }
         if (aa_live(obj)) {
