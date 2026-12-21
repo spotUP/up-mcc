@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v5.1.6 - 2026-12-21
 
 - New: `UPA_Slider_Marks` and `UPA_Slider_MarkCount` put tick marks on an UP-Slider, for example the chapters on a seek bar. A slider without marks looks the same as before.
 
