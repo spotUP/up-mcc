@@ -33,6 +33,7 @@ typedef struct aapanel_data {
     int flat_tl;    /* UPA_Panel_FlatTopLeft: square top left corner */
     int popup;      /* I1349: root of a borderless popup window: square corners, no card pad */
     int button;     /* UPA_Panel_Button: UP-Button's padding and corners, an edge line that shows MUIA_Selected */
+    int focus;      /* a button panel is the window's active object: its edge line is the focus ring */
     int fixed;      /* > 0: the art frame, no pad */
     Object* inner;  /* I685e5: the plain vertical group that holds the program's children */
     int grip;       /* UPA_Panel_SizeGrip: the root of a borderless window draws a size grip in its bottom right corner */
@@ -483,7 +484,7 @@ static ULONG aapanel_paint(struct IClass* cl, Object* obj, struct MUIP_Draw* msg
             ULONG sel = FALSE;
             GetAttr(MUIA_Selected, obj, &sel);
             aa_round_frame(&d->aa, _rp(obj), _mleft(obj), _mtop(obj), _mwidth(obj), _mheight(obj), rad,
-                           d->aa.tok[sel ? SEL_GUI_TOKEN_ACCENT : SEL_GUI_TOKEN_DIVIDER]);
+                           d->aa.tok[d->focus ? SEL_GUI_TOKEN_FOCUS_RING : sel ? SEL_GUI_TOKEN_ACCENT : SEL_GUI_TOKEN_DIVIDER]);
         }
         if (d->flat_tl && rad > 0) { /* square the top left: the face over the wedge the round corner left in the parent colour */
             aa_rect(&d->aa, _rp(obj), _mleft(obj), _mtop(obj), _mleft(obj) + rad - 1, _mtop(obj) + up_rows(rad, d->aa.aspect_q8) - 1,
@@ -666,6 +667,17 @@ static ULONG __attribute__((used)) aapanel_dispatch_c(struct IClass* cl, Object*
         }
         break;
     }
+    case MUIM_GoActive: /* the edge line shows it, in place of MUI's white line around the object */
+    case MUIM_GoInactive: {
+        aapanel_data* d = INST_DATA(cl, obj);
+        if (!d->button) break;
+        d->focus = msg->MethodID == MUIM_GoActive; /* MUIA_Window_ActiveObject still names this object during GoInactive */
+        aa_redraw(obj, MADF_DRAWOBJECT);
+        return TRUE;
+    }
+    case AA_MUIM_ActiveBorder:
+        if (((aapanel_data*)INST_DATA(cl, obj))->button) return TRUE;
+        break;
     case UPM_Theme_Face: {
         aapanel_data* d = INST_DATA(cl, obj);
         const uint32_t* tok = mui_theme_obj_tokens(obj);
