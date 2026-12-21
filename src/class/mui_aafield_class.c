@@ -1263,6 +1263,7 @@ static ULONG aafield_new(struct IClass* cl, Object* obj, struct opSet* msg) {
     if (obj == NULL) {
         return 0;
     }
+    SetAttrs(obj, MUIA_KnowsDisabled, TRUE, TAG_DONE); /* the draw mutes the text */
     d = INST_DATA(cl, obj); /* BOOPSI instance data starts cleared; the tooltip slot above is already filled, so no memset */
     d->cap = maxlen < 2 ? 2 : (int)maxlen;
     d->buf = (char*)AllocVec((ULONG)d->cap, MEMF_CLEAR);

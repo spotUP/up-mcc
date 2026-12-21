@@ -24,7 +24,7 @@ static int load(const char* root, const char* file) {
 }
 
 int main(int argc, char** argv) {
-    static const char* const knows[] = {"panel", "thebar", "text", "image"};
+    static const char* const knows[] = {"panel", "thebar", "text", "image", "btn", "checkmark", "cycle", "dial", "field", "menu", "numeric", "popstring", "radio", "slider"};
     static const char* const stock[] = {"MUIV_Frame_Button", "MUII_ButtonBack", "(char*)MUIC_Text", "MUIC_Rectangle, MUIA_Rectangle_VBar"};
     const char* root = argc > 1 ? argv[1] : MCC_DIR;
     const char *made, *next;
@@ -64,7 +64,7 @@ int main(int argc, char** argv) {
         fprintf(stderr, "FAIL UP-Thebar: a button's picture is chosen outside aatb_page, which weighs selected and disabled together\n");
         bad = 1;
     }
-    for (i = 0; i < sizeof knows / sizeof knows[0]; i++) { /* a disabled toolbar button: MUI's pattern over any part of it hides the rest */
+    for (i = 0; i < sizeof knows / sizeof knows[0]; i++) { /* these draw their own disabled look: MUI's pattern over it hides it */
         char file[64];
         snprintf(file, sizeof file, "/src/class/mui_aa%s_class.c", knows[i]);
         if (!load(root, file)) return 1;

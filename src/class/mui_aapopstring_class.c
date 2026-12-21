@@ -303,6 +303,7 @@ static ULONG aapop_new(struct IClass* cl, Object* obj, struct opSet* msg, int ki
     struct TagItem* tags = msg->ops_AttrList;
     Object* str = (Object*)aapop_tag(UPA_Popstring_String, MUIA_Popstring_String, 0, tags);
     Object* btn = (Object*)aapop_tag(UPA_Popstring_Button, MUIA_Popstring_Button, 0, tags);
+    int own = str == NULL && btn == NULL; /* only our UP-Field and UP-Button draw their own disabled look */
     const char* const* entries = (const char* const*)GetTagData(UPA_Poplist_Entries, 0, tags);
     int n = 0, active = (int)GetTagData(UPA_Poplist_Active, (ULONG)-1, tags);
     while (entries != NULL && entries[n] != NULL) {
@@ -347,6 +348,9 @@ static ULONG aapop_new(struct IClass* cl, Object* obj, struct opSet* msg, int ki
     obj = (Object*)DoSuperMethodA(cl, obj, (Msg)&nm);
     if (obj == NULL) {
         return 0; /* the group disposed its children */
+    }
+    if (own) {
+        SetAttrs(obj, MUIA_KnowsDisabled, TRUE, TAG_DONE); /* the children show it */
     }
     d = INST_DATA(cl, obj);
     memset(d, 0, sizeof *d);

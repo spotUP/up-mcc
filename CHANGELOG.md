@@ -8,6 +8,7 @@
 - UP-Balance and UP-NBalance have no frame around the line when a program opens them by name. A frame the program asks for still shows.
 - A disabled UP-Thebar button has a dimmed picture and a dimmed label. MUI drew its own pattern over it, which hid the button. The same holds when the whole bar is disabled. A button enabled after that has its full colours again, and a selected button keeps its selected picture. A disabled UP-Text or UP-Image dims itself too.
 - Centred text in UP-Text, UP-Thebar and buttons without an icon is in the middle. It stood too far to the left with a TrueType font.
+- On MUI 5, disabled buttons, checkmarks, cycles, knobs, level meters, inputs, menus, numerics, pop strings, radios and sliders show only their own grey look. MUI drew its pattern over it as well.
 - Inputs and lists in the Dark theme are a little lighter. They were almost black.
 - A checked UP-Button with the Toggle role shows its checkmark. Without an icon from the program it was a plain blue box.
 - A disabled UP-Button with the Toggle role still shows that it is checked: a grey box with the checkmark or icon, as UP-Checkmark does. It looked the same as an unchecked one.
