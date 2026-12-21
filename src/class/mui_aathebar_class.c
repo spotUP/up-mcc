@@ -250,22 +250,24 @@ static void aatb_free(aatb_ent* e) {
 /* Layout hook of a button's grp: the shown ones of picture and label, stacked or side by side by LabelPos, at one height for all. */
 static ULONG aatb_pair(struct Hook* hook, Object* obj, struct MUI_LayoutMsg* lm) {
     const aatb_data* d = hook->h_Data;
-    int side = d->labelpos >= MUIV_TheBar_LabelPos_Right, n = 0, i;
-    int minw[2], defw[2], maxw[2], minh[2], defh[2], maxh[2], x[2], y[2], w[2];
+    int side = d->labelpos >= MUIV_TheBar_LabelPos_Right, n = 0, all = 0, i;
+    int minw[2], defw[2], maxw[2], minh[2], defh[2], maxh[2], h[2], x[2], y[2], w[2];
     APTR state = lm->lm_Children->mlh_Head;
     Object *child, *o[2];
     (void)obj;
-    while (n < 2 && (child = NextObject(&state)) != NULL) {
+    while (all < 2 && (child = NextObject(&state)) != NULL) {
         ULONG shown = TRUE;
+        minh[all] = _minheight(child), defh[all] = _defheight(child), maxh[all] = _maxheight(child);
+        all++; /* MUI hands a layout hook the hidden children too, measured: they count for the height only */
         GetAttr(MUIA_ShowMe, child, &shown);
-        if (!shown) continue; /* MUI hands a layout hook the hidden children too */
+        if (!shown) continue;
         o[n] = child;
         minw[n] = _minwidth(child), defw[n] = _defwidth(child), maxw[n] = _maxwidth(child);
-        minh[n] = _minheight(child), defh[n] = _defheight(child), maxh[n] = _maxheight(child);
+        h[n] = defh[all - 1];
         n++;
     }
     if (lm->lm_Type == MUILM_MINMAX) {
-        int mn = 0, df = 0, mx = n > 0 ? maxw[0] : 0, mh = mui_aa_pair_h(n, AATB_GAP, maxh);
+        int mn = 0, df = 0, mx = n > 0 ? maxw[0] : 0, mh = mui_aa_pair_h(all, AATB_GAP, maxh);
         if (n > 0) mn = minw[0], df = defw[0];
         if (n == 2 && side) {
             mn += AATB_GAP + minw[1], df += AATB_GAP + defw[1], mx += AATB_GAP + maxw[1];
@@ -276,15 +278,15 @@ static ULONG aatb_pair(struct Hook* hook, Object* obj, struct MUI_LayoutMsg* lm)
         lm->lm_MinMax.MinWidth = (WORD)mn;
         lm->lm_MinMax.DefWidth = (WORD)df;
         lm->lm_MinMax.MaxWidth = (WORD)(mx > MUI_MAXMAX ? MUI_MAXMAX : mx);
-        lm->lm_MinMax.MinHeight = (WORD)mui_aa_pair_h(n, AATB_GAP, minh);
-        lm->lm_MinMax.DefHeight = (WORD)mui_aa_pair_h(n, AATB_GAP, defh);
+        lm->lm_MinMax.MinHeight = (WORD)mui_aa_pair_h(all, AATB_GAP, minh);
+        lm->lm_MinMax.DefHeight = (WORD)mui_aa_pair_h(all, AATB_GAP, defh);
         lm->lm_MinMax.MaxHeight = (WORD)(mh > MUI_MAXMAX ? MUI_MAXMAX : mh);
         return 0;
     }
     if (lm->lm_Type != MUILM_LAYOUT) return (ULONG)MUILM_UNKNOWN;
-    mui_aa_pair_place(n, side, AATB_GAP, lm->lm_Layout.Width, lm->lm_Layout.Height, minw, maxw, defh, x, y, w);
+    mui_aa_pair_place(n, side, AATB_GAP, lm->lm_Layout.Width, lm->lm_Layout.Height, minw, maxw, h, x, y, w);
     for (i = 0; i < n; i++) {
-        if (!MUI_Layout(o[i], x[i], y[i], w[i], defh[i], 0)) return FALSE;
+        if (!MUI_Layout(o[i], x[i], y[i], w[i], h[i], 0)) return FALSE;
     }
     return TRUE;
 }

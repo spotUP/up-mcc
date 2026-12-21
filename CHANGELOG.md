@@ -12,7 +12,10 @@
 - Inputs and lists in the Dark theme are a little lighter. They were almost black.
 - A checked UP-Button with the Toggle role shows its checkmark. Without an icon from the program it was a plain blue box.
 - A disabled UP-Button with the Toggle role still shows that it is checked: a grey box with the checkmark or icon, as UP-Checkmark does. It looked the same as an unchecked one.
-- The buttons of an UP-Thebar keep their height when the label moves from above or below the picture to beside it. They got lower. Picture and label are centred in that height.
+- The buttons of an UP-Thebar keep their height when the label moves from above or below the picture to beside it, and with only the picture or only the label shown. They got lower. What shows is centred in that height.
+- A list, a tree, an input or a text area that is active has no white line around it. MUI drew one. Inputs and text areas keep their own focus ring, a list shows its active row, and an UP-Thebar button with an image shows the keyboard focus in its edge.
+- An UP-Button with the Toggle role and a caption is a button that shows its caption, blue while checked. It was an empty check square, as were the toggle buttons of an UP-Thebar without images.
+- The heading of UP-Demo is whole when it opens one `CASE`. The left edge of its first letter was cut off.
 - New: `UPA_Panel_Button` makes an UP-Panel a button that holds other objects.
 
 ## v5.1.4 - 2026-12-20

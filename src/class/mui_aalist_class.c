@@ -1203,6 +1203,9 @@ __asm__(".text\n.even\n.globl _aalist_dispatch\n_aalist_dispatch:\n"
 
 static ULONG __attribute__((used)) aalist_dispatch_c(struct IClass* cl, Object* obj, Msg msg) {
     switch (msg->MethodID) {
+    case MUIM_GoActive: /* MUI's own white line around the active object: the active row shows it here */
+    case MUIM_GoInactive:
+        return TRUE;
     case OM_NEW:
         return aalist_new(cl, obj, (struct opSet*)msg);
     case OM_SET:

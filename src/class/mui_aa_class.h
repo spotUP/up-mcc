@@ -135,6 +135,10 @@ static inline void aa_theme_bg(Object* obj, aa_bg* b, const uint32_t* tok, uint3
 #ifndef MUIA_Group_Forward
 #define MUIA_Group_Forward 0x80421422 /* V11, set only: FALSE keeps this OM_SET from the children */
 #endif
+#ifndef MUIM_GoActive /* undocumented in the MUI 3.8 headers: the object becomes, or stops being, the window's active object */
+#define MUIM_GoActive 0x8042491a
+#define MUIM_GoInactive 0x80422c0c
+#endif
 #ifndef MUIA_KnowsDisabled
 #define MUIA_KnowsDisabled 0x8042deef /* V20: the object shows its own disabled look, MUI lays no pattern over it */
 #endif

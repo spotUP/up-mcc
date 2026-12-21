@@ -66,13 +66,15 @@ int main(void) {
         static const int rminw[2] = {30, 24}, rmaxw[2] = {100, 24}, rh[2] = {11, 20};
         int px[2], py[2], pw[2];
         CHECK(mui_aa_pair_h(2, 1, ph) == 32 && mui_aa_pair_h(2, 1, rh) == 32);
-        CHECK(mui_aa_pair_h(1, 1, ph) == 20 && mui_aa_pair_h(1, 1, rh) == 11); /* one shown: its own height */
+        CHECK(mui_aa_pair_h(1, 1, ph) == 20 && mui_aa_pair_h(1, 1, rh) == 11); /* a button with one of them */
         mui_aa_pair_place(2, 0, 1, 40, 32, minw, maxw, ph, px, py, pw); /* below */
         CHECK(px[0] == 8 && py[0] == 0 && pw[0] == 24 && px[1] == 0 && py[1] == 21 && pw[1] == 40);
         mui_aa_pair_place(2, 1, 1, 65, 32, minw, maxw, ph, px, py, pw); /* right: both centred down, the label takes the rest */
         CHECK(px[0] == 0 && py[0] == 6 && pw[0] == 24 && px[1] == 25 && py[1] == 10 && pw[1] == 40);
         mui_aa_pair_place(2, 1, 1, 65, 32, rminw, rmaxw, rh, px, py, pw); /* left */
         CHECK(px[0] == 0 && py[0] == 10 && pw[0] == 40 && px[1] == 41 && py[1] == 6 && pw[1] == 24);
+        mui_aa_pair_place(1, 0, 1, 40, 32, rminw, rmaxw, rh, px, py, pw); /* the label alone in the height of both: centred down */
+        CHECK(px[0] == 0 && py[0] == 10 && pw[0] == 40);
     }
     if (fails == 0) printf("mui_thebar_brush_test: all passed\n");
     return fails != 0;

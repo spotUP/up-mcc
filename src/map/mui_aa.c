@@ -267,7 +267,7 @@ void mui_aa_pair_place(int n, int side, int sp, int bw, int bh, const int* minw,
         int room = !side ? bw : i + 1 < n ? bw - sp - minw[i + 1] : bw - pos;
         w[i] = room > maxw[i] ? maxw[i] : room < minw[i] ? minw[i] : room;
         x[i] = side ? pos : mui_aa_align_x(MUI_AA_ALIGN_CENTRE, bw, w[i]);
-        y[i] = side ? mui_aa_align_x(MUI_AA_ALIGN_CENTRE, bh, h[i]) : pos;
+        y[i] = side || n == 1 ? mui_aa_align_x(MUI_AA_ALIGN_CENTRE, bh, h[i]) : pos;
         pos += (side ? w[i] : h[i]) + sp;
     }
 }
