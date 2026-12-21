@@ -818,10 +818,10 @@ static int demo_body(int argc, char** argv) {
                         if (m[5] != NULL) DoMethod(m[5], MUIM_Notify, MUIA_Pressed, FALSE, (ULONG)d, 4, MUIM_TheBar_SetAttr, 13UL, MUIV_TheBar_Attr_Disabled, FALSE);
                         f = box(FALSE, box(TRUE, m[0], m[1], m[2], NULL, NULL, NULL), box(TRUE, m[3], m[4], m[5], NULL, NULL, NULL), NULL, NULL, NULL, NULL); /* two rows: six in one passed 800 wide */
                     }
-                    /* Two rows: the tree and the lists above, the bars and their buttons below. In one row with the bars the minimum widths
-                     * summed past the window's 70% screen width, so the window opened at its minimum and the tree got its 60 pixel minimum
-                     * (labels cut). On its own row the tree shares the bar row's width with the lists only. */
-                    a = box(FALSE, box(TRUE, a, b, NULL, NULL, NULL, NULL), box(TRUE, c, d, e, f, NULL, NULL), NULL, NULL, NULL, NULL);
+                    /* The tree and the lists, the two bars, then their buttons, each on a row of its own. The bars and buttons in one row
+                     * needed 858 pixels on OpenMUI and 1288 on MUI 5, more than the window's 70% screen width: MUI 5 then opened the window
+                     * too narrow with a scrollbar of its own. */
+                    a = box(FALSE, box(TRUE, a, b, NULL, NULL, NULL, NULL), box(TRUE, c, d, NULL, NULL, NULL, NULL), e, f, NULL, NULL);
                     b = c = d = e = f = NULL;
                 } else if (mode == 20) { /* the same URL at each error correction level (denser from L to H), then a version 40 symbol */
                     for (i = 0; i < (int)sizeof g_qr_long - 1; i++) {
