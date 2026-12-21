@@ -339,6 +339,9 @@ typedef struct mui_btn_box {
     uint32_t h_fixed; /* always 1 today: a button never grows taller than its contents */
 } mui_btn_box_t;
 void mui_aabtn_minmax(uint32_t content_w, uint32_t content_h, uint32_t fixed_w, uint32_t fixed_h, uint32_t toggle, mui_btn_box_t* out);
+/* Row 93: role TOGGLE with no caption is the AACheck square box; with a caption (a TheBar toggle, a labelled toggle) it is a button
+ * with caption whose checked state shows as the SELECTED face. 1 = draw and size as the checkbox. caption NULL = none. */
+int mui_aabtn_is_check(int role, const char* caption);
 
 /* UP-Popstring / UP-Poplist popup state, pure (host test mui-pop-state). One popup window per object, created at the first open and
  * REUSED: it is never disposed while it may still be running its own notification (the UP-Cycle crash on the second click came from
