@@ -153,7 +153,7 @@ long mui_aa_slider_value_at(int w, int x, long lo, long hi);
 /* Paint plan of an update draw (box-relative ops, painted in order). Op 0 is ALWAYS the erase of the full box to the parent
  * background (MADF_DRAWUPDATE does not repaint it, so without it every earlier fill stays visible), then the TRACK pill, then the
  * ACCENT fill pill when the fill is wider than 0. There is no knob op. Returns the op count (max MUI_AA_SLIDER_OPS). */
-enum { MUI_AA_SLIDER_ERASE, MUI_AA_SLIDER_TRACK, MUI_AA_SLIDER_FILL };
+enum { MUI_AA_SLIDER_ERASE, MUI_AA_SLIDER_TRACK, MUI_AA_SLIDER_FILL, MUI_AA_SLIDER_MARK };
 typedef struct mui_aa_slider_op_t {
     int kind, x, y, w, h, radius;
     uint32_t rgb;
@@ -165,6 +165,13 @@ int mui_aa_slider_plan(const uint32_t* token, const up_slider_t* m, int state, i
 int mui_aa_slider_update_plan(const uint32_t* token, const up_slider_t* m, int state, int w, int h, int prev_fw, long value, long lo, long hi,
                               mui_aa_slider_op_t* out);
 uint32_t mui_aa_slider_partial_count(void);
+/* UPA_Slider_Marks: copy n permille positions into dst (UP_SLIDER_MARKS_MAX entries), values past 1000 as 1000. Returns how many are
+ * kept: 0 for a NULL src or n <= 0. */
+int mui_aa_slider_marks_copy(uint16_t* dst, const uint16_t* src, long n);
+/* One tick, painted after the pills of either plan: 2 px wide, its left edge where the fill of that value ends, moved in at the right
+ * end; a little higher than the track on both sides, inside the box. TEXT, disabled TEXT_MUTED (the disabled fill is TEXT_DISABLED).
+ * Returns 0 when the box is too narrow, else 1. */
+int mui_aa_slider_mark(const uint32_t* token, const up_slider_t* m, int aspect_q8, int state, int w, int h, int permille, mui_aa_slider_op_t* out);
 /* AAProgress: filled pixels of a bar of width w for value of max (clamped, max <= 0 gives 0). */
 int mui_aa_progress_fill_w(int w, long value, long max);
 /* Calls of the slider/progress maths above: the sentinel that the classes (and not a copy) run it. */

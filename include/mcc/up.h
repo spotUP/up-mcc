@@ -115,6 +115,11 @@ enum { UPV_Text_Align_Left, UPV_Text_Align_Centre, UPV_Text_Align_Right };
 #define UPA_Progress_Value UP_TAG(UP_CLS_PROGRESS, 0x01) /* ISG LONG: filled part */
 #define UPA_Progress_Max UP_TAG(UP_CLS_PROGRESS, 0x02)   /* ISG LONG: value that fills the bar */
 #define UPA_Progress_FillHeight UP_TAG(UP_CLS_PROGRESS, 0x03) /* I BOOL grow to the height of the row, track centred, the erase covers the whole box */
+/* UP-Slider tick marks, for example chapters on a seek bar. The array is copied, so it may change after the call. Give both tags in one
+ * tag list: one without the other clears the ticks, as does a count of 0 or a NULL array. */
+#define UPA_Slider_Marks UP_TAG(UP_CLS_PROGRESS, 0x10)     /* IS const UWORD*: positions in permille of the track (0..1000), in any order */
+#define UPA_Slider_MarkCount UP_TAG(UP_CLS_PROGRESS, 0x11) /* IS LONG: entries in UPA_Slider_Marks; those past UP_SLIDER_MARKS_MAX are ignored */
+#define UP_SLIDER_MARKS_MAX 64
 
 /* UP-Checkmark: MUIA_Selected (ISG BOOL, notifies) is the checked value, as for MUIC_Checkmark */
 #define UPA_Checkmark_Label UP_TAG(UP_CLS_CHECKMARK, 0x01) /* I STRPTR text right of the box; must outlive the object; absent = box only */
