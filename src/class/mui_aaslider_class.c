@@ -30,6 +30,8 @@ typedef struct aaslider_data {
     int shown; /* MUIM_Show seen, MUIM_Hide not yet (AA_SHOWN_CASES); outside aa_ctx, whose ABI 2 layout is frozen */
     struct MUI_EventHandlerNode ehn;
     aatip_slot tip; /* I731 */
+    uint16_t marks[UP_SLIDER_MARKS_MAX]; /* UPA_Slider_Marks */
+    int mark_n;
 } aaslider_data;
 
 typedef struct aaprogress_data {
@@ -75,6 +77,10 @@ static ULONG aaslider_setup(struct IClass* cl, Object* obj, Msg msg) {
         aa_hold(&d->aa, fill);
     }
     aa_hold(&d->aa, d->aa.tok[SEL_GUI_TOKEN_FOCUS_RING]);
+    if (d->mark_n > 0) { /* a slider without ticks takes no pens for them */
+        aa_hold(&d->aa, d->aa.tok[SEL_GUI_TOKEN_TEXT]);
+        aa_hold(&d->aa, d->aa.tok[SEL_GUI_TOKEN_TEXT_MUTED]);
+    }
     d->ehn.ehn_Priority = 0;
     d->ehn.ehn_Flags = 0;
     d->ehn.ehn_Object = obj;
@@ -111,8 +117,8 @@ static ULONG aaslider_draw(struct IClass* cl, Object* obj, struct MUIP_Draw* msg
     struct RastPort* rp;
     ULONG active = 0;
     long lo, hi, val;
-    int l, t, w, h, i, n;
-    mui_aa_slider_op_t ops[MUI_AA_SLIDER_OPS];
+    int l, t, w, h, i, n, st;
+    mui_aa_slider_op_t ops[MUI_AA_SLIDER_OPS], mark;
     DoSuperMethodA(cl, obj, (Msg)msg);
     if (!(msg->flags & (MADF_DRAWOBJECT | MADF_DRAWUPDATE))) {
         return 0;
@@ -123,25 +129,29 @@ static ULONG aaslider_draw(struct IClass* cl, Object* obj, struct MUIP_Draw* msg
     w = _mwidth(obj);
     h = _mheight(obj);
     aaslider_range(obj, &lo, &hi, &val);
-    {
-        int st = aaslider_state(obj, d);
-        /* I739: a value change alone (MADF_DRAWUPDATE, same box and state) paints only the pills, never the box erase */
-        if (!(msg->flags & MADF_DRAWOBJECT) && d->drawn_fw >= 0 && d->drawn_w == w && d->drawn_h == h && d->drawn_state == st) {
-            n = mui_aa_slider_update_plan(d->aa.tok, &d->m, st, w, h, d->drawn_fw, val, lo, hi, ops);
-        } else {
-            n = mui_aa_slider_plan(d->aa.tok, &d->m, st, w, h, val, lo, hi, ops);
-        }
-        d->drawn_fw = mui_aa_slider_fill_w(w, val, lo, hi);
-        d->drawn_w = w;
-        d->drawn_h = h;
-        d->drawn_state = st;
+    st = aaslider_state(obj, d);
+    /* I739: a value change alone (MADF_DRAWUPDATE, same box and state) paints only the pills, never the box erase */
+    if (!(msg->flags & MADF_DRAWOBJECT) && d->drawn_fw >= 0 && d->drawn_w == w && d->drawn_h == h && d->drawn_state == st) {
+        n = mui_aa_slider_update_plan(d->aa.tok, &d->m, st, w, h, d->drawn_fw, val, lo, hi, ops);
+    } else {
+        n = mui_aa_slider_plan(d->aa.tok, &d->m, st, w, h, val, lo, hi, ops);
     }
+    d->drawn_fw = mui_aa_slider_fill_w(w, val, lo, hi);
+    d->drawn_w = w;
+    d->drawn_h = h;
+    d->drawn_state = st;
     for (i = 0; i < n; i++) {
         if (ops[i].kind == MUI_AA_SLIDER_ERASE) {
             /* the parent background, as the super class paints it on a full draw */
             aa_erase(&d->aa, obj, l, t, w, h);
         } else {
             aa_round_fill(&d->aa, rp, l + ops[i].x, t + ops[i].y, ops[i].w, ops[i].h, ops[i].radius, ops[i].rgb);
+        }
+    }
+    /* The pills just painted cover the ticks, so all ticks follow them. With no pills (n 0) the ticks are still on screen. */
+    for (i = 0; n > 0 && i < d->mark_n; i++) {
+        if (mui_aa_slider_mark(d->aa.tok, &d->m, d->aa.aspect_q8, st, w, h, d->marks[i], &mark)) {
+            aa_round_fill(&d->aa, rp, l + mark.x, t + mark.y, mark.w, mark.h, mark.radius, mark.rgb);
         }
     }
     if (aa_live(obj)) {
@@ -151,6 +161,21 @@ static ULONG aaslider_draw(struct IClass* cl, Object* obj, struct MUIP_Draw* msg
         }
     }
     return 0;
+}
+
+/* UPA_Slider_Marks and UPA_Slider_MarkCount of OM_NEW and OM_SET. Old ticks stand above and below the track, so only the full draw with
+ * its box erase takes them away. */
+static void aaslider_marks(struct IClass* cl, Object* obj, struct TagItem* tags) {
+    aaslider_data* d = INST_DATA(cl, obj);
+    if (FindTagItem(UPA_Slider_Marks, tags) == NULL && FindTagItem(UPA_Slider_MarkCount, tags) == NULL) {
+        return;
+    }
+    d->mark_n = mui_aa_slider_marks_copy(d->marks, (const uint16_t*)GetTagData(UPA_Slider_Marks, 0, tags),
+                                         (LONG)GetTagData(UPA_Slider_MarkCount, 0, tags));
+    d->drawn_fw = -1; /* also when no redraw follows here: the next draw is a full one */
+    if (d->shown && aa_live(obj)) {
+        aa_redraw(obj, MADF_DRAWOBJECT);
+    }
 }
 
 static void aaslider_move_to(Object* obj, int mouse_x) {
@@ -215,11 +240,15 @@ static ULONG __attribute__((used)) aaslider_dispatch_c(struct IClass* cl, Object
     switch (msg->MethodID) {
     case OM_NEW:
         if ((obj = (Object*)aatip_super_set(cl, obj, (struct opSet*)msg, offsetof(aaslider_data, tip))) != NULL) {
+            aaslider_marks(cl, obj, ((struct opSet*)msg)->ops_AttrList);
             SetAttrs(obj, MUIA_KnowsDisabled, TRUE, TAG_DONE); /* aaslider_draw shows the disabled state */
         }
         return (ULONG)obj;
-    case OM_SET:
-        return aatip_super_set(cl, obj, (struct opSet*)msg, offsetof(aaslider_data, tip));
+    case OM_SET: {
+        ULONG r = aatip_super_set(cl, obj, (struct opSet*)msg, offsetof(aaslider_data, tip));
+        aaslider_marks(cl, obj, ((struct opSet*)msg)->ops_AttrList);
+        return r;
+    }
     case OM_GET:
         if (aatip_get((struct opGet*)msg, &((aaslider_data*)INST_DATA(cl, obj))->tip)) {
             return TRUE;

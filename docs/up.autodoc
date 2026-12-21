@@ -122,10 +122,48 @@
 *       UP-Slider.mcc -- MUI class, themed horizontal slider
 *
 *   FUNCTION
-*       The class has no UPA_ attributes of its own: it is driven by the standard MUI numeric attributes MUIA_Numeric_Min, MUIA_Numeric_Max and MUIA_Numeric_Value (and MUIA_FixWidth). Create it with MUI_NewObject("UP-Slider.mcc", ...) or UP_NewSlider.
+*       It is driven by the standard MUI numeric attributes MUIA_Numeric_Min, MUIA_Numeric_Max and MUIA_Numeric_Value (and MUIA_FixWidth). UPA_Slider_Marks and UPA_Slider_MarkCount add tick marks. Create it with MUI_NewObject("UP-Slider.mcc", ...) or UP_NewSlider.
 *
 *   SEE ALSO
-*       <mcc/up.h>, UP_NewSlider
+*       <mcc/up.h>, UP_NewSlider, UPA_Slider_Marks, UPA_Slider_MarkCount
+*
+******/
+
+/****** UP-Slider.mcc/UPA_Slider_Marks ******
+*
+*   NAME
+*       UPA_Slider_Marks -- attribute of UP-Slider.mcc
+*
+*   FUNCTION
+*       const UWORD* positions of the tick marks in permille of the track (0..1000), in any order, for example the chapters on a seek bar. The array is copied, at most UP_SLIDER_MARKS_MAX (64) entries. Set it together with UPA_Slider_MarkCount in one tag list; one without the other clears the ticks, as does NULL.
+*
+*   INPUTS
+*       UPA_Slider_Marks - access IS. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Slider.mcc, UPA_Slider_MarkCount
+*
+******/
+
+/****** UP-Slider.mcc/UPA_Slider_MarkCount ******
+*
+*   NAME
+*       UPA_Slider_MarkCount -- attribute of UP-Slider.mcc
+*
+*   FUNCTION
+*       LONG entries in UPA_Slider_Marks; 0 clears the ticks, and entries past UP_SLIDER_MARKS_MAX (64) are ignored.
+*
+*   INPUTS
+*       UPA_Slider_MarkCount - access IS. Tag value from <mcc/up.h>.
+*
+*   RESULT
+*       Read with GetAttr/get(), set with SetAttrs/set() or in the MUI_NewObject tag list, as the access letters allow (I = initial, S = set, G = get).
+*
+*   SEE ALSO
+*       <mcc/up.h>, UP-Slider.mcc, UPA_Slider_Marks
 *
 ******/
 

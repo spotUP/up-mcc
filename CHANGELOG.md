@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- New: `UPA_Slider_Marks` and `UPA_Slider_MarkCount` put tick marks on an UP-Slider, for example the chapters on a seek bar. A slider without marks looks the same as before.
+
 ## v5.1.5 - 2026-12-21
 
 - Icons in buttons and list rows follow the size of the font. They followed the height of the screen alone, so a small font on a large screen stood next to icons twice its size. The height of the controls is the same.

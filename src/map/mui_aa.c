@@ -501,6 +501,34 @@ int mui_aa_slider_update_plan(const uint32_t* token, const up_slider_t* m, int s
     return n;
 }
 
+int mui_aa_slider_marks_copy(uint16_t* dst, const uint16_t* src, long n) {
+    int i;
+    if (src == NULL || n <= 0) {
+        return 0;
+    }
+    n = n > UP_SLIDER_MARKS_MAX ? UP_SLIDER_MARKS_MAX : n;
+    for (i = 0; i < n; i++) {
+        dst[i] = src[i] > 1000 ? 1000 : src[i];
+    }
+    return (int)n;
+}
+
+int mui_aa_slider_mark(const uint32_t* token, const up_slider_t* m, int aspect_q8, int state, int w, int h, int permille, mui_aa_slider_op_t* out) {
+    int ty = (h - m->track_h) / 2, over = up_rows(2, aspect_q8), x = mui_aa_slider_fill_w(w, permille, 0, 1000);
+    if (w <= 2) {
+        return 0;
+    }
+    over = ty < 0 ? 0 : over > ty ? ty : over;
+    out->kind = MUI_AA_SLIDER_MARK;
+    out->x = x > w - 2 ? w - 2 : x;
+    out->y = ty - over;
+    out->w = 2;
+    out->h = m->track_h + 2 * over;
+    out->radius = 0;
+    out->rgb = token[state == MUI_AA_DISABLED ? SEL_GUI_TOKEN_TEXT_MUTED : SEL_GUI_TOKEN_TEXT];
+    return 1;
+}
+
 int mui_aa_progress_fill_w(int w, long value, long max) {
     g_slider_calls++;
     if (max <= 0 || w <= 0 || value <= 0) {
