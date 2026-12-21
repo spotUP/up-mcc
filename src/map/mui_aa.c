@@ -257,6 +257,21 @@ int mui_aa_align_x(int align, int w, int cw) {
     return x > 0 ? x : 0;
 }
 
+int mui_aa_pair_h(int n, int sp, const int* h) {
+    return n == 2 ? h[0] + sp + h[1] : n == 1 ? h[0] : 0;
+}
+
+void mui_aa_pair_place(int n, int side, int sp, int bw, int bh, const int* minw, const int* maxw, const int* h, int* x, int* y, int* w) {
+    int i, pos = 0;
+    for (i = 0; i < n; i++) {
+        int room = !side ? bw : i + 1 < n ? bw - sp - minw[i + 1] : bw - pos;
+        w[i] = room > maxw[i] ? maxw[i] : room < minw[i] ? minw[i] : room;
+        x[i] = side ? pos : mui_aa_align_x(MUI_AA_ALIGN_CENTRE, bw, w[i]);
+        y[i] = side ? mui_aa_align_x(MUI_AA_ALIGN_CENTRE, bh, h[i]) : pos;
+        pos += (side ? w[i] : h[i]) + sp;
+    }
+}
+
 int mui_aa_btn_content_x(int align, int w, int cw, int pad_x) {
     return pad_x + mui_aa_align_x(align, w - 2 * pad_x, cw);
 }

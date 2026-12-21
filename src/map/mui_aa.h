@@ -95,6 +95,12 @@ int mui_aa_tone_font_px(int tone, int base_px, int aspect_q8);
 int mui_aa_tone_font_fits(int aspect_q8, int own, int base_w, int font_w);
 /* Left edge of content of width cw in a box of width w for an alignment (never left of 0). */
 int mui_aa_align_x(int align, int w, int cw);
+/* The picture and label of an UP-Thebar button (n = 1 or 2 shown, in their order, heights h). The height is that of both stacked with gap
+ * sp between them, also when they stand side by side, so a button keeps its height when the label moves. */
+int mui_aa_pair_h(int n, int sp, const int* h);
+/* Places them in a bw x bh box: stacked from the top and centred across, or side by side and each centred down. An item is as wide as
+ * maxw allows; side by side the first leaves the second its minw. */
+void mui_aa_pair_place(int n, int side, int sp, int bw, int bh, const int* minw, const int* maxw, const int* h, int* x, int* y, int* w);
 /* I667b4: left edge of a button's icon+caption content of width cw in a button of width w: the alignment inside the box inset by
  * pad_x on both sides (mui_aa_align_x); centre = (w - cw) / 2, left = pad_x, right = w - cw - pad_x. */
 int mui_aa_btn_content_x(int align, int w, int cw, int pad_x);

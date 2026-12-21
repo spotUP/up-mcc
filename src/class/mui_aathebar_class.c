@@ -59,7 +59,10 @@ typedef struct aatb_ent {
     struct MUI_RawimageData* raw[3]; /* owned pixels, the Rawimage keeps the pointer */
 } aatb_ent;
 
+#define AATB_GAP 1 /* between picture and label */
+
 typedef struct aatb_data {
+    struct Hook hook; /* aatb_pair, the layout of every button's grp; h_Data is this struct */
     aatb_ent* e;
     LONG n, cap;
     ULONG view, labelpos;
@@ -244,6 +247,48 @@ static void aatb_free(aatb_ent* e) {
     }
 }
 
+/* Layout hook of a button's grp: the shown ones of picture and label, stacked or side by side by LabelPos, at one height for all. */
+static ULONG aatb_pair(struct Hook* hook, Object* obj, struct MUI_LayoutMsg* lm) {
+    const aatb_data* d = hook->h_Data;
+    int side = d->labelpos >= MUIV_TheBar_LabelPos_Right, n = 0, i;
+    int minw[2], defw[2], maxw[2], minh[2], defh[2], maxh[2], x[2], y[2], w[2];
+    APTR state = lm->lm_Children->mlh_Head;
+    Object *child, *o[2];
+    (void)obj;
+    while (n < 2 && (child = NextObject(&state)) != NULL) {
+        ULONG shown = TRUE;
+        GetAttr(MUIA_ShowMe, child, &shown);
+        if (!shown) continue; /* MUI hands a layout hook the hidden children too */
+        o[n] = child;
+        minw[n] = _minwidth(child), defw[n] = _defwidth(child), maxw[n] = _maxwidth(child);
+        minh[n] = _minheight(child), defh[n] = _defheight(child), maxh[n] = _maxheight(child);
+        n++;
+    }
+    if (lm->lm_Type == MUILM_MINMAX) {
+        int mn = 0, df = 0, mx = n > 0 ? maxw[0] : 0, mh = mui_aa_pair_h(n, AATB_GAP, maxh);
+        if (n > 0) mn = minw[0], df = defw[0];
+        if (n == 2 && side) {
+            mn += AATB_GAP + minw[1], df += AATB_GAP + defw[1], mx += AATB_GAP + maxw[1];
+        } else if (n == 2) {
+            mn = minw[1] > mn ? minw[1] : mn, df = defw[1] > df ? defw[1] : df, mx = maxw[1] < mx ? maxw[1] : mx;
+        }
+        if (mx < mn) mx = mn;
+        lm->lm_MinMax.MinWidth = (WORD)mn;
+        lm->lm_MinMax.DefWidth = (WORD)df;
+        lm->lm_MinMax.MaxWidth = (WORD)(mx > MUI_MAXMAX ? MUI_MAXMAX : mx);
+        lm->lm_MinMax.MinHeight = (WORD)mui_aa_pair_h(n, AATB_GAP, minh);
+        lm->lm_MinMax.DefHeight = (WORD)mui_aa_pair_h(n, AATB_GAP, defh);
+        lm->lm_MinMax.MaxHeight = (WORD)(mh > MUI_MAXMAX ? MUI_MAXMAX : mh);
+        return 0;
+    }
+    if (lm->lm_Type != MUILM_LAYOUT) return (ULONG)MUILM_UNKNOWN;
+    mui_aa_pair_place(n, side, AATB_GAP, lm->lm_Layout.Width, lm->lm_Layout.Height, minw, maxw, defh, x, y, w);
+    for (i = 0; i < n; i++) {
+        if (!MUI_Layout(o[i], x[i], y[i], w[i], defh[i], 0)) return FALSE;
+    }
+    return TRUE;
+}
+
 /* Shows image and label by the view mode and puts the label at LabelPos; live wraps the change. */
 static void aatb_layout(const aatb_data* d, aatb_ent* e, int live) {
     int si, sl, first = d->labelpos == MUIV_TheBar_LabelPos_Top || d->labelpos == MUIV_TheBar_LabelPos_Left;
@@ -251,7 +296,6 @@ static void aatb_layout(const aatb_data* d, aatb_ent* e, int live) {
     si = d->view != MUIV_TheBar_ViewMode_Text || e->lab == NULL;
     sl = e->lab != NULL && d->view != MUIV_TheBar_ViewMode_Gfx;
     if (live) DoMethod(e->grp, MUIM_Group_InitChange);
-    SetAttrs(e->grp, MUIA_Group_Columns, d->labelpos >= MUIV_TheBar_LabelPos_Right && si && sl ? 2 : 1, TAG_DONE);
     SetAttrs(e->img, MUIA_ShowMe, si, TAG_DONE);
     if (e->lab != NULL) {
         SetAttrs(e->lab, MUIA_ShowMe, sl, TAG_DONE);
@@ -310,7 +354,7 @@ static Object* aatb_button(const aatb_data* d, const struct MUIS_TheBar_Button* 
     if (fl & MUIV_TheBar_ButtonFlag_Toggle) mode = MUIV_InputMode_Toggle;
     if (fl & MUIV_TheBar_ButtonFlag_Immediate) mode = MUIV_InputMode_Immediate;
     if (fl & MUIV_TheBar_ButtonFlag_NoClick) mode = MUIV_InputMode_None;
-    e->grp = MUI_NewObject((char*)MUIC_Group, MUIA_Group_Spacing, 1, MUIA_Group_Columns, 1, MUIA_KnowsDisabled, TRUE, MUIA_Group_Child, (ULONG)e->img,
+    e->grp = MUI_NewObject((char*)MUIC_Group, MUIA_Group_LayoutHook, (ULONG)&d->hook, MUIA_KnowsDisabled, TRUE, MUIA_Group_Child, (ULONG)e->img,
                            e->lab != NULL ? MUIA_Group_Child : TAG_IGNORE, (ULONG)e->lab, TAG_DONE);
     if (e->grp == NULL) {
         MUI_DisposeObject(e->img);
@@ -539,6 +583,9 @@ static ULONG aatb_new(struct IClass* cl, Object* obj, struct opSet* msg) {
     }
     d = INST_DATA(cl, obj);
     memset(d, 0, sizeof *d);
+    d->hook.h_Entry = (__typeof__(d->hook.h_Entry))(void (*)(void))HookEntry;
+    d->hook.h_SubEntry = (__typeof__(d->hook.h_SubEntry))(void (*)(void))aatb_pair;
+    d->hook.h_Data = d;
     d->view = GetTagData(MUIA_TheBar_ViewMode, MUIV_TheBar_ViewMode_TextGfx, tags);
     d->labelpos = GetTagData(MUIA_TheBar_LabelPos, MUIV_TheBar_LabelPos_Bottom, tags);
     d->drawer = (STRPTR)(uintptr_t)GetTagData(MUIA_TheBar_PicsDrawer, 0, tags);

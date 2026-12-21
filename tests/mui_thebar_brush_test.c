@@ -61,6 +61,19 @@ int main(void) {
     CHECK(mui_aa_strip_cell(50, 16, 3, 0, -1, -1, 2, &x, &y, &w, &h) == 1 && x == 34 && y == 0 && w == 16 && h == 16);
     CHECK(mui_aa_strip_cell(50, 16, 3, 0, 1, 1, 3, &x, &y, &w, &h) == 0);
     CHECK(mui_aa_strip_cell(20, 41, 2, 2, 0, 1, 3, &x, &y, &w, &h) == 1 && x == 10 && y == 21 && w == 10 && h == 20);
+    { /* a 24x20 picture and a label 30..100 wide, 11 high, gap 1: 32 high in every label position */
+        static const int minw[2] = {24, 30}, maxw[2] = {24, 100}, ph[2] = {20, 11};
+        static const int rminw[2] = {30, 24}, rmaxw[2] = {100, 24}, rh[2] = {11, 20};
+        int px[2], py[2], pw[2];
+        CHECK(mui_aa_pair_h(2, 1, ph) == 32 && mui_aa_pair_h(2, 1, rh) == 32);
+        CHECK(mui_aa_pair_h(1, 1, ph) == 20 && mui_aa_pair_h(1, 1, rh) == 11); /* one shown: its own height */
+        mui_aa_pair_place(2, 0, 1, 40, 32, minw, maxw, ph, px, py, pw); /* below */
+        CHECK(px[0] == 8 && py[0] == 0 && pw[0] == 24 && px[1] == 0 && py[1] == 21 && pw[1] == 40);
+        mui_aa_pair_place(2, 1, 1, 65, 32, minw, maxw, ph, px, py, pw); /* right: both centred down, the label takes the rest */
+        CHECK(px[0] == 0 && py[0] == 6 && pw[0] == 24 && px[1] == 25 && py[1] == 10 && pw[1] == 40);
+        mui_aa_pair_place(2, 1, 1, 65, 32, rminw, rmaxw, rh, px, py, pw); /* left */
+        CHECK(px[0] == 0 && py[0] == 10 && pw[0] == 40 && px[1] == 41 && py[1] == 6 && pw[1] == 24);
+    }
     if (fails == 0) printf("mui_thebar_brush_test: all passed\n");
     return fails != 0;
 }
