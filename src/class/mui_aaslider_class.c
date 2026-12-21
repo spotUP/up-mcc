@@ -214,6 +214,10 @@ __asm__(".section .text._aaslider_dispatch,\"ax\"\n.even\n.globl _aaslider_dispa
 static ULONG __attribute__((used)) aaslider_dispatch_c(struct IClass* cl, Object* obj, Msg msg) {
     switch (msg->MethodID) {
     case OM_NEW:
+        if ((obj = (Object*)aatip_super_set(cl, obj, (struct opSet*)msg, offsetof(aaslider_data, tip))) != NULL) {
+            SetAttrs(obj, MUIA_KnowsDisabled, TRUE, TAG_DONE); /* aaslider_draw shows the disabled state */
+        }
+        return (ULONG)obj;
     case OM_SET:
         return aatip_super_set(cl, obj, (struct opSet*)msg, offsetof(aaslider_data, tip));
     case OM_GET:

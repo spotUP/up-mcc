@@ -334,6 +334,7 @@ static ULONG aabtn_new(struct IClass* cl, Object* obj, struct opSet* msg) {
     if (obj == NULL) {
         return 0;
     }
+    SetAttrs(obj, MUIA_KnowsDisabled, TRUE, TAG_DONE); /* aabtn_draw shows the disabled state */
     d = INST_DATA(cl, obj);
     strncpy(d->caption, caption, sizeof d->caption - 1);
     strncpy(d->widest, widest != NULL ? widest : caption, sizeof d->widest - 1);

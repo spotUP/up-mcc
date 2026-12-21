@@ -474,6 +474,7 @@ static ULONG aamenu_new(struct IClass* cl, Object* obj, struct opSet* msg) {
         }
         return 0; /* the group disposed the button */
     }
+    SetAttrs(obj, MUIA_KnowsDisabled, TRUE, TAG_DONE); /* the UP-Button child shows it */
     d = INST_DATA(cl, obj);
     memset(d, 0, sizeof *d);
     d->cl = cl; /* the popup key handler class: UP-Menu, UP-Popmenu or UP-Menudisplay */

@@ -174,6 +174,7 @@ static ULONG aaradio_new(struct IClass* cl, Object* obj, struct opSet* msg) {
     if (obj == NULL) {
         return 0;
     }
+    SetAttrs(obj, MUIA_KnowsDisabled, TRUE, TAG_DONE); /* aaradio_draw shows the disabled state */
     d = INST_DATA(cl, obj);
     memset(d, 0, sizeof *d);
     d->entries = te != NULL ? (const char* const*)(uintptr_t)te->ti_Data : NULL;

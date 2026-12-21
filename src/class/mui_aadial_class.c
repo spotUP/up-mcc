@@ -251,6 +251,11 @@ __asm__(".section .text._aaknob_dispatch,\"ax\"\n.even\n.globl _aaknob_dispatch\
 static ULONG __attribute__((used)) aaknob_dispatch_c(struct IClass* cl, Object* obj, Msg msg) {
     switch (msg->MethodID) {
     AA_SHOWN_CASES(aaknob_data)
+    case OM_NEW:
+        if ((obj = (Object*)DoSuperMethodA(cl, obj, msg)) != NULL) {
+            SetAttrs(obj, MUIA_KnowsDisabled, TRUE, TAG_DONE); /* aaknob_draw shows the disabled state */
+        }
+        return (ULONG)obj;
     case MUIM_Setup:
         return aaknob_setup(cl, obj, msg);
     case MUIM_Cleanup:
@@ -356,6 +361,7 @@ static ULONG aalevel_new(struct IClass* cl, Object* obj, struct opSet* msg) {
     if (obj == NULL) {
         return 0;
     }
+    SetAttrs(obj, MUIA_KnowsDisabled, TRUE, TAG_DONE); /* aalevel_draw shows the disabled state */
     d = INST_DATA(cl, obj);
     memset(d, 0, sizeof *d);
     d->label = (const char*)(uintptr_t)GetTagData(MUIA_Levelmeter_Label, 0, msg->ops_AttrList);
