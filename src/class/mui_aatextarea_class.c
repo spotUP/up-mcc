@@ -1924,6 +1924,7 @@ static ULONG __attribute__((used)) ta_dispatch_c(struct IClass* cl, Object* obj,
     switch (msg->MethodID) {
     case MUIM_GoActive: /* MUI's own white line around the active object: the text area draws its own ring */
     case MUIM_GoInactive:
+    case AA_MUIM_ActiveBorder:
         return TRUE;
     case OM_NEW:
         return ta_new(cl, obj, (struct opSet*)msg);

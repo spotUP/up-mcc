@@ -675,6 +675,9 @@ static ULONG __attribute__((used)) aapanel_dispatch_c(struct IClass* cl, Object*
         aa_redraw(obj, MADF_DRAWOBJECT);
         return TRUE;
     }
+    case AA_MUIM_ActiveBorder:
+        if (((aapanel_data*)INST_DATA(cl, obj))->button) return TRUE;
+        break;
     case UPM_Theme_Face: {
         aapanel_data* d = INST_DATA(cl, obj);
         const uint32_t* tok = mui_theme_obj_tokens(obj);

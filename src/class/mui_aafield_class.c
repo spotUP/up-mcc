@@ -1328,6 +1328,7 @@ static ULONG __attribute__((used)) aafield_dispatch_c(struct IClass* cl, Object*
     switch (msg->MethodID) {
     case MUIM_GoActive: /* MUI's own white line around the active object: the field draws its own ring */
     case MUIM_GoInactive:
+    case AA_MUIM_ActiveBorder:
         return TRUE;
     case OM_NEW:
         return aafield_new(cl, obj, (struct opSet*)msg);

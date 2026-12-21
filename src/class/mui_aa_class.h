@@ -139,6 +139,7 @@ static inline void aa_theme_bg(Object* obj, aa_bg* b, const uint32_t* tok, uint3
 #define MUIM_GoActive 0x8042491a
 #define MUIM_GoInactive 0x80422c0c
 #endif
+#define AA_MUIM_ActiveBorder 0x8042370a /* no public name; MUI 5 sends it to the active object after a parent's full redraw, Area draws its border then */
 #ifndef MUIA_KnowsDisabled
 #define MUIA_KnowsDisabled 0x8042deef /* V20: the object shows its own disabled look, MUI lays no pattern over it */
 #endif
