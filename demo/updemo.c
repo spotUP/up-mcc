@@ -1114,7 +1114,9 @@ static int demo_body(int argc, char** argv) {
                     a = obj[atoi(argv[3])];
                     b = c = d = e = f = NULL;
                 }
-                root = MUI_NewObject((char*)"UP-Panel.mcc", UPA_Panel_Role, (ULONG)UPV_Panel_Role_Panel, MUIA_Group_Child, (ULONG)label("UP-Demo case", UPV_Text_Tone_Heading),
+                /* the title row goes inside the Panel like the tiers: the Popup root below has no pad, so outside it the heading sat at x=0 */
+                root = MUI_NewObject((char*)"UP-Panel.mcc", UPA_Panel_Role, (ULONG)UPV_Panel_Role_Panel, MUIA_Group_Child, (ULONG)title_row(&quit_btn),
+                                     MUIA_Group_Child, (ULONG)label("UP-Demo case", UPV_Text_Tone_Heading),
                                      MUIA_Group_Child, (ULONG)box(TRUE, a, b, c, d, e, f), TAG_DONE);
                 for (i = 0; i < CLASS_COUNT; i++) { /* the app disposes only its tree: the samples left out go now, or their classes stay open */
                     if (obj[i] != a && obj[i] != b && obj[i] != c && obj[i] != d && obj[i] != e && obj[i] != f) {
@@ -1172,8 +1174,7 @@ static int demo_body(int argc, char** argv) {
             }
         }
         if (root != NULL) {
-            /* every CASE gets the title row too: the borderless window has no close gadget, and Esc alone was not found */
-            content = quit_btn != NULL ? root : box(FALSE, title_row(&quit_btn), root, NULL, NULL, NULL, NULL);
+            content = root; /* every root above starts with the title row: the borderless window has no close gadget */
             /* borderless like the other UP apps (UpRough ui_amiga.c shell window): an UP-Panel Popup root, no Intuition gadgets; it resizes from its grip */
             root = MUI_NewObject((char*)"UP-Panel.mcc", UPA_Panel_Role, (ULONG)UPV_Panel_Role_Surface, UPA_Panel_Popup, (ULONG)TRUE, UPA_Panel_SizeGrip, (ULONG)TRUE,
                                  MUIA_Group_Child, (ULONG)content, TAG_DONE);
