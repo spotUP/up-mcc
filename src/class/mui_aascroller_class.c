@@ -63,12 +63,14 @@ static ULONG aascroller_cleanup(struct IClass* cl, Object* obj, Msg msg) {
 
 static ULONG aascroller_askminmax(struct IClass* cl, Object* obj, struct MUIP_AskMinMax* msg) {
     aascroller_data* d = INST_DATA(cl, obj);
+    int min_h, def_h;
+    mui_aa_scroller_heights((int)(d->bar >> 16), &min_h, &def_h);
     DoSuperMethodA(cl, obj, (Msg)msg);
     msg->MinMaxInfo->MinWidth += (WORD)d->bar;
     msg->MinMaxInfo->DefWidth += (WORD)d->bar;
     msg->MinMaxInfo->MaxWidth += (WORD)d->bar;
-    msg->MinMaxInfo->MinHeight += d->bar >> 16;
-    msg->MinMaxInfo->DefHeight += d->bar >> 16;
+    msg->MinMaxInfo->MinHeight += min_h;
+    msg->MinMaxInfo->DefHeight += def_h;
     msg->MinMaxInfo->MaxHeight = MUI_MAXMAX;
     return 0;
 }

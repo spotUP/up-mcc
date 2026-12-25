@@ -540,7 +540,7 @@ void aa_setup(Object* obj, aa_ctx* c, const uint32_t* rgb, int n) {
     depth = (int)GetBitMapAttr(c->scr->RastPort.BitMap, BMA_DEPTH);
     /* I685e1: the screen's pixel shape from its DrawInfo (valid MUIM_Setup..MUIM_Cleanup, as this context); no display database call per object. */
     c->aspect_q8 = _dri(obj) != NULL ? up_pixel_aspect_q8((int)_dri(obj)->dri_Resolution.X, (int)_dri(obj)->dri_Resolution.Y) : 256;
-    if (!g_rtg_tried) {
+    if (!g_rtg_tried && depth >= 15) { /* only truecolour drawing uses them; opening Picasso96 runs its 68020 code, a Guru on a 68000 */
         g_rtg_tried = 1;
         g_p96 = OpenLibrary((CONST_STRPTR) "Picasso96API.library", 0);
         if (g_p96 == NULL) {

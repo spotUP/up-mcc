@@ -20,6 +20,17 @@ int main(void) {
     CHECK(mui_aa_scroller_press(&m, 200, 50, 0, 10, 8, &grab) == 0 && grab == -1);       /* everything fits: no thumb, nothing moves */
     /* dragging the held thumb to the track end reaches the last page */
     CHECK(mui_aa_scroller_first_at(&m, 200, 5, 200 - 20 + 5, 10, 100) == 90);
+    /* UP-Demo CASE 19 on 640x256: showing the bar of a list must not raise the minimum height the list has without it */
+    {
+        up_list_t l;
+        long min_rows, def_rows;
+        int min_h, def_h;
+        up_list_metrics(0, 512, &l);
+        mui_aa_list_rows(5, 0, 0, &min_rows, &def_rows);
+        mui_aa_scroller_heights(m.min_h, &min_h, &def_h);
+        CHECK(min_h <= 2 * l.pad_y + (int)min_rows * l.row_h);
+        CHECK(def_h == m.min_h); /* with room the bar still asks for its four thumbs */
+    }
     if (fails == 0) {
         printf("mui_aascroller_test: all passed\n");
     }

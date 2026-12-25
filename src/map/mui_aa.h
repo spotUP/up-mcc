@@ -242,6 +242,12 @@ uint32_t mui_aa_field_calls(void);
 /* I667i (design 3.5, AAScroller): the flat thumb-only scroll bar. Width 10 (tier S 6), thumb radius 4 (S 2), thumb minimum 20 high, track
  * SURFACE (the list face), thumb TRACK, SURFACE_PRESSED while hovered or dragged. No arrow buttons. Tested on the host (mui-scroller-geom). */
 void mui_aa_scroller_rgb(const uint32_t* token, int state, uint32_t* track, uint32_t* thumb);
+/* UP-Scroller's share of its group's minimum and default height. No minimum: an owner shows the bar when its rows do not fit, so a bar that
+ * raised the minimum made the window taller, the rows fitted, the bar went, the window shrank and it began again (UP-Demo CASE 19). */
+static inline void mui_aa_scroller_heights(int bar_h, int* min_h, int* def_h) {
+    *min_h = 0;
+    *def_h = bar_h;
+}
 /* Thumb top and height inside a track of height h for the first visible entry; both 0 and a 0 return when everything fits. The thumb
  * is at least min_thumb (at most h); first is clamped to [0, entries - visible]. */
 int mui_aa_scroller_geom(const up_scroller_t* m, int h, long first, long visible, long entries, int* thumb_y, int* thumb_h);
