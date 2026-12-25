@@ -36,7 +36,16 @@ the `mcc-*` and `mui-fontprobe` tests.
 
     cmake -S . -B build/amiga -DSEL_AMIGA=ON -DCMAKE_TOOLCHAIN_FILE=cmake/amiga-68020.cmake
 
-For the 68000 and 68010, build a second tree with `-B build/amiga-68000` and `cmake/amiga-68000.cmake`; a release has both.
+For the 68000 and 68010, build a second tree with `-B build/amiga-68000` and `cmake/amiga-68000.cmake`.
+
+A release archive holds both builds, the 68000 one in drawer `000` and the 68020 one in drawer `020`. After target
+`up_mcc_dist` in both trees:
+
+    cmake -DMODE=combine -DDEST=build/release/UP-MCC -DTREE_000=build/amiga-68000/dist/UP-MCC \
+      -DTREE_020=build/amiga/dist/UP-MCC -P cmake/mcc_dist.cmake
+    (cd build/release && lha ao5 UP-MCC.lha UP-MCC)
+
+The combine step stops when the two builds differ in a file name or in a version string.
 
 Needs bebbo amiga-gcc with the MUI 3.8 SDK and `sfdc` (see `cmake/amiga-68020.cmake`). Target `up_mcc_dist` stages `UP-MCC/`.
 

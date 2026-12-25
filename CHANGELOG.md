@@ -1,8 +1,9 @@
 # Changelog
 
-## Unreleased
+## v5.2.0 - 2026-12-25
 
-- New: a second build for the 68000 and 68010 (`cmake/amiga-68000.cmake`, archive `UP-MCC-<version>-68000.lha`). The standard archive stays a 68020 build: its bit field and long multiply/divide instructions crash an A500 or A600. Reported by creep for OpenMUI Extras.
+- New: UP-MCC runs on the 68000 and 68010 (A500, A600). The archive holds a 68000 build in drawer `000` and the 68020 build in drawer `020`, with the same file names and versions, and the installer picks the drawer for the processor. Up to 5.1.6 there was only the 68020 build, whose bit field and long multiply/divide instructions crash a 68000. Reported by creep for OpenMUI Extras.
+- Every class, UP-MCC.mcp and up-mcc.library carry a new revision (5.2, UP-MCC.mcp 11.2), so that an installer comparing version and revision replaces the 5.1 files.
 
 ## v5.1.6 - 2026-12-21
 
