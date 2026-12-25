@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- New: a second build for the 68000 and 68010 (`cmake/amiga-68000.cmake`, archive `UP-MCC-<version>-68000.lha`). The standard archive stays a 68020 build: its bit field and long multiply/divide instructions crash an A500 or A600. Reported by creep for OpenMUI Extras.
+
 ## v5.1.6 - 2026-12-21
 
 - New: `UPA_Slider_Marks` and `UPA_Slider_MarkCount` put tick marks on an UP-Slider, for example the chapters on a seek bar. A slider without marks looks the same as before.

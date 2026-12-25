@@ -37,8 +37,12 @@ set(CMAKE_CXX_COMPILER "${AMIGA_GCC_ROOT}/bin/m68k-amigaos-c++")
 # bebbo gcc 6.5.0b: optimiser pass "s" (strcpy) also deletes a register move whose condition codes the next branch needs.
 # It turned "if (first > top) first = top; return first < 0 ? 0 : first;" into "return 0" in UP-Floattext. All default passes but s.
 set(AMIGA_FBBB "-fbbb=abcefhilmnprz0")
-set(CMAKE_CXX_FLAGS_INIT "-m68020 -mcrt=nix20 -fomit-frame-pointer ${AMIGA_FBBB} -fno-exceptions -fno-rtti")
-set(CMAKE_C_FLAGS_INIT "-m68020 -mcrt=nix20 -fomit-frame-pointer ${AMIGA_FBBB}")
+# cmake/amiga-68000.cmake sets AMIGA_CPU 68000 and includes this file: the same build for the 68000 and 68010
+if(NOT AMIGA_CPU)
+  set(AMIGA_CPU 68020)
+endif()
+set(CMAKE_CXX_FLAGS_INIT "-m${AMIGA_CPU} -mcrt=nix20 -fomit-frame-pointer ${AMIGA_FBBB} -fno-exceptions -fno-rtti")
+set(CMAKE_C_FLAGS_INIT "-m${AMIGA_CPU} -mcrt=nix20 -fomit-frame-pointer ${AMIGA_FBBB}")
 # build/amiga is an optimised Release build (-O2, no -g); build/amiga-dbg passes -DCMAKE_BUILD_TYPE=Debug.
 # Set the cache entries, not *_FLAGS_RELEASE_INIT: CMake's GNU module appends its own " -O3 -DNDEBUG" to the _INIT
 # value, so a fresh configure got "-O2 -DNDEBUG -O3 -DNDEBUG" and gcc honours the last -O. That -O3 binary is ~45%
@@ -55,7 +59,7 @@ endforeach()
 if(NOT CMAKE_BUILD_TYPE)
   set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type (Release default, Debug for build/amiga-dbg)" FORCE)
 endif()
-set(CMAKE_EXE_LINKER_FLAGS_INIT "-m68020 -mcrt=nix20")
+set(CMAKE_EXE_LINKER_FLAGS_INIT "-m${AMIGA_CPU} -mcrt=nix20")
 # libnix keeps the soft-float primitives (__adddf3, __ltdf2, ...) in libm, and the -mcrt=nix20 driver does not add
 # -lm, so even libgcc's own _fixdfdi/_floatdidf need it. Every link gets it last, like libgcc itself. Before I427e4
 # (organya) the executables only linked because one statically linked replayer happened to pull libm in PUBLIC.

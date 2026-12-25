@@ -7,7 +7,8 @@ What it is
   The classes are ordinary MUI external classes: any program creates them by name with MUI_NewObject.
 
 Requirements
-  AmigaOS 3.0 or newer, a 68020 or better, MUI 3.8 (no MUI 4 or 5 needed).
+  AmigaOS 3.0 or newer, MUI 3.8 (no MUI 4 or 5 needed). A 68020 or better for the archive UP-MCC-<version>.lha; for a 68000 or
+  68010 (A500, A600) take UP-MCC-<version>-68000.lha, the same classes built for the 68000.
   Optional: ttengine.library (Aminet, text/font) for anti-aliased text. Without it the classes draw plain text.
   UP-MCC does not ship ttengine.
 

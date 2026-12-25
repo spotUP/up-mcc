@@ -36,6 +36,8 @@ the `mcc-*` and `mui-fontprobe` tests.
 
     cmake -S . -B build/amiga -DSEL_AMIGA=ON -DCMAKE_TOOLCHAIN_FILE=cmake/amiga-68020.cmake
 
+For the 68000 and 68010, build a second tree with `-B build/amiga-68000` and `cmake/amiga-68000.cmake`; a release has both.
+
 Needs bebbo amiga-gcc with the MUI 3.8 SDK and `sfdc` (see `cmake/amiga-68020.cmake`). Target `up_mcc_dist` stages `UP-MCC/`.
 
 ## Writing a MUI app
