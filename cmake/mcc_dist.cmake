@@ -73,6 +73,9 @@ function(mcc_stage)
 endfunction()
 
 function(mcc_combine)
+  foreach(v DEST TREE_000 TREE_020) # file(GLOB ... RELATIVE) finds nothing under a relative path
+    get_filename_component(${v} "${${v}}" ABSOLUTE)
+  endforeach()
   file(REMOVE_RECURSE "${DEST}")
   file(COPY "${TREE_020}/" DESTINATION "${DEST}")
   file(REMOVE_RECURSE "${DEST}/Libs")
