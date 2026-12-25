@@ -4,6 +4,9 @@
 
 - New: UP-MCC runs on the 68000 and 68010 (A500, A600). The archive holds a 68000 build in drawer `000` and the 68020 build in drawer `020`, with the same file names and versions, and the installer picks the drawer for the processor. Up to 5.1.6 there was only the 68020 build, whose bit field and long multiply/divide instructions crash a 68000. Reported by creep for OpenMUI Extras.
 - Every class, UP-MCC.mcp and up-mcc.library carry a new revision (5.2, UP-MCC.mcp 11.2), so that an installer comparing version and revision replaces the 5.1 files.
+- Fixed: a window with a list no longer closes and reopens in a loop on a 256-line screen. The list's scroller asked for a minimum of 80 lines, which could push the window past the screen.
+- Fixed: a square frame paints only its border. It was a solid box, which made a window black on a screen of 8 colours or fewer, and hid the colour of the active UP-Palette cell, of a focused UP-ColorField and the placeholder of an empty UP-Image at every depth.
+- Picasso96API and cybergraphics are opened only on screens of 15 bits or more, so a palette screen on a 68000 does not enter Picasso96's 68020 code.
 
 ## v5.1.6 - 2026-12-21
 
