@@ -196,6 +196,27 @@ int main(void) {
         CHECK(bad_in == 0, "%d face pixels inside a child rectangle", bad_in);
         CHECK(bad_out == 0, "%d pixels of the gaps and margins not in the face colour", bad_out);
     }
+    /* UP-Demo CASE 3 on 640x256x2 was one black box: a square frame paints its 1 pixel border and leaves the interior alone. */
+    {
+        int x, y, bad_edge = 0, bad_in = 0;
+        mui_aa_paint_ops fo = ops;
+        memset(g_fb, 0, sizeof g_fb);
+        fo.ctx = NULL;
+        fo.tc = 1;
+        fo.rect_rgb = fb_rgb;
+        mui_aa_paint_round_frame(&fo, 0, 0, FBW, FBH, 0, 0x141418u);
+        for (y = 0; y < FBH; y++) {
+            for (x = 0; x < FBW; x++) {
+                if (x == 0 || x == FBW - 1 || y == 0 || y == FBH - 1) {
+                    bad_edge += g_fb[y * FBW + x] != 0x141418u;
+                } else {
+                    bad_in += g_fb[y * FBW + x] != 0;
+                }
+            }
+        }
+        CHECK(bad_edge == 0, "%d border pixels of a radius 0 frame not painted", bad_edge);
+        CHECK(bad_in == 0, "%d interior pixels painted by a radius 0 frame", bad_in);
+    }
     if (fails == 0) {
         printf("mcc-truecolour-path OK\n");
     }

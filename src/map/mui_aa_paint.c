@@ -99,7 +99,7 @@ void mui_aa_paint_round_frame(const mui_aa_paint_ops* ops, int x, int y, int w, 
     int row;
     for (row = 0; row < h; row++) {
         int in = mui_aa_round_inset(w, h, radius, row, ops->aspect_q8);
-        if (radius <= 0 || row == 0 || row == h - 1) {
+        if (row == 0 || row == h - 1) {
             mui_aa_paint_rect(ops, x + in, y + row, x + w - 1 - in, y + row, rgb);
         } else {
             /* Join to the neighbour row nearer the edge so the corner stays closed. */
