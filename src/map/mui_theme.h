@@ -64,6 +64,9 @@ int mui_theme_pick_pen(const uint32_t* pen_rgb, uint32_t n, const uint32_t* toke
  * pen_rgb: the n screen pen colours, index = pen number. */
 #define MUI_THEME_FACE_STEP 16 /* sum of the R, G, B differences; half the designed SURFACE_HOVER to SURFACE_PRESSED step (32) */
 int mui_theme_distinct_pen(const uint32_t* pen_rgb, uint32_t n, int pen, uint32_t want_rgb, const uint32_t* avoid_rgb, uint32_t n_avoid, uint32_t text_rgb);
+/* The edge of a panel on a palette screen: the darkest of the n pen colours that is a visible step (MUI_THEME_FACE_STEP) away from
+ * face_rgb, the colour the face really got; -1 when the palette has none. */
+int mui_theme_edge_pen(const uint32_t* pen_rgb, uint32_t n, uint32_t face_rgb);
 /* The colour to ask the screen for when want_rgb is no visible step away from the avoid colours: want_rgb moved towards text_rgb until
  * it is. It depends on the theme only, not on what other programs left in the palette. want_rgb itself when text_rgb would not be
  * readable on the result. */

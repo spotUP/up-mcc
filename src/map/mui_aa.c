@@ -16,6 +16,10 @@ int mui_aa_truecolour(int depth, int have_p96, int have_cgx) {
     return depth >= 15 && (have_p96 || have_cgx);
 }
 
+int mui_aa_lowcol(int depth) {
+    return depth <= 3 ? 1 : depth <= 8 ? 2 : 0;
+}
+
 int mui_aa_round_inset(int w, int h, int r, int y, int aspect_q8) {
     int dy2, half, rx, ry;
     if (w <= 0 || h <= 0 || y < 0 || y >= h || r <= 0) {

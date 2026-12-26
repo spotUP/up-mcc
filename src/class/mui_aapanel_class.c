@@ -479,7 +479,7 @@ static ULONG aapanel_paint(struct IClass* cl, Object* obj, struct MUIP_Draw* msg
     if (msg->flags & MADF_DRAWOBJECT) {
         aapanel_face(d, obj, rad); /* again over the super's pass: a card showed the snapped SURFACE pen around its leaves after it */
         aa_round_corners(&d->aa, _rp(obj), _mleft(obj), _mtop(obj), _mwidth(obj), _mheight(obj), rad, d->aa.bg_rgb); /* the face the panel sits on (a card on a SURFACE panel: SURFACE, not BACKGROUND); a retheme resets it */
-        aa_low_outline(&d->aa, _rp(obj), _mleft(obj), _mtop(obj), _mwidth(obj), _mheight(obj), rad);
+        aa_panel_edge(&d->aa, _rp(obj), _mleft(obj), _mtop(obj), _mwidth(obj), _mheight(obj), rad, mui_aa_panel_rgb(d->aa.tok, d->role));
         if (d->button) {
             ULONG sel = FALSE;
             GetAttr(MUIA_Selected, obj, &sel);

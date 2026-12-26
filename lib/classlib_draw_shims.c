@@ -93,6 +93,10 @@ void aa_low_outline(aa_ctx* c, struct RastPort* rp, int x, int y, int w, int h, 
     shape(c, rp, NULL, UP_SHAPE_LOW_OUTLINE, x, y, w, h, radius, 0, NULL, NULL, 0);
 }
 
+void aa_panel_edge(aa_ctx* c, struct RastPort* rp, int x, int y, int w, int h, int radius, uint32_t face) {
+    shape(c, rp, NULL, UP_SHAPE_PANEL_EDGE, x, y, w, h, radius, face, NULL, NULL, 0);
+}
+
 void aa_runs(aa_ctx* c, struct RastPort* rp, int x, int y, const unsigned char* slot, int n, const uint32_t* slot_rgb) {
     shape(c, rp, NULL, UP_SHAPE_RUNS, x, y, 0, 0, 0, 0, slot, slot_rgb, n);
 }

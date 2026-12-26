@@ -87,6 +87,7 @@ void UP_DrawShape(void* ctx, void* rp, void* obj, const void* shape) {
         aa_round_fill_holes(c, r, s->x, s->y, s->w, s->h, s->radius, s->rgb, (const int*)s->p0, s->n);
         break;
     case UP_SHAPE_LOW_OUTLINE: aa_low_outline(c, r, s->x, s->y, s->w, s->h, s->radius); break;
+    case UP_SHAPE_PANEL_EDGE: aa_panel_edge(c, r, s->x, s->y, s->w, s->h, s->radius, s->rgb); break;
     case UP_SHAPE_RUNS: aa_runs(c, r, s->x, s->y, (const unsigned char*)s->p0, s->n, (const uint32_t*)s->p1); break;
     case UP_SHAPE_ERASE: aa_erase(c, (Object*)obj, s->x, s->y, s->w, s->h); break;
     default: break;

@@ -21,6 +21,8 @@ int mui_aa_round_inset(int w, int h, int r, int y, int aspect_q8);
 /* I685w (design 5.2 item 1): 1 when the MCC fills write exact RGB (screen of 15+ bits and Picasso96API or cybergraphics open),
  * 0 when they go through palette pens (8 bits or less, or no RTG library). */
 int mui_aa_truecolour(int depth, int have_p96, int have_cgx);
+/* aa_ctx.lowcol: 1 on a screen of 8 colours or fewer (every outline), 2 on 16 to 256 colours (the panel edge only), 0 above that. */
+int mui_aa_lowcol(int depth);
 /* Ramp slot (0 = background .. steps-1 = full foreground) for an 8-bit glyph coverage; steps >= 2. */
 int mui_aa_ramp_index(int coverage, int steps);
 /* Colour (0xRRGGBB) of ramp slot i between bg (slot 0) and fg (slot steps-1). */
@@ -242,6 +244,12 @@ uint32_t mui_aa_field_calls(void);
 /* I667i (design 3.5, AAScroller): the flat thumb-only scroll bar. Width 10 (tier S 6), thumb radius 4 (S 2), thumb minimum 20 high, track
  * SURFACE (the list face), thumb TRACK, SURFACE_PRESSED while hovered or dragged. No arrow buttons. Tested on the host (mui-scroller-geom). */
 void mui_aa_scroller_rgb(const uint32_t* token, int state, uint32_t* track, uint32_t* thumb);
+/* UP-Scroller's share of its group's minimum and default height. No minimum: an owner shows the bar when its rows do not fit, so a bar that
+ * raised the minimum made the window taller, the rows fitted, the bar went, the window shrank and it began again (UP-Demo CASE 19). */
+static inline void mui_aa_scroller_heights(int bar_h, int* min_h, int* def_h) {
+    *min_h = 0;
+    *def_h = bar_h;
+}
 /* Thumb top and height inside a track of height h for the first visible entry; both 0 and a 0 return when everything fits. The thumb
  * is at least min_thumb (at most h); first is clamped to [0, entries - visible]. */
 int mui_aa_scroller_geom(const up_scroller_t* m, int h, long first, long visible, long entries, int* thumb_y, int* thumb_h);

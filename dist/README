@@ -1,4 +1,4 @@
-UP-MCC 5.1.6
+UP-MCC 5.2.0
 ==========
 
 What it is
@@ -7,16 +7,18 @@ What it is
   The classes are ordinary MUI external classes: any program creates them by name with MUI_NewObject.
 
 Requirements
-  AmigaOS 3.0 or newer, a 68020 or better, MUI 3.8 (no MUI 4 or 5 needed).
+  AmigaOS 3.0 or newer, MUI 3.8 (no MUI 4 or 5 needed). Any 68000 family processor: the archive
+  holds the classes in a 68000 build (drawer 000, for the 68000 and 68010: A500, A600) and a 68020 build (drawer 020), with the
+  same file names and versions. The installer picks the drawer for the processor it runs on.
   Optional: ttengine.library (Aminet, text/font) for anti-aliased text. Without it the classes draw plain text.
   UP-MCC does not ship ttengine.
 
 Install
   Open the drawer UP-MCC and start Install-UP-MCC (double click, or run it with the Installer program). The installer copies:
-    Libs/mui/UP-*.mcc and UP-MCC.mcp   to  MUI:Libs/mui/
-    Libs/up-mcc.library                to  LIBS:
-    Fonts/Inter-Regular.ttf            to  FONTS:
-    Themes/*.theme                     to  ENVARC:UP-MCC/ and ENV:UP-MCC/
+    000 or 020/Libs/mui/UP-*.mcc and UP-MCC.mcp   to  MUI:Libs/mui/
+    000 or 020/Libs/up-mcc.library                to  LIBS:
+    Fonts/Inter-Regular.ttf                       to  FONTS:
+    Themes/*.theme                                to  ENVARC:UP-MCC/ and ENV:UP-MCC/
   It also offers the programmer headers, the documentation and the demonstration program.
   Check the result with:  Version LIBS:up-mcc.library
 
@@ -77,4 +79,4 @@ Source and contact
   https://github.com/spotUP/up-mcc  (author: spotUP)
 
 Version
-  5.1.6
+  5.2.0

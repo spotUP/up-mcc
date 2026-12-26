@@ -8,6 +8,7 @@
 
 #include "mui_aa.h"
 #include "mui_aa_paint.h"
+#include "mui_theme.h"
 #include <selecta/uimodel/theme.h>
 #include <selecta/uimodel/tokens.h>
 
@@ -115,6 +116,58 @@ static void fb_rgb(void* ctx, int x0, int y0, int x1, int y1, uint32_t rgb) {
     }
 }
 
+/* A pen screen: the nearest colour of g_pal, as ObtainBestPen on a full palette. */
+static const uint32_t* g_pal;
+static int g_npal;
+static long fb_pen(void* ctx, uint32_t rgb) {
+    long best = 0, best_d = 0x7FFFFFFF;
+    int i, sh;
+    (void)ctx;
+    for (i = 0; i < g_npal; i++) {
+        long d = 0;
+        for (sh = 0; sh <= 16; sh += 8) {
+            long v = (long)((g_pal[i] >> sh) & 0xFF) - (long)((rgb >> sh) & 0xFF);
+            d += v * v;
+        }
+        if (d < best_d) {
+            best_d = d;
+            best = i;
+        }
+    }
+    return best;
+}
+static void fb_pen_rect(void* ctx, int x0, int y0, int x1, int y1, long pen) {
+    fb_rgb(ctx, x0, y0, x1, y1, (uint32_t)pen);
+}
+
+/* UP-Demo's root panel (radius 0) on a 16 colour screen, the steps of aa_panel_edge: g_fb holds pen numbers. Returns the border
+ * pixels in the pen of the face or not in want_pen, plus the interior pixels not in the pen of the face. */
+static int panel_edge_bad(int depth, const uint32_t* pal, uint32_t face, long want_pen) {
+    mui_aa_paint_ops po;
+    long face_pen;
+    int x, y, bad = 0, edge;
+    g_pal = pal;
+    g_npal = 1 << depth;
+    memset(&po, 0, sizeof po);
+    po.aspect_q8 = 256;
+    po.rect_pen = fb_pen_rect;
+    po.pen = fb_pen;
+    face_pen = fb_pen(NULL, face);
+    mui_aa_paint_rect(&po, 0, 0, FBW - 1, FBH - 1, face);
+    edge = mui_theme_edge_pen(pal, (uint32_t)g_npal, pal[face_pen]);
+    if (mui_aa_lowcol(depth) == 2 && edge >= 0) {
+        mui_aa_paint_round_frame(&po, 0, 0, FBW, FBH, 0, pal[edge]);
+    }
+    for (y = 0; y < FBH; y++) {
+        for (x = 0; x < FBW; x++) {
+            long p = (long)g_fb[y * FBW + x];
+            int border = x == 0 || x == FBW - 1 || y == 0 || y == FBH - 1;
+            bad += border ? p == face_pen || p != want_pen : p != face_pen;
+        }
+    }
+    return bad;
+}
+
 int main(void) {
     txt_theme th;
     static rec r;
@@ -195,6 +248,40 @@ int main(void) {
         }
         CHECK(bad_in == 0, "%d face pixels inside a child rectangle", bad_in);
         CHECK(bad_out == 0, "%d pixels of the gaps and margins not in the face colour", bad_out);
+    }
+    /* UP-Demo CASE 3 on 640x256x2 was one black box: a square frame paints its 1 pixel border and leaves the interior alone. */
+    {
+        int x, y, bad_edge = 0, bad_in = 0;
+        mui_aa_paint_ops fo = ops;
+        memset(g_fb, 0, sizeof g_fb);
+        fo.ctx = NULL;
+        fo.tc = 1;
+        fo.rect_rgb = fb_rgb;
+        mui_aa_paint_round_frame(&fo, 0, 0, FBW, FBH, 0, 0x141418u);
+        for (y = 0; y < FBH; y++) {
+            for (x = 0; x < FBW; x++) {
+                if (x == 0 || x == FBW - 1 || y == 0 || y == FBH - 1) {
+                    bad_edge += g_fb[y * FBW + x] != 0x141418u;
+                } else {
+                    bad_in += g_fb[y * FBW + x] != 0;
+                }
+            }
+        }
+        CHECK(bad_edge == 0, "%d border pixels of a radius 0 frame not painted", bad_edge);
+        CHECK(bad_in == 0, "%d interior pixels painted by a radius 0 frame", bad_in);
+    }
+    /* The UP-Demo window on a 16 colour Workbench had no edge: its face is the grey of the backdrop. */
+    {
+        static const uint32_t wb16[16] = {0xAAAAAA, 0x000000, 0xFFFFFF, 0x6688BB, 0xEE4444, 0x55DD55, 0x0044DD, 0xEE9E00,
+                                          0x999999, 0x444444, 0xCCCCCC, 0x777777, 0xBB8866, 0xFFCCAA, 0x225588, 0xDDDDDD};
+        static const uint32_t dark[4] = {0xFFFFFF, 0x000004, 0x808080, 0x303038};
+        int d, bad = panel_edge_bad(4, wb16, 0xAAAAAA, 1);
+        CHECK(bad == 0, "16 colours: %d pixels of the window wrong, want a 1 pixel black edge on a grey face", bad);
+        CHECK(mui_theme_edge_pen(dark, 4, 0x000000) == 3, "a dark face takes the next darkest pen that is a visible step away");
+        CHECK(mui_theme_edge_pen(wb16, 1, 0xAAAAAA) == -1, "no pen differs from the face: no edge");
+        for (d = 1; d <= 32; d++) {
+            CHECK(mui_aa_lowcol(d) == (d <= 3 ? 1 : d <= 8 ? 2 : 0), "outline mode at depth %d is %d", d, mui_aa_lowcol(d));
+        }
     }
     if (fails == 0) {
         printf("mcc-truecolour-path OK\n");

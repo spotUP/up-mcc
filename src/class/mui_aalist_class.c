@@ -189,7 +189,7 @@ static const char* aalist_text(const aalist_data* d, long row, int col) {
     return s != NULL ? s : "";
 }
 
-/* Before the window opens: the scroller shows only when the rows pass the default height, else its 4-thumb minimum height stretches a short
+/* Before the window opens: the scroller shows only when the rows pass the default height, else its 4-thumb default height stretches a short
  * list and draws empty rows. aalist_sync_scroller corrects it from the real face height once laid out. */
 static void aalist_bar_init(aalist_data* d) {
     long min_rows, def_rows;

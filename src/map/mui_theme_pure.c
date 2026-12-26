@@ -189,6 +189,16 @@ int mui_theme_distinct_pen(const uint32_t* pen_rgb, uint32_t n, int pen, uint32_
     return best;
 }
 
+int mui_theme_edge_pen(const uint32_t* pen_rgb, uint32_t n, uint32_t face_rgb) {
+    int best = -1;
+    for (uint32_t i = 0; pen_rgb != NULL && i < n; i++) {
+        if (face_apart(pen_rgb[i], &face_rgb, 1) && (best < 0 || lum(pen_rgb[i]) < lum(pen_rgb[best]))) {
+            best = (int)i;
+        }
+    }
+    return best;
+}
+
 uint32_t mui_theme_distinct_rgb(uint32_t want_rgb, const uint32_t* avoid_rgb, uint32_t n_avoid, uint32_t text_rgb) {
     uint32_t rgb = want_rgb;
     while (!face_apart(rgb, avoid_rgb, n_avoid) && rgb != text_rgb) {

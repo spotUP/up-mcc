@@ -1,13 +1,19 @@
-; Install-UP-MCC: Installer script of the UP-MCC package 5.1.6 (MIT licence, see Docs/LICENSE).
+; Install-UP-MCC: Installer script of the UP-MCC package 5.2.0 (MIT licence, see Docs/LICENSE).
 ; Run it from the Installer program (novice, intermediate or expert mode). It copies files and writes no MUI preferences
 ; (OpenMUI's global.prefs is left alone; the Up Rough OpenMUI themes have their own installer in the Release Dropper archive). Workbench colours (palette.prefs, PublicScreens.iff, screen pens) are never touched.
 
 (set @default-dest "MUI:")
-(set #version "5.1.6")
+(set #version "5.2.0")
 
 ; Source drawer: the drawer holding this script (the package root), whatever the current directory is. @icon is the script's own path
 ; whether Installer is started from its icon or from a shell, so no source path below depends on the current directory.
 (set #src (pathonly @icon))
+
+; A release holds the 68000 build in drawer 000 and the 68020 build in drawer 020 (same file names and versions): 68020 code
+; crashes a 68000 or 68010. A tree staged from one build has no such drawers; its Libs and Demo/UP-Demo are in the package root.
+(set #cpu (database "cpu"))
+(set #bin (tackon #src (if (or (= #cpu "68000") (= #cpu "68010")) "000" "020")))
+(if (<> 2 (exists #bin (noreq))) (set #bin #src))
 
 ; Work: is not on every Amiga. In novice mode the askdir pages below are skipped and their default is used, so a missing
 ; Work: brought up "Please insert volume Work" for every file. Fall back to SYS: when there is no Work:.
@@ -58,7 +64,7 @@
     "Argstring, Calltips, Backgroundadjust, Frimagedisplay, Popfrimage, Imagespace, Screenspace, Pubscreen, Pubscreenadjust, Pubscreenlist, "
     "Pubscreenpanel, Screenmodepanel, Rootgrp, Winborder, Slave, Audiomixer, Audiocontrols, Applist, Cclist). UP-MCC.mcp is the preferences class."
   )
-  (source (tackon #src "Libs/mui"))
+  (source (tackon #bin "Libs/mui"))
   (dest #classdest)
   (pattern "UP-#?.mc#?")
   (confirm)
@@ -72,7 +78,7 @@
   (copyfiles
     (prompt "Copying UP-MCC.mcp into LIBS:MUI so OpenMUI Prefs lists it")
     (help "OpenMUI Prefs does not search MUI:Libs/mui when MUI:Libs holds its own muimaster.library.")
-    (source (tackon #src "Libs/mui/UP-MCC.mcp"))
+    (source (tackon #bin "Libs/mui/UP-MCC.mcp"))
     (dest "LIBS:MUI")
   )
  )
@@ -83,7 +89,7 @@
 (copylib
   (prompt "Copying up-mcc.library")
   (help "The support library holds the shared theme store, the baked Lucide icons and the font list. Every UP- class opens it, so it must be in LIBS:.")
-  (source (tackon #src "Libs/up-mcc.library"))
+  (source (tackon #bin "Libs/up-mcc.library"))
   (dest "LIBS:")
   (confirm)
 )
@@ -209,12 +215,14 @@
       (default 0)
     )
   (
+    (set #demodest (askdir (prompt "Where does the demonstration go?") (help "Any drawer.") (default (tackon #work "UP-MCC")) (newpath)))
     (copyfiles
       (prompt "Copying the demonstration program")
       (source (tackon #src "Demo"))
-      (dest (askdir (prompt "Where does the demonstration go?") (help "Any drawer.") (default (tackon #work "UP-MCC")) (newpath)))
+      (dest #demodest)
       (all)
     )
+    (if (<> #bin #src) (copyfiles (source (tackon #bin "UP-Demo")) (dest #demodest)))
   )
 )
 
