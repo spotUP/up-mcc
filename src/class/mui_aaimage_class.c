@@ -67,6 +67,12 @@ typedef struct aaimage_data {
 
 static struct MUI_CustomClass *g_image_class, *g_bitmap_class, *g_bodychunk_class, *g_dtpic_class, *g_pixmap_class, *g_rawimage_class, *g_nbitmap_class;
 
+/* A planar bitmap whose rows hold all planes: BytesPerRow is the plane row times the depth. No mask fits such a source everywhere:
+ * graphics V39/V40 step the mask by BytesPerRow, V45 by the plane row (the AGA rig too). So a masked picture never lives in one. */
+static int aaimage_interleaved(struct BitMap* bm) {
+    return (GetBitMapAttr(bm, BMA_FLAGS) & (BMF_STANDARD | BMF_INTERLEAVED)) == (BMF_STANDARD | BMF_INTERLEAVED);
+}
+
 static struct BitMap* aaimage_src(aaimage_data* d) {
     return d->remap_bm != NULL ? d->remap_bm : d->user_bm != NULL ? d->user_bm : d->body_bm != NULL ? d->body_bm : d->dt_bm;
 }
@@ -165,6 +171,9 @@ static void aaimage_raw(Object* obj, aaimage_data* d) {
     struct BitMap *src = d->user_bm, *fr = _screen(obj)->RastPort.BitMap, *draw;
     struct RastPort srp, drp;
     int w, h, x, y, i, dep, rgb, fd = (int)GetBitMapAttr(fr, BMA_DEPTH);
+    if (aaimage_interleaved(fr)) {
+        fr = NULL; /* AllocBitMap copies the interleaving of a friend of the same depth */
+    }
     if (src == NULL && d->body == NULL && d->pdata != NULL) {
         aaimage_pixmap(d, fr, fd);
         return;
@@ -187,6 +196,11 @@ static void aaimage_raw(Object* obj, aaimage_data* d) {
     }
     draw = d->remap_bm != NULL ? d->remap_bm : src;
     if (d->transp >= 0 || (d->body_bm != NULL && d->masking == 1)) {
+        if (d->colors == NULL && d->map == NULL && aaimage_interleaved(src) &&
+            (d->remap_bm = AllocBitMap((ULONG)w, (ULONG)h, (ULONG)dep, 0, NULL)) != NULL) { /* a caller bitmap: draw a plain copy */
+            BltBitMap(src, 0, 0, d->remap_bm, 0, 0, w, h, 0xC0, 0xFF, NULL);
+            draw = d->remap_bm;
+        }
         /* shortcut: a non-standard (RTG) bitmap gets a word-aligned mask, the layout P96 and CGX read; per-plane modulo otherwise */
         d->mbpr = (GetBitMapAttr(draw, BMA_FLAGS) & BMF_STANDARD) ? draw->BytesPerRow : ((w + 15) >> 4) << 1;
         d->mask = AllocVec((ULONG)(d->mbpr * h), MEMF_CHIP | MEMF_CLEAR);
@@ -210,7 +224,7 @@ static void aaimage_raw(Object* obj, aaimage_data* d) {
                 aa_rect(&d->aa, &drp, x, y, i - 1, y, mui_aa_rgb32_entry((const unsigned long*)d->colors, c));
             }
         }
-    } else if (d->remap_bm != NULL) {
+    } else if (d->remap_bm != NULL && (d->colors != NULL || d->map != NULL)) {
         d->cm = _screen(obj)->ViewPort.ColorMap;
         for (i = 0; i < (1 << dep); i++) {
             LONG p = d->map != NULL ? d->map[i] : ObtainBestPen(d->cm, d->colors[3 * i], d->colors[3 * i + 1], d->colors[3 * i + 2], OBP_Precision, (ULONG)d->prec, TAG_DONE);
