@@ -36,6 +36,22 @@ int main(void) {
         mui_aa_list_rows(0, 0, 1, &mn, &df);
         CHECK(mn == 1 && df == 1);
     }
+    {   /* CASE 19: the line under the header ran through the foot of its letters; the line is the title row's last pixel row */
+        up_list_t lm;
+        int px, fh, bl;
+        for (px = 0; px <= 18; px += px == 0 ? 11 : 1) {
+            up_list_metrics(px, 256, &lm);
+            for (fh = 7; fh <= 24; fh++) {
+                for (bl = fh / 2; bl < fh; bl++) {
+                    int text_y = (lm.row_h - fh) / 2 + (fh - bl - 1) / 2; /* where aalist_draw and aa_text put the font box */
+                    int line = mui_aa_list_title_h(&lm, fh, bl) - 1;
+                    CHECK(line - (text_y + fh - 1) >= 2); /* one clear row between the last glyph row and the line */
+                }
+            }
+        }
+        up_list_metrics(14, 256, &lm);
+        CHECK(mui_aa_list_title_h(&lm, 14, 11) == lm.row_h); /* a font with room to spare keeps the row height */
+    }
     CHECK(up_sel_next(s, 70, -1) == -1);
     CHECK(up_sel_op(s, 3, 1) == 1 && up_sel_op(s, 3, 3) == 1);
     CHECK(up_sel_op(s, 33, 2) == 1 && up_sel_op(s, 69, 1) == 1);

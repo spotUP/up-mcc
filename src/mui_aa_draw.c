@@ -274,6 +274,44 @@ static LONG aa_state_pen(aa_ctx* c, uint32_t rgb, LONG pen) {
     return p;
 }
 
+/* 8 colours or fewer: a neutral token leaves the pen that shows the accent (mui_theme_neutral_pen). */
+static LONG aa_neutral_pen(aa_ctx* c, uint32_t rgb, LONG pen) {
+    static const int key[3] = {SEL_GUI_TOKEN_ACCENT, SEL_GUI_TOKEN_SURFACE, SEL_GUI_TOKEN_TEXT};
+    uint32_t pal[8]; /* lowcol 1: 3 bits at most */
+    ULONG v[3];
+    LONG held[3], p;
+    int i, n, pick, is_face = rgb == c->tok[SEL_GUI_TOKEN_SURFACE_HOVER];
+    if ((!is_face && rgb != c->tok[SEL_GUI_TOKEN_TRACK] && rgb != c->tok[SEL_GUI_TOKEN_DIVIDER]) || rgb == c->tok[SEL_GUI_TOKEN_SURFACE_PRESSED]) {
+        return pen;
+    }
+    for (i = 0; i < 3; i++) {
+        if (rgb == c->tok[key[i]]) {
+            return pen; /* a theme that gives a neutral token one of these colours means it */
+        }
+    }
+    for (i = 0; i < 3; i++) {
+        held[i] = obtain(c->cm, c->tok[key[i]]); /* not aa_pen: ACCENT may equal SURFACE_PRESSED, whose pen asks for this one */
+    }
+    n = 1 << (int)GetBitMapAttr(c->scr->RastPort.BitMap, BMA_DEPTH); /* the colour map may hold more entries than the screen shows */
+    n = c->cm->Count < n ? (int)c->cm->Count : n;
+    for (i = 0; i < n && i < 8; i++) {
+        GetRGB32(c->cm, (ULONG)i, 1, v);
+        pal[i] = ((v[0] >> 8) & 0xFF0000u) | ((v[1] >> 16) & 0xFF00u) | (v[2] >> 24);
+    }
+    pick = mui_theme_neutral_pen(pal, (uint32_t)i, (int)pen, rgb, (int)held[0], (int)held[1], (int)held[2], is_face);
+    p = pick != (int)pen ? obtain(c->cm, pal[pick]) : -1;
+    for (i = 0; i < 3; i++) {
+        if (held[i] >= 0) {
+            ReleasePen(c->cm, (ULONG)held[i]);
+        }
+    }
+    if (p < 0) {
+        return pen;
+    }
+    ReleasePen(c->cm, (ULONG)pen);
+    return p;
+}
+
 static LONG aa_pen(aa_ctx* c, uint32_t rgb) {
     int i;
     LONG pen;
@@ -288,6 +326,8 @@ static LONG aa_pen(aa_ctx* c, uint32_t rgb) {
     pen = obtain(c->cm, rgb);
     if (!c->tc && rgb == c->tok[SEL_GUI_TOKEN_SURFACE_PRESSED]) {
         pen = aa_state_pen(c, rgb, pen); /* may add the resting faces to the table, so the slot is taken after it */
+    } else if (c->lowcol == 1) {
+        pen = aa_neutral_pen(c, rgb, pen);
     }
     if (c->npens >= AA_MAX_PENS) {
         if (pen >= 0) {
@@ -789,8 +829,12 @@ void aa_panel_edge(aa_ctx* c, struct RastPort* rp, int x, int y, int w, int h, i
     uint32_t pal[256];
     LONG pen;
     int i, n;
-    if (c->lowcol != 2) {
+    if (c->lowcol == 1) {
         aa_low_outline(c, rp, x, y, w, h, radius);
+        return;
+    }
+    if (c->lowcol == 0) { /* 15 bits or more */
+        aa_round_frame(c, rp, x, y, w, h, radius, mui_theme_edge_rgb(face));
         return;
     }
     b.c = c;
