@@ -189,6 +189,28 @@ int mui_theme_distinct_pen(const uint32_t* pen_rgb, uint32_t n, int pen, uint32_
     return best;
 }
 
+int mui_theme_neutral_pen(const uint32_t* pen_rgb, uint32_t n, int pen, uint32_t want_rgb, int accent, int surface, int text, int is_face) {
+    int best = -1;
+    uint32_t best_d = 0, taken[2];
+    if (pen_rgb == NULL || pen < 0 || accent < 0 || surface < 0 || text < 0 || (uint32_t)pen >= n || (uint32_t)accent >= n || (uint32_t)surface >= n || (uint32_t)text >= n) {
+        return pen;
+    }
+    taken[0] = pen_rgb[surface];
+    taken[1] = pen_rgb[text];
+    if (face_apart(pen_rgb[pen], &pen_rgb[accent], 1) || !face_apart(pen_rgb[accent], taken, 2)) {
+        return pen;
+    }
+    taken[1] = pen_rgb[accent];
+    for (uint32_t i = 0; i < n; i++) {
+        uint32_t d = rgb_dist(pen_rgb[i], want_rgb);
+        if (face_apart(pen_rgb[i], taken, 2) && (!is_face || mui_theme_readable(pen_rgb[text], pen_rgb[i])) && (best < 0 || d < best_d)) {
+            best = (int)i;
+            best_d = d;
+        }
+    }
+    return best < 0 ? pen : best;
+}
+
 int mui_theme_edge_pen(const uint32_t* pen_rgb, uint32_t n, uint32_t face_rgb) {
     int best = -1;
     for (uint32_t i = 0; pen_rgb != NULL && i < n; i++) {

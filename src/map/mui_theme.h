@@ -64,6 +64,12 @@ int mui_theme_pick_pen(const uint32_t* pen_rgb, uint32_t n, const uint32_t* toke
  * pen_rgb: the n screen pen colours, index = pen number. */
 #define MUI_THEME_FACE_STEP 16 /* sum of the R, G, B differences; half the designed SURFACE_HOVER to SURFACE_PRESSED step (32) */
 int mui_theme_distinct_pen(const uint32_t* pen_rgb, uint32_t n, int pen, uint32_t want_rgb, const uint32_t* avoid_rgb, uint32_t n_avoid, uint32_t text_rgb);
+/* On a screen of 8 colours or fewer a neutral grey (the hover face, a track, a line) may be nearest to the accent's pen; then the accent,
+ * focus and pressed colours had to leave it (mui_theme_distinct_pen) and were drawn grey. pen is what the screen gave the neutral
+ * colour want_rgb; accent, surface and text are the pens nearest to those tokens. Returns pen, unless it has the accent's colour and the
+ * accent's pen is a visible step away from surface and text: then the pen nearest to want_rgb that is a visible step away from accent
+ * and surface, and for a face (is_face) keeps the text readable; pen again when the palette has none. */
+int mui_theme_neutral_pen(const uint32_t* pen_rgb, uint32_t n, int pen, uint32_t want_rgb, int accent, int surface, int text, int is_face);
 /* The edge of a panel on a palette screen: the darkest of the n pen colours that is a visible step (MUI_THEME_FACE_STEP) away from
  * face_rgb, the colour the face really got; -1 when the palette has none. */
 int mui_theme_edge_pen(const uint32_t* pen_rgb, uint32_t n, uint32_t face_rgb);
