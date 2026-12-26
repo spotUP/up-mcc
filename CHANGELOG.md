@@ -1,7 +1,8 @@
 # Changelog
 
-## v5.2.1 - 2026-12-26
+## v5.3.0 - 2026-12-26
 
+- Every class, UP-MCC.mcp and up-mcc.library carry a new revision (5.3, UP-MCC.mcp 11.3), so that an installer comparing version and revision replaces the 5.2 files.
 - Fixed: on a 256 colour AGA screen, masked pictures such as the Cut, Copy and Paste icons showed only 1 pixel row in 8. Pixmap, Rawimage, NBitmap and Thebar pictures are no longer drawn from interleaved bitmaps.
 - Fixed: a window or panel has a 1-pixel edge on screens of 15 bits or more, as it already had on 16 to 256 colours. A window could run into a backdrop of the same grey.
 - Fixed: the accent colour shows on screens of 8 colours or fewer. Accent, focus frames, pressed and selected faces were grey. This changes the look at rest on a 4 colour Workbench: controls in the hover colour, such as buttons on a card and popup bodies, are white and no longer blue, and tracks and lines are black and no longer blue. Screens of 16 colours or more look the same.
