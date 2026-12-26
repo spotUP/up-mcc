@@ -20,7 +20,7 @@ void up_draw_init(void); /* src/mui_aa_draw.c, library copy (I1491a2) */
 #define LIB_REV 2 /* the minor number of MCC_LIB_VERSION: "Version" prints 5.2 for the loaded library */
 #define UP_STR2(x) #x
 #define UP_STR(x) UP_STR2(x)
-#define LIB_ID "$VER: up-mcc.library " UP_STR(UP_LIB_VERSION) ".2.0 (25.12.2026) UP- MUI class package support library" /* number from CMake MCC_LIB_VERSION */
+#define LIB_ID "$VER: up-mcc.library " UP_STR(UP_LIB_VERSION) ".2.1 (26.12.2026) UP- MUI class package support library" /* number from CMake MCC_LIB_VERSION */
 
 const UWORD LibVersion = LIB_VER;
 const UWORD LibRevision = LIB_REV;
