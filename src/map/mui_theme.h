@@ -67,6 +67,9 @@ int mui_theme_distinct_pen(const uint32_t* pen_rgb, uint32_t n, int pen, uint32_
 /* The edge of a panel on a palette screen: the darkest of the n pen colours that is a visible step (MUI_THEME_FACE_STEP) away from
  * face_rgb, the colour the face really got; -1 when the palette has none. */
 int mui_theme_edge_pen(const uint32_t* pen_rgb, uint32_t n, uint32_t face_rgb);
+/* The same edge on a screen of 15 bits or more, which shows any colour: half of each channel of face_rgb, or one step lighter on a face
+ * too near black to have a darker step. */
+uint32_t mui_theme_edge_rgb(uint32_t face_rgb);
 /* The colour to ask the screen for when want_rgb is no visible step away from the avoid colours: want_rgb moved towards text_rgb until
  * it is. It depends on the theme only, not on what other programs left in the palette. want_rgb itself when text_rgb would not be
  * readable on the result. */

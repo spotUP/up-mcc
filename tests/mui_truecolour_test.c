@@ -140,6 +140,27 @@ static void fb_pen_rect(void* ctx, int x0, int y0, int x1, int y1, long pen) {
     fb_rgb(ctx, x0, y0, x1, y1, (uint32_t)pen);
 }
 
+/* The same root panel on a truecolour screen: border pixels not in want_edge plus interior pixels not in the face colour. */
+static int panel_edge_tc_bad(uint32_t face, uint32_t want_edge) {
+    mui_aa_paint_ops po;
+    int x, y, bad = 0;
+    memset(&po, 0, sizeof po);
+    po.tc = 1;
+    po.aspect_q8 = 256;
+    po.rect_rgb = fb_rgb;
+    mui_aa_paint_rect(&po, 0, 0, FBW - 1, FBH - 1, face);
+    if (mui_aa_lowcol(24) == 0) {
+        mui_aa_paint_round_frame(&po, 0, 0, FBW, FBH, 0, mui_theme_edge_rgb(face));
+    }
+    for (y = 0; y < FBH; y++) {
+        for (x = 0; x < FBW; x++) {
+            int border = x == 0 || x == FBW - 1 || y == 0 || y == FBH - 1;
+            bad += g_fb[y * FBW + x] != (border ? want_edge : face);
+        }
+    }
+    return bad;
+}
+
 /* UP-Demo's root panel (radius 0) on a 16 colour screen, the steps of aa_panel_edge: g_fb holds pen numbers. Returns the border
  * pixels in the pen of the face or not in want_pen, plus the interior pixels not in the pen of the face. */
 static int panel_edge_bad(int depth, const uint32_t* pal, uint32_t face, long want_pen) {
@@ -281,6 +302,17 @@ int main(void) {
         CHECK(mui_theme_edge_pen(wb16, 1, 0xAAAAAA) == -1, "no pen differs from the face: no edge");
         for (d = 1; d <= 32; d++) {
             CHECK(mui_aa_lowcol(d) == (d <= 3 ? 1 : d <= 8 ? 2 : 0), "outline mode at depth %d is %d", d, mui_aa_lowcol(d));
+        }
+    }
+    /* On 24 bits the same window was AAAAAA on the AAAAAA backdrop: no edge at all. */
+    {
+        int g, bad = panel_edge_tc_bad(0xAAAAAA, 0x555555);
+        CHECK(bad == 0, "24 bit: %d pixels of the window wrong, want a 1 pixel 555555 edge on an AAAAAA face", bad);
+        bad = panel_edge_tc_bad(0x141418, 0x0A0A0C);
+        CHECK(bad == 0, "24 bit: %d pixels of a Dark panel wrong, want a 1 pixel darker edge", bad);
+        for (g = 0; g < 256; g++) {
+            int e = (int)(mui_theme_edge_rgb((uint32_t)g * 0x010101u) & 0xFF), diff = e > g ? e - g : g - e;
+            CHECK(3 * diff >= MUI_THEME_FACE_STEP, "grey %d: edge %d is no visible step away", g, e);
         }
     }
     if (fails == 0) {

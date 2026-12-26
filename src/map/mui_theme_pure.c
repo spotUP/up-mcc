@@ -199,6 +199,11 @@ int mui_theme_edge_pen(const uint32_t* pen_rgb, uint32_t n, uint32_t face_rgb) {
     return best;
 }
 
+uint32_t mui_theme_edge_rgb(uint32_t face_rgb) {
+    uint32_t rgb = (face_rgb >> 1) & 0x7F7F7Fu;
+    return face_apart(rgb, &face_rgb, 1) ? rgb : face_rgb + 0x101010u; /* every channel is below 32 here: no carry */
+}
+
 uint32_t mui_theme_distinct_rgb(uint32_t want_rgb, const uint32_t* avoid_rgb, uint32_t n_avoid, uint32_t text_rgb) {
     uint32_t rgb = want_rgb;
     while (!face_apart(rgb, avoid_rgb, n_avoid) && rgb != text_rgb) {

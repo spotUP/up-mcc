@@ -789,8 +789,12 @@ void aa_panel_edge(aa_ctx* c, struct RastPort* rp, int x, int y, int w, int h, i
     uint32_t pal[256];
     LONG pen;
     int i, n;
-    if (c->lowcol != 2) {
+    if (c->lowcol == 1) {
         aa_low_outline(c, rp, x, y, w, h, radius);
+        return;
+    }
+    if (c->lowcol == 0) { /* 15 bits or more */
+        aa_round_frame(c, rp, x, y, w, h, radius, mui_theme_edge_rgb(face));
         return;
     }
     b.c = c;
