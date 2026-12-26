@@ -548,7 +548,7 @@ void aa_setup(Object* obj, aa_ctx* c, const uint32_t* rgb, int n) {
         }
     }
     c->tc = mui_aa_truecolour(depth, g_p96 != NULL, g_cgx != NULL);
-    c->lowcol = !c->tc && depth <= 3;
+    c->lowcol = mui_aa_lowcol(depth);
     c->bg_rgb = ctx_bg(c);
     {
         static int logged;
@@ -779,8 +779,31 @@ void aa_round_frame(aa_ctx* c, struct RastPort* rp, int x, int y, int w, int h, 
 }
 
 void aa_low_outline(aa_ctx* c, struct RastPort* rp, int x, int y, int w, int h, int radius) {
-    if (c->lowcol) { /* I1349: 4 colours collapse background, card and field fill to one pen; the muted text colour draws the edge */
+    if (c->lowcol == 1) { /* I1349: 4 colours collapse background, card and field fill to one pen; the muted text colour draws the edge */
         aa_round_frame(c, rp, x, y, w, h, radius, c->tok[SEL_GUI_TOKEN_TEXT_MUTED]);
+    }
+}
+
+void aa_panel_edge(aa_ctx* c, struct RastPort* rp, int x, int y, int w, int h, int radius, uint32_t face) {
+    struct ink_bind b;
+    uint32_t pal[256];
+    LONG pen;
+    int i, n;
+    if (c->lowcol != 2) {
+        aa_low_outline(c, rp, x, y, w, h, radius);
+        return;
+    }
+    b.c = c;
+    b.rp = rp;
+    pen = aa_pen(c, face); /* before the palette is read: a new pen changes the colour of its entry */
+    n = 1 << (int)GetBitMapAttr(c->scr->RastPort.BitMap, BMA_DEPTH); /* the colour map may hold more entries than the screen shows */
+    n = c->cm->Count < n ? (int)c->cm->Count : n;
+    for (i = 0; i < n; i++) {
+        pal[i] = ink_pen_rgb(&b, (UBYTE)i);
+    }
+    i = mui_theme_edge_pen(pal, (uint32_t)n, pen >= 0 && pen < n ? pal[pen] : face);
+    if (i >= 0) {
+        aa_round_frame(c, rp, x, y, w, h, radius, pal[i]);
     }
 }
 

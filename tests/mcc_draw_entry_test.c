@@ -15,7 +15,7 @@ static int g_fail;
 #define CHECK(c, ...) do { if (!(c)) { g_fail = 1; printf("FAIL %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); putchar('\n'); } } while (0)
 
 enum { F_NONE, F_SETUP, F_CLEANUP, F_FONT_PX, F_PLAIN, F_HOLD, F_NEAREST, F_RECT, F_FILL, F_FRAME, F_CORNERS, F_HOLE, F_HOLES, F_LOW, F_RUNS,
-       F_ERASE, F_TEXT_W, F_TEXT_H, F_TEXT, F_LIVE, F_TIP_FIRE, F_TIP_SUPER, F_TIP_GET, F_TIP_EVENT, F_TIP_DROP, F_BAR };
+       F_ERASE, F_TEXT_W, F_TEXT_H, F_TEXT, F_LIVE, F_TIP_FIRE, F_TIP_SUPER, F_TIP_GET, F_TIP_EVENT, F_TIP_DROP, F_BAR, F_EDGE };
 static struct {
     int fn, calls;
     const void *c, *rp, *obj;
@@ -62,6 +62,7 @@ void aa_rect(aa_ctx* c, struct RastPort* rp, int x0, int y0, int x1, int y1, uin
 SHAPE_FN(aa_round_fill, F_FILL)
 SHAPE_FN(aa_round_frame, F_FRAME)
 SHAPE_FN(aa_round_corners, F_CORNERS)
+SHAPE_FN(aa_panel_edge, F_EDGE)
 void aa_round_fill_hole(aa_ctx* c, struct RastPort* rp, int x, int y, int w, int h, int radius, uint32_t rgb, int hx, int hy, int hw, int hh) {
     rec(F_HOLE, c); g_rec.rp = rp; g_rec.a[0] = x; g_rec.a[1] = y; g_rec.a[2] = w; g_rec.a[3] = h; g_rec.a[4] = radius; g_rec.a[5] = (long)rgb;
     g_rec.a[6] = hx; g_rec.a[7] = hy; g_rec.a[8] = hw * 1000 + hh;
@@ -137,7 +138,7 @@ static void shape_case(int kind, int expect_fn) {
 }
 
 static void entry(void) {
-    static const int expect[UP_SHAPE_COUNT] = {F_RECT, F_FILL, F_FRAME, F_CORNERS, F_HOLE, F_HOLES, F_LOW, F_RUNS, F_ERASE};
+    static const int expect[UP_SHAPE_COUNT] = {F_RECT, F_FILL, F_FRAME, F_CORNERS, F_HOLE, F_HOLES, F_LOW, F_RUNS, F_ERASE, F_EDGE};
     ULONG rgb[3] = {1, 2, 3};
     struct up_text t = {4, 5, (STRPTR)"txt", 0xAABBCC, 0x112233};
     struct up_shape bad;

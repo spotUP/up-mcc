@@ -68,6 +68,8 @@ int main(void) {
     NEXT(); aa_round_fill_holes(&c, NULL, 1, 2, 3, 4, 5, 0xBB, holes, 2);
     CHECK(IS("shape") && g.sh.kind == UP_SHAPE_ROUND_FILL_HOLES && g.sh.p0 == holes && g.sh.n == 2, "holes");
     NEXT(); aa_low_outline(&c, NULL, 1, 2, 3, 4, 5); CHECK(IS("shape") && g.sh.kind == UP_SHAPE_LOW_OUTLINE && g.sh.radius == 5, "low outline");
+    NEXT(); aa_panel_edge(&c, NULL, 1, 2, 3, 4, 5, 0xBB);
+    CHECK(IS("shape") && g.sh.kind == UP_SHAPE_PANEL_EDGE && g.sh.h == 4 && g.sh.radius == 5 && g.sh.rgb == 0xBB, "panel edge");
     NEXT(); aa_runs(&c, NULL, 8, 9, runs, 2, rgbs);
     CHECK(IS("shape") && g.sh.kind == UP_SHAPE_RUNS && g.sh.x == 8 && g.sh.y == 9 && g.sh.p0 == runs && g.sh.p1 == rgbs && g.sh.n == 2, "runs");
     NEXT(); aa_erase(&c, (Object*)&m[5], 1, 2, 3, 4);

@@ -67,6 +67,7 @@ enum {
     UP_SHAPE_LOW_OUTLINE,
     UP_SHAPE_RUNS,
     UP_SHAPE_ERASE,
+    UP_SHAPE_PANEL_EDGE, /* rgb = the panel's face */
     UP_SHAPE_COUNT
 };
 struct up_shape {

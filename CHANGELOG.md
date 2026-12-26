@@ -6,6 +6,7 @@
 - Every class, UP-MCC.mcp and up-mcc.library carry a new revision (5.2, UP-MCC.mcp 11.2), so that an installer comparing version and revision replaces the 5.1 files.
 - Fixed: a window with a list no longer closes and reopens in a loop on a 256-line screen. The list's scroller asked for a minimum of 80 lines, which could push the window past the screen.
 - Fixed: a square frame paints only its border. It was a solid box, which made a window black on a screen of 8 colours or fewer, and hid the colour of the active UP-Palette cell, of a focused UP-ColorField and the placeholder of an empty UP-Image at every depth.
+- Fixed: a window or panel has a 1-pixel edge on screens of 16 to 256 colours, in the darkest colour of the screen that differs from its face. A borderless window could not be told from a Workbench of the same grey. Screens of 2 to 8 colours already had an edge; screens of 15 bits or more look the same as before.
 - Picasso96API and cybergraphics are opened only on screens of 15 bits or more, so a palette screen on a 68000 does not enter Picasso96's 68020 code.
 
 ## v5.1.6 - 2026-12-21
