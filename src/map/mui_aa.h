@@ -296,8 +296,10 @@ int mui_aa_list_content_w(const up_list_t* m, int n, const int* w);
 /* I667i2: column widths of a multi-column list face of width total. Column k with weight[k] > 0 shares what is left after the fixed columns
  * (fixed[k] px each, weight 0) and the dividers (2 * gap + 1 each) and both pads, by weight; out[k] is its ink width (never negative). */
 void mui_aa_list_col_widths(const up_list_t* m, int total, int n, const int* weight, const int* fixed, int* out);
-/* Height of the title row (the column header): row_h when the list has one, else 0. */
-int mui_aa_list_title_h(const up_list_t* m, int has_title);
+/* Height of the title row (the column header) in a bitmap font of font_h rows with its baseline on row baseline. Its last row is the
+ * line under the header: row_h is fixed per tier, so a font that fills it moves the line down, one clear row below the last glyph row
+ * (aa_text draws the font box (font_h - baseline - 1) / 2 rows under the row it is given). */
+int mui_aa_list_title_h(const up_list_t* m, int font_h, int baseline);
 /* Secondary column text (TEXT_MUTED, also the header text) and the header divider / column divider colour (DIVIDER). Any out pointer may be NULL. */
 void mui_aa_list_header_rgb(const uint32_t* token, uint32_t* muted, uint32_t* divider);
 /* I1542: the row action strip (Mac row_act_at twin). Private to up-mcc: the public up_list_t stays unchanged (no library version bump).

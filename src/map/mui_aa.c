@@ -916,9 +916,10 @@ void mui_aa_list_col_widths(const up_list_t* m, int total, int n, const int* wei
     }
 }
 
-int mui_aa_list_title_h(const up_list_t* m, int has_title) {
+int mui_aa_list_title_h(const up_list_t* m, int font_h, int baseline) {
+    int h = (m->row_h - font_h) / 2 + (font_h - baseline - 1) / 2 + font_h + 2;
     g_list_calls++;
-    return has_title ? m->row_h : 0;
+    return h > m->row_h ? h : m->row_h;
 }
 
 void mui_aa_list_header_rgb(const uint32_t* token, uint32_t* muted, uint32_t* divider) {
