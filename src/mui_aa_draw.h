@@ -22,7 +22,7 @@ typedef struct aa_ctx {
     struct ColorMap* cm;
     struct Screen* scr;
     int backend, kind, font_px;
-    int lowcol;            /* I1349: mui_aa_lowcol: 1 = 8 colours or fewer: the dark tokens snap to one pen, so cards and fields get an outline; 2 = 16 to 256 colours: panels only */
+    int lowcol;            /* I1349: mui_aa_lowcol: 1 = 8 colours or fewer: the dark tokens snap to one pen, so cards and fields get an outline; 2 = 16 to 256 colours: panels only, in a palette pen; 0 = more: panels only, any colour */
     int tc;                /* I685w: 15+ bit screen with an RTG fill library open: direct RGB fills, no pens */
     uint32_t bg_rgb;       /* I685w: what aa_erase fills on tc; the Background token unless the class sets another */
     int aspect_q8;         /* I685e1: pixel height over width x 256 of this object's screen (DrawInfo resolution), 256..512 */
@@ -125,7 +125,7 @@ void aa_round_corners(aa_ctx* c, struct RastPort* rp, int x, int y, int w, int h
 void aa_round_frame(aa_ctx* c, struct RastPort* rp, int x, int y, int w, int h, int radius, uint32_t rgb);
 void aa_low_outline(aa_ctx* c, struct RastPort* rp, int x, int y, int w, int h, int radius); /* I1349: only on a screen of 8 colours or fewer */
 /* The edge of a panel with face colour face: aa_low_outline on 8 colours or fewer, on 16 to 256 colours one pixel in the darkest pen
- * that differs from the face, nothing on 15 bits or more. */
+ * that differs from the face, on 15 bits or more one pixel in mui_theme_edge_rgb of the face. */
 void aa_panel_edge(aa_ctx* c, struct RastPort* rp, int x, int y, int w, int h, int radius, uint32_t face);
 /* Runs of equal nonzero slot in one row of n cells at (x, y); slot_rgb[slot] is the colour (glyph rows). */
 void aa_runs(aa_ctx* c, struct RastPort* rp, int x, int y, const unsigned char* slot, int n, const uint32_t* slot_rgb);

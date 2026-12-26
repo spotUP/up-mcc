@@ -1,5 +1,13 @@
 # Changelog
 
+## v5.3.0 - 2026-12-26
+
+- Every class, UP-MCC.mcp and up-mcc.library carry a new revision (5.3, UP-MCC.mcp 11.3), so that an installer comparing version and revision replaces the 5.2 files.
+- Fixed: on a 256 colour AGA screen, masked pictures such as the Cut, Copy and Paste icons showed only 1 pixel row in 8. Pixmap, Rawimage, NBitmap and Thebar pictures are no longer drawn from interleaved bitmaps.
+- Fixed: a window or panel has a 1-pixel edge on screens of 15 bits or more, as it already had on 16 to 256 colours. A window could run into a backdrop of the same grey.
+- Fixed: the accent colour shows on screens of 8 colours or fewer. Accent, focus frames, pressed and selected faces were grey. This changes the look at rest on a 4 colour Workbench: controls in the hover colour, such as buttons on a card and popup bodies, are white and no longer blue, and tracks and lines are black and no longer blue. Screens of 16 colours or more look the same.
+- Fixed: the line under the header rows of a list or tree no longer runs through the foot of the letters. A list with a title is taller by the missing rows where the font needs them (1 row with topaz 8).
+
 ## v5.2.0 - 2026-12-25
 
 - New: UP-MCC runs on the 68000 and 68010 (A500, A600). The archive holds a 68000 build in drawer `000` and the 68020 build in drawer `020`, with the same file names and versions, and the installer picks the drawer for the processor. Up to 5.1.6 there was only the 68020 build, whose bit field and long multiply/divide instructions crash a 68000. Reported by creep for OpenMUI Extras.

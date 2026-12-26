@@ -65,6 +65,7 @@ typedef struct aalist_data {
     Object* scroller;
     int bar_on;   /* MUIA_ShowMe last asked of the scroller */
     up_list_t m;
+    int title_h; /* height of the title row in this object's font, set in setup */
     mui_aa_list_act_t act;                 /* I1542: row action icon box, private (up_list_t is public and stays unchanged) */
     int act_icon[UP_LIST_ROW_ACTS], nacts; /* I1542: UPA_List_RowActs resolved to icon indices (-1 = no baked body) */
     long row_act;                          /* UPA_List_RowAct: the last icon clicked */
@@ -169,7 +170,7 @@ static int aalist_act_right(Object* obj, const aalist_data* d) {
 }
 
 static int aalist_title_h(const aalist_data* d) {
-    return mui_aa_list_title_h(&d->m, d->title);
+    return d->title ? d->title_h : 0;
 }
 
 static int aalist_visible(Object* obj, const aalist_data* d) {
@@ -227,6 +228,7 @@ static ULONG aalist_setup(struct IClass* cl, Object* obj, Msg msg) {
     }
     aa_setup(obj, &d->aa, NULL, 0);
     up_list_metrics(d->aa.font_px, d->aa.aspect_q8, &d->m);
+    d->title_h = mui_aa_list_title_h(&d->m, (int)_font(obj)->tf_YSize, (int)_font(obj)->tf_Baseline);
     mui_aa_list_act_metrics(d->aa.font_px, d->aa.aspect_q8, aa_text_height(&d->aa, obj), &d->act);
     for (st = MUI_AA_NORMAL; st <= MUI_AA_SELECTED; st++) {
         if (st == MUI_AA_PRESSED) {
